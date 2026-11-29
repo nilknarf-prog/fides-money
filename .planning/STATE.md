@@ -76,7 +76,7 @@ See: .planning/PROJECT.md (updated 2026-07-06)
 
 ## Next Action
 
-> **🔴 Prioridade com prazo (2026-11-29):** executar `quick/20261129-virada-ano-faturas` (E1) e `todos/pending/2026-11-29-metas-sobra-sem-istransfer.md` (E2) **antes de 19/12/2026**, à frente da Phase 14-06. Depois E3/E4 até 01/01/2027. Ver ROADMAP §Manutenção — Virada de ano 2026→2027.
+> **🔴 Prioridade com prazo (2026-11-29):** executar `quick/20261129-virada-ano-faturas` (E1) e `todos/pending/2026-11-29-metas-sobra-sem-istransfer.md` (E2) **antes de 19/12/2026**, à frente da Phase 14-06. Depois E3/E4 até 01/01/2027. Detalhe: `quick/20261129-virada-ano-faturas/PLAN.md` + `todos/pending/2026-11-29-*.md`.
 
 **Phase 16 (painel admin) fechada 2026-07-17. Próximo alvo escolhido pelo dono: Phase 14 (Bot WhatsApp).**
 
