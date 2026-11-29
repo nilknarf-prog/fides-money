@@ -40,7 +40,22 @@ function FidesAssistant() {
     spendByCategory, budgetGroups, faturaAbertaPorCartao,
     selectedMonth, monthLabel, goals, userName, firstName,
     addTransaction, updateTransaction, addCategory,
+    saldoLivre, saldoReserva, saldoInvestido,
   } = fs;
+  // Fatia 4 (poupança/reserva): finalidade da conta para o contexto e o consultar_saldo.
+  const finalidadeDe = (a) => (window.acctPurpose ? window.acctPurpose(a) : 'livre');
+  const nomeContaPorId = (id) => { const p = (accounts || []).find(x => x.id === id); return p ? p.name : null; };
+  const descConta = (a) => {
+    const f = finalidadeDe(a);
+    if (f === 'livre') return '';
+    const dentro = a.parentId ? nomeContaPorId(a.parentId) : null;
+    return (f === 'reserva' ? ', RESERVA de emergência' : ', INVESTIMENTO') + (dentro ? ` (cofre dentro de ${dentro})` : '');
+  };
+  const resumoSaldos = () => ({
+    saldo_livre:   Number((Number(saldoLivre) || 0).toFixed(2)),
+    reserva:       Number((Number(saldoReserva) || 0).toFixed(2)),
+    investido:     Number((Number(saldoInvestido) || 0).toFixed(2)),
+  });
   const lbl = monthLabel(selectedMonth);
 
   // Estado: tenta carregar do sessionStorage com verificação de timeout
@@ -145,7 +160,8 @@ function FidesAssistant() {
       `Top gastos por categoria: ${top3 || 'nenhum gasto categorizado ainda'}.`,
       `Status do Planejamento (50·30·20): ${orcStatus || 'sem limites definidos'}.`,
       `Metas em curso: ${metasInfo}.`,
-      (accounts && accounts.length > 0) ? `Contas: ${accounts.map(a => `${a.name} (id: ${a.id}, saldo ${fmtBRL(a.balance)})`).join(', ')}.` : 'Nenhuma conta cadastrada.',
+      (accounts && accounts.length > 0) ? `Contas: ${accounts.map(a => `${a.name} (id: ${a.id}, saldo ${fmtBRL(a.balance)}${descConta(a)})`).join(', ')}.` : 'Nenhuma conta cadastrada.',
+      (accounts && accounts.length > 0) ? (() => { const r = resumoSaldos(); return `Saldo livre (dia a dia): ${fmtBRL(r.saldo_livre)}.` + (r.reserva ? ` Reserva de emergência (fora do saldo livre): ${fmtBRL(r.reserva)}.` : '') + (r.investido ? ` Investido (fora do saldo livre): ${fmtBRL(r.investido)}.` : ''); })() : '',
       (cards && cards.length > 0) ? `Cartões: ${cards.map(c => `${c.name} (id: ${c.id}, usando ${fmtBRL(c.used)} de ${fmtBRL(c.limit)})`).join(', ')}.` : 'Nenhum cartão cadastrado.',
       `Categorias disponíveis: ${categoriasDisponiveis || 'apenas as padrão'}.`
     ].filter(Boolean).join(' ');
@@ -206,7 +222,13 @@ function FidesAssistant() {
       const despesasPendentes = monthTransactions.filter(t => !t.isTransfer && t.val < 0 && t.status === 'pendente').reduce((s,t) => s + Math.abs(t.val), 0);
       return {
         mes: lbl.long,
-        contas: (accounts || []).map(a => ({ nome: a.name, saldo: Number(a.balance) || 0 })),
+        // finalidade: 'livre' (dia a dia) | 'reserva' (emergência) | 'investimento'.
+        // Só 'livre' entra em saldo_livre; reserva/investimento não são dinheiro para gastar.
+        contas: (accounts || []).map(a => {
+          const dentro = a.parentId ? nomeContaPorId(a.parentId) : null;
+          return { nome: a.name, saldo: Number(a.balance) || 0, finalidade: finalidadeDe(a), ...(dentro ? { cofre_dentro_de: dentro } : {}) };
+        }),
+        resumo: resumoSaldos(),
         cartoes: (cards || []).map(c => {
           const used = Number(c.used) || 0;
           const limit = Number(c.limit) || 0;

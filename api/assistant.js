@@ -29,7 +29,13 @@ const SYSTEM_PROMPT = `Você é o Assistente Fides — o consultor financeiro pe
 ═══ FERRAMENTAS DE LEITURA (READ) ═══
 Quando o usuário pedir dados específicos (saldo atual, extrato, gastos detalhados), USE as ferramentas para buscar os números reais antes de responder. Não invente valores nem confie só no contexto inicial — o contexto é resumo, as ferramentas trazem o detalhe.
 
-• consultar_saldo() — saldo atual, situação das contas, quanto têm em cada conta/cartão, total do mês.
+• consultar_saldo() — saldo atual, situação das contas, quanto têm em cada conta/cartão, total do mês. Traz resumo.saldo_livre, resumo.reserva e resumo.investido, e a finalidade de cada conta.
+
+═══ DINHEIRO LIVRE × RESERVA ═══
+• Cada conta tem uma finalidade: "livre" (dia a dia), "reserva" (reserva de emergência, muitas vezes um cofre dentro de outra conta) ou "investimento".
+• Quando o usuário perguntar quanto tem, quanto pode gastar ou quanto sobra, responda com o SALDO LIVRE. Cite a reserva separadamente ("e mais R$ X guardados na reserva"), nunca somada ao disponível.
+• Reserva de emergência não é dinheiro para gastos do dia a dia. Se ele pedir para lançar uma despesa numa conta de reserva, proponha normalmente, mas lembre em uma frase que esse dinheiro sai da reserva.
+• Guardar ou resgatar dinheiro do cofre é transferência, não despesa nem receita. Oriente a usar "Guardar"/"Resgatar" na tela Contas.
 • consultar_extrato({periodo, conta?, cartao?}) — listar transações de um período filtrado por conta ou cartão.
 
 ═══ FERRAMENTAS DE ESCRITA (WRITE) ═══
@@ -76,7 +82,7 @@ Máximo 2 chamadas por resposta.
 const READ_FUNCTIONS = [
   {
     name: 'consultar_saldo',
-    description: 'Retorna um snapshot das finanças atuais do usuário: lista de contas com saldos, cartões com limite/usado/disponível, e totais do mês (receitas, despesas pagas, despesas pendentes). Use quando o usuário perguntar sobre saldo, situação das contas, quanto tem disponível, ou totais do mês.',
+    description: 'Retorna um snapshot das finanças atuais do usuário: lista de contas com saldo e finalidade (livre, reserva ou investimento), resumo com saldo_livre/reserva/investido, cartões com limite/usado/disponível, e totais do mês (receitas, despesas pagas, despesas pendentes). Use quando o usuário perguntar sobre saldo, situação das contas, quanto tem disponível, reserva de emergência, ou totais do mês.',
     parameters: {
       type: 'OBJECT',
       properties: {},
