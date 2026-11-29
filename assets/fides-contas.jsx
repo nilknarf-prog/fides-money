@@ -185,6 +185,7 @@ function parseValorBR(str) {
   let t = String(str == null ? '' : str).replace(/[R$\s]/g, '');
   if (!t) return NaN;
   if (t.includes(',')) t = t.replace(/\./g, '').replace(',', '.');
+  else if (/^\d{1,3}(\.\d{3})+$/.test(t)) t = t.replace(/\./g, '');  // "2.900" = dois mil e novecentos
   if (!/^\d+(\.\d{1,2})?$/.test(t)) return NaN;
   return Math.round(Number(t) * 100) / 100;
 }
@@ -194,6 +195,7 @@ function hojeLocalISO() {
 }
 const PFR_ERROS = {
   FATURA_JA_PAGA: 'Esta fatura já foi paga. Para pagar de novo, desfaça o pagamento.',
+  FATURA_PARCIAL: 'Parte desta fatura foi paga pelo jeito antigo. Desfaça esse pagamento antes.',
   VALOR_PAGO:     'Valor inválido. Use até 2 casas decimais.',
   VALOR_ALTO:     'Valor alto demais para este cartão. Confira a vírgula.',
   DATA:           'Data inválida. Use uma data dos últimos 120 dias.',
@@ -213,7 +215,10 @@ function PagarFaturaRealModal({ modal, accounts = [], onClose }) {
   });
   const activeFatura = modal.faturas[Math.min(idxFatura, modal.faturas.length - 1)];
   const mesFatura = activeFatura ? activeFatura.mesFatura : '';
-  const lancado = activeFatura ? activeFatura.total : 0;
+  // Mesmo cálculo do servidor: estorno (valor positivo) abate.
+  const lancado = activeFatura
+    ? Math.round((activeFatura.txs || []).reduce((acc, t) => acc - Number(t.val || 0), 0) * 100) / 100
+    : 0;
   const recibo = activeFatura ? activeFatura.recibo : null;
 
   const [valorStr, setValorStr] = React.useState('');

@@ -150,6 +150,7 @@ declare
   v_inv    uuid;
 begin
   if v_uid is null then raise exception 'AUTH'; end if;
+  perform set_config('fides.rpc_fatura', '1', true);  -- libera o trigger de guarda
   if p_fatura is null or p_fatura !~ '^\d{4}-(0[1-9]|1[0-2])$' then raise exception 'FATURA_MES'; end if;
   if p_pay_value is null or p_pay_value <= 0 or p_pay_value <> round(p_pay_value, 2) then
     raise exception 'VALOR_PAGO';
@@ -172,7 +173,15 @@ begin
     raise exception 'FATURA_JA_PAGA';
   end if;
 
-  -- tudo o que o app tem na fatura M (quitado ou não; estorno positivo abate)
+  -- compras já quitadas pelo fluxo antigo (pay_card_invoice) nesta fatura:
+  -- somá-las de novo pagaria duas vezes. Recusa e pede para desfazer o antigo.
+  if exists (select 1 from public.transactions t
+              where t.user_id = v_uid and t.card_id = p_card_id and t.month = p_fatura
+                and not t.is_transfer and t.settled) then
+    raise exception 'FATURA_PARCIAL';
+  end if;
+
+  -- tudo o que o app tem na fatura M (estorno positivo abate)
   select coalesce(sum(-t.value), 0) into v_det from public.transactions t
    where t.user_id = v_uid and t.card_id = p_card_id and t.month = p_fatura and not t.is_transfer;
   -- o que ainda está em aberto e será quitado agora
@@ -233,6 +242,7 @@ declare
   v_back numeric(12,2);
 begin
   if v_uid is null then raise exception 'AUTH'; end if;
+  perform set_config('fides.rpc_fatura', '1', true);  -- libera o trigger de guarda
   perform 1 from public.cards where id = p_card_id and user_id = v_uid for update;
   if not found then raise exception 'CARTAO'; end if;
   select * into v_inv from public.card_invoices
@@ -274,6 +284,7 @@ declare
   v_gap  numeric(12,2);
 begin
   if v_uid is null then raise exception 'AUTH'; end if;
+  perform set_config('fides.rpc_fatura', '1', true);  -- libera o trigger de guarda
   perform 1 from public.cards where id = p_card_id and user_id = v_uid for update;
   if not found then raise exception 'CARTAO'; end if;
   select * into v_inv from public.card_invoices
@@ -293,10 +304,10 @@ begin
   update public.cards set used = greatest(0, used - greatest(v_open, 0))
    where id = p_card_id and user_id = v_uid;
 
-  v_gap := v_inv.gap - v_open;
+  v_gap := v_inv.paid_value - (v_inv.detalhado + v_open);
   update public.card_invoices
      set detalhado = detalhado + v_open,
-         excesso   = excesso + greatest(0, -v_gap),
+         excesso   = greatest(0, -v_gap),
          settled_tx_ids = settled_tx_ids || v_ids
    where id = v_inv.id;
   perform public._card_invoice_set_gap(v_uid, v_inv.id, greatest(v_gap, 0));
@@ -319,8 +330,13 @@ declare v_uid uuid := auth.uid(); v_tx record; v_pair record; v_grp uuid;
         v_inv public.card_invoices%rowtype;
 begin
   if v_uid is null then raise exception 'AUTH'; end if;
+  perform set_config('fides.rpc_fatura', '1', true);  -- libera o trigger de guarda
   select * into v_tx from public.transactions where id = p_tx_id and user_id = v_uid;
   if not found then raise exception 'TX_NOT_FOUND'; end if;
+  -- novo: trava o cartão (mesma ordem do pagamento) para não correr com ele
+  if v_tx.card_id is not null then
+    perform 1 from public.cards where id = v_tx.card_id and user_id = v_uid for update;
+  end if;
 
   -- novo: apagar o pagamento -> desfaz a fatura inteira
   select * into v_inv from public.card_invoices
@@ -353,22 +369,70 @@ begin
 
   -- novo: compra de fatura paga -> o valor volta para o restante
   select * into v_inv from public.card_invoices
-   where user_id = v_uid and p_tx_id = any(settled_tx_ids);
+   where user_id = v_uid and p_tx_id = any(settled_tx_ids) for update;
   if found then
+    -- recálculo único: restante = max(0, pago − lançado); excesso = o contrário
     update public.card_invoices
        set settled_tx_ids = array_remove(settled_tx_ids, p_tx_id),
-           detalhado = detalhado + v_tx.value
+           detalhado = detalhado + v_tx.value,
+           excesso   = greatest(0, (detalhado + v_tx.value) - paid_value)
      where id = v_inv.id;
-    -- primeiro gasta o excesso, depois aumenta o restante
-    if v_inv.excesso >= -v_tx.value then
-      update public.card_invoices set excesso = excesso + v_tx.value where id = v_inv.id;
-    else
-      update public.card_invoices set excesso = 0 where id = v_inv.id;
-      perform public._card_invoice_set_gap(v_uid, v_inv.id, v_inv.gap + (-v_tx.value - v_inv.excesso));
-    end if;
+    perform public._card_invoice_set_gap(v_uid, v_inv.id,
+      greatest(0, v_inv.paid_value - (v_inv.detalhado + v_tx.value)));
   end if;
   return jsonb_build_object('deleted', 1);
 end $$;
+
+-- -----------------------------------------------------------------------------
+-- 6b. Guarda: linhas ligadas a uma fatura paga só mudam pelas RPCs.
+--     Sem isso, um UPDATE/DELETE direto (tela de edição, PostgREST) deixaria
+--     o recibo desatualizado ou a fatura "paga" sem débito na conta.
+--     Exceção: categoria e descrição do "Restante do cartão" podem mudar
+--     (ex.: o dono descobre que era Mercado).
+-- -----------------------------------------------------------------------------
+create or replace function public._card_invoice_guard()
+returns trigger
+language plpgsql
+security definer
+set search_path = public, pg_temp
+as $$
+begin
+  if coalesce(current_setting('fides.rpc_fatura', true), '') = '1' then
+    return coalesce(new, old);
+  end if;
+  if not exists (select 1 from public.card_invoices ci
+                  where ci.payment_tx_id = old.id or ci.gap_tx_id = old.id
+                     or old.id = any(ci.settled_tx_ids)) then
+    return coalesce(new, old);
+  end if;
+  if tg_op = 'DELETE' then
+    -- exclusão da conta do usuário (cascata): o dono já não existe
+    if not exists (select 1 from auth.users u where u.id = old.user_id) then return old; end if;
+    raise exception 'FATURA_LINHA_AUTOMATICA';
+  end if;
+  -- cartão/conta excluídos (on delete set null): o pai já sumiu, deixa passar
+  if (old.card_id is not null and new.card_id is null
+      and not exists (select 1 from public.cards c where c.id = old.card_id))
+     or (old.account_id is not null and new.account_id is null
+      and not exists (select 1 from public.accounts a where a.id = old.account_id)) then
+    return new;
+  end if;
+  -- UPDATE: só deixa passar mudança que não afeta valores da fatura
+  if new.value is distinct from old.value or new.month is distinct from old.month
+     or new.card_id is distinct from old.card_id or new.account_id is distinct from old.account_id
+     or new.settled is distinct from old.settled or new.is_transfer is distinct from old.is_transfer
+     or new.status is distinct from old.status or new.user_id is distinct from old.user_id
+     or new.date is distinct from old.date then
+    raise exception 'FATURA_LINHA_AUTOMATICA';
+  end if;
+  return new;
+end $$;
+revoke all on function public._card_invoice_guard() from public, anon, authenticated;
+
+drop trigger if exists card_invoice_guard on public.transactions;
+create trigger card_invoice_guard
+  before update or delete on public.transactions
+  for each row execute function public._card_invoice_guard();
 
 -- -----------------------------------------------------------------------------
 -- 7. Permissões

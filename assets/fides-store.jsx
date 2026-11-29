@@ -633,11 +633,24 @@ function FidesProvider({ children }) {
         await refreshData(userId);
       } catch (err) {
         console.error('[Fides] updateTransaction:', err.message);
+        avisarErroFatura(err, 'Não foi possível salvar o lançamento.');
       }
       return;
     }
     setTransactions(prev => prev.map(t => t._id === id ? { ...t, ...patch } : t));
   }, [mode, userId, refreshData, cards]);
+
+  // Erros da fatura paga pelo valor pago (trigger/RPC) viram Toast legível.
+  function avisarErroFatura(err, generico) {
+    const msg = String((err && err.message) || '');
+    const t = window.FidesUI && window.FidesUI.toast;
+    if (!t) return;
+    if (msg.includes('FATURA_LINHA_AUTOMATICA')) {
+      t.error('Este lançamento faz parte de uma fatura paga. Para mudar valor ou data, desfaça o pagamento da fatura em Contas.');
+    } else {
+      t.error(generico);
+    }
+  }
 
   async function deleteTransaction(id) {
     if (mode !== 'live') return;
@@ -647,6 +660,7 @@ function FidesProvider({ children }) {
       await refreshData();
     } catch (err) {
       console.error('[Fides] deleteTransaction RPC error:', err);
+      avisarErroFatura(err, 'Não foi possível excluir o lançamento.');
     }
   }
 
