@@ -6,7 +6,7 @@
 
 ## 0. Premissas
 
-- P1. Um usuário real (o dono). Contas live: Mercado Pago (corrente, ~R$ 7,8k, mistura livre + cofre), Reserva 99Pay (poupança, ~R$ 3k, **usada no dia a dia**), Infinite Pay, Bradesco, Nubank, Teste (R$ 100).
+- P1. Um usuário real (o dono). Contas live: Mercado Pago (corrente, ~R$ 7,8k, mistura livre + cofre), Reserva 99Pay (poupança, ~R$ 3k, **usada no dia a dia**), Infinite Pay, Bradesco, Nubank. **[Correção 2026-11-29: a conta "Teste" pertence ao outro usuário do banco, não ao dono. Não entra nos totais dele e NÃO deve ser excluída.]**
 - P2. "Reserva de emergência" = dinheiro que **não** deve aparecer como livre para gastar, mas **continua** sendo patrimônio.
 - P3. Receitas e despesas do mês **já** ignoram transferências (`isTransfer`, `fides-studio.jsx:960`). O problema real está nos **saldos** (hero, Contas, Metas, IA), não no fluxo do mês.
 - P4. Deploy = push na `main` → Vercel. Cada fatia precisa ser segura sozinha.
@@ -29,7 +29,7 @@
 | "Valor reservado" dentro da conta (C) | descarta | descarta | — | **Descartado**: número digitado sem histórico, pode passar do saldo |
 | Guardar / resgatar | `transfer_funds` | transferência | transferência | **Sempre `transfer_funds`** (não vira despesa; já existe; sem RPC nova) |
 | Metas | tabela `goal_accounts` + view | fonte "contas vinculadas" ou "manual" | `goals.account_id` | **`goal_accounts`** (a reserva vive em 2 cofres: MP e 99Pay). Meta sem vínculo segue manual |
-| Conta "Teste" | excluir | excluir | flag `include_in_totals` | **Excluir a conta** (é teste, 0 transações). Sem flag nova |
+| Conta "Teste" | excluir | excluir | flag `include_in_totals` | ~~Excluir a conta~~ **Não se aplica**: a conta é de outro usuário. Sem flag nova |
 | Patrimônio líquido | soma tudo | soma tudo | soma tudo | **Soma tudo**, mostrando faixas livre/reserva |
 
 ## 3. Regra dos números (o que inclui reserva)
@@ -69,7 +69,7 @@
 3. Criar **"Cofre Mercado Pago"** (finalidade Reserva, dentro de Mercado Pago) com saldo 0.
 4. Transferir de cada carteira para o seu cofre **o valor que o app do banco mostra no cofre hoje** (`transfer_funds`). **[M5]** O front passa `p_date` com a data de São Paulo, porque sem isso a RPC usa a data UTC (`derived-balance.sql:74`) e uma transferência feita depois das 21h cairia no dia seguinte.
 5. Conferir: patrimônio igual ao de antes (T12); hero cai exatamente o valor dos cofres (T11).
-6. Excluir a conta "Teste".
+6. ~~Excluir a conta "Teste".~~ Não se aplica: ela é de outro usuário.
 7. (Fase Metas) Criar a meta "Reserva de emergência" vinculada aos dois cofres.
 Não mexer em `opening_balance` nem reclassificar o passado.
 
