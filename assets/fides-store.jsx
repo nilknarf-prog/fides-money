@@ -709,16 +709,21 @@ function FidesProvider({ children }) {
           const { error } = await window.fidesDb.from('accounts').update(__rest).eq('id', id);
           if (error) throw error;
         }
-        if (__targetBal !== undefined && __targetBal !== null) {
-          await window.fidesDb.rpc('set_account_balance', { p_account_id: id, p_target: Number(__targetBal) });
+        if (__targetBal !== undefined && __targetBal !== null && Number.isFinite(Number(__targetBal))) {
+          const { error: balErr } = await window.fidesDb.rpc('set_account_balance', { p_account_id: id, p_target: Number(__targetBal) });
+          if (balErr) throw balErr;
         }
         await refreshData(userId);
+        return { ok: true };
       } catch (err) {
-        console.error('[Fides] updateAccount:', err.message);
+        // Antes o erro só ia pro console e o modal fechava como se tivesse salvo.
+        console.error('[Fides] updateAccount:', err && err.message);
+        await refreshData(userId);
+        return { ok: false, message: (err && err.message) || 'erro desconhecido', code: err && err.code };
       }
-      return;
     }
     setAccounts(prev => prev.map(a => a.id === id ? { ...a, ...patch } : a));
+    return { ok: true };
   }, [mode, userId, refreshData]);
 
   const deleteAccount = React.useCallback(async (id) => {

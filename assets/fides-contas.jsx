@@ -434,6 +434,14 @@ function parseValBRL(s) {
   return Number.isFinite(n) ? n : 0;
 }
 
+// Mensagem amigável para falha ao salvar conta (updateAccount devolve { ok, message, code }).
+function msgErroConta(res) {
+  const m = String((res && res.message) || '');
+  if (m.includes('PARENT_DEPTH'))        return 'Um cofre não pode ficar dentro de outro cofre.';
+  if (m.includes('PARENT_HAS_CHILDREN')) return 'Esta conta já tem cofres dentro dela, então não pode ficar dentro de outra.';
+  return 'Não foi possível salvar a conta. Nada foi alterado. Tente de novo.';
+}
+
 // modal: { mode: 'criar' | 'guardar' | 'resgatar', parent, cofre? }
 function CofreModal({ modal, onClose }) {
   const { addAccount, transferFunds } = useFides();
@@ -602,7 +610,7 @@ function ContasStudio({ onAdd }) {
   async function handleAddConta(e) {
     e.preventDefault();
     const fd = new FormData(e.target);
-    await addAccount({
+    const novoId = await addAccount({
       name:    fd.get('name')    || 'Nova conta',
       type:    fd.get('type')    || 'corrente',
       purpose: fd.get('purpose') || 'livre',
@@ -611,6 +619,7 @@ function ContasStudio({ onAdd }) {
       balance: parseFloat(fd.get('balance') || '0'),
       color:   addContaColor,
     });
+    if (!novoId) { window.FidesUI.toast.error('Não foi possível criar a conta. Tente de novo.'); return; }
     setAddModal(null);
   }
 
@@ -631,7 +640,7 @@ function ContasStudio({ onAdd }) {
   async function handleEditConta(e) {
     e.preventDefault();
     const fd = new FormData(e.target);
-    await updateAccount(editConta.id, {
+    const res = await updateAccount(editConta.id, {
       name:    fd.get('name')    || editConta.name,
       type:    fd.get('type')    || editConta.type,
       purpose: fd.get('purpose') || editConta.purpose || 'livre',
@@ -641,6 +650,10 @@ function ContasStudio({ onAdd }) {
       balance: parseFloat(fd.get('balance') ?? editConta.balance),
       color:   editContaColor,
     });
+    if (res && res.ok === false) {
+      window.FidesUI.toast.error(msgErroConta(res));
+      return;   // mantém o modal aberto: nada foi salvo
+    }
     setEditConta(null);
   }
 
