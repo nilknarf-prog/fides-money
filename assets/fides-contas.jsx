@@ -862,11 +862,11 @@ function ContasStudio({ onAdd }) {
                   <div className="ctn-stat-val">{s.n}</div>
                 </div>
                 <div>
-                  <div className="ctn-stat-lbl">Entradas</div>
+                  <div className="ctn-stat-lbl">{movScope === 'mes' ? 'Entradas' : 'Entradas (total)'}</div>
                   <div className="ctn-stat-val pos">+{fmtBRL(s.inn)}</div>
                 </div>
                 <div>
-                  <div className="ctn-stat-lbl">Saídas</div>
+                  <div className="ctn-stat-lbl">{movScope === 'mes' ? 'Saídas' : 'Saídas (total)'}</div>
                   <div className="ctn-stat-val neg">−{fmtBRL(Math.abs(s.out))}</div>
                 </div>
               </div>

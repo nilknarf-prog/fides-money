@@ -1118,11 +1118,15 @@ function MetasStudio({ onAdd, onNav }) {
   const dividaParcelada  = transactions.find(t => t.sub && t.cat === 'divida' && t.status === 'pendente');
   const assinaturas      = monthTransactions.filter(t => t.cat === 'assinaturas');
   const totalContas      = accounts.reduce((s, a) => s + a.balance, 0);
-  const receitas         = monthTransactions.filter(t => t.val > 0).reduce((s,t) => s + t.val, 0);
-  const despesas         = monthTransactions.filter(t => t.val < 0).reduce((s,t) => s + Math.abs(t.val), 0);
+  // Movimentação (transferência / pagamento de fatura, isTransfer) não é
+  // receita nem despesa — senão a fatura conta em dobro e "transferencia"
+  // vira "maior categoria". Mesmo critério dos KPIs do DashboardStudio.
+  const txResultado      = monthTransactions.filter(t => !t.isTransfer);
+  const receitas         = txResultado.filter(t => t.val > 0).reduce((s,t) => s + t.val, 0);
+  const despesas         = txResultado.filter(t => t.val < 0).reduce((s,t) => s + Math.abs(t.val), 0);
   const sobra            = receitas - despesas - totalAporte;
   const gastosCat        = {};
-  monthTransactions.forEach(t => { if (t.val < 0) gastosCat[t.cat] = (gastosCat[t.cat] || 0) + Math.abs(t.val); });
+  txResultado.forEach(t => { if (t.val < 0) gastosCat[t.cat] = (gastosCat[t.cat] || 0) + Math.abs(t.val); });
   const topCat           = Object.entries(gastosCat).sort((a,b) => b[1] - a[1])[0];
 
   return (

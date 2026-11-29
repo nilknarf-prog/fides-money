@@ -192,7 +192,10 @@ function FidesProvider({ children }) {
 
   const ensureMes = (tx) => ({
     ...tx,
-    mes: tx.mes || `${new Date().getFullYear()}-${String(tx.d).split('/')[1]}`,
+    // Virada de ano: preferir o ano/mês de tx.date (YYYY-MM-DD); t.d é só DD/MM.
+    mes: tx.mes || ((tx.date && /^\d{4}-\d{2}/.test(tx.date))
+      ? String(tx.date).slice(0, 7)
+      : `${new Date().getFullYear()}-${String(tx.d).split('/')[1]}`),
   });
 
   // Convert UI tx format to Supabase row, using current cards to detect card txs
@@ -485,7 +488,7 @@ function FidesProvider({ children }) {
     if (mode === 'live' && userId) {
       try {
         const { data: __prevTx } = await window.fidesDb
-          .from('transactions').select('account_id').eq('id', id).single();
+          .from('transactions').select('account_id, card_id, date').eq('id', id).single();
         const dbPatch = {};
         if (patch.status !== undefined) dbPatch.status      = STATUS_TO_DB[patch.status] || patch.status;
         if (patch.desc   !== undefined) dbPatch.description = patch.desc;
@@ -496,6 +499,21 @@ function FidesProvider({ children }) {
           dbPatch.month = String(patch.date).slice(0, 7);
         }
         if (patch.month !== undefined) dbPatch.month = patch.month;
+        // Compra de cartão com data alterada e sem month explícito: month é o
+        // mês da FATURA (mesFaturaFor com o ano da data), não o mês civil.
+        // Também quando a tx é movida para um cartão sem mudar a data.
+        if ((patch.date || patch.acct !== undefined) && patch.month === undefined) {
+          const __cardId = (patch.acct !== undefined)
+            ? patch.acct
+            : (__prevTx && __prevTx.card_id);
+          const __card = __cardId ? (cards || []).find(c => c.id === __cardId) : null;
+          if (__card) {
+            const __dateStr = patch.date || (__prevTx && __prevTx.date) || '';
+            const [__y, __m, __d] = String(__dateStr).split('-');
+            const __fat = window.mesFaturaFor(`${__d}/${__m}`, __card, parseInt(__y, 10));
+            if (__fat && __y && __m && __d) dbPatch.month = __fat;
+          }
+        }
         if (patch.acct !== undefined) {
           const cardIdSet = new Set((cards || []).map(c => c.id));
           const isCard    = cardIdSet.has(patch.acct);
@@ -1267,6 +1285,22 @@ function FidesProvider({ children }) {
     });
   }, [monthTransactions, categories, categoryLimits, selectedMonth, groupTargets]);
 
+  // Mês da fatura de uma tx de cartão.
+  // Live: transactions.month JÁ é o mês da fatura (gravado por txToRow /
+  // updateTransaction com mesFaturaFor + ano de date) — fonte única, a mesma
+  // da tela Transações. Recalcular de t.d (DD/MM) com o ano de t.mes jogava
+  // compras de 19–31/12 para jan do ano+2 (bug de virada de ano).
+  // Mock: TRANSACTIONS não tem date e t.mes = mês da compra → recalcula.
+  const faturaKeyOf = (t, card) => {
+    if (mode === 'live') {
+      if (t.mes && /^\d{4}-\d{2}$/.test(t.mes)) return t.mes;
+      const yr = t.date ? parseInt(String(t.date).slice(0, 4), 10) : new Date().getFullYear();
+      return mesFaturaFor(t.d, card, yr);
+    }
+    const yr = parseInt((t.mes || `${new Date().getFullYear()}-01`).split('-')[0], 10);
+    return mesFaturaFor(t.d, card, yr);
+  };
+
   // faturasPorCartao: mode-aware so live card UUIDs resolve correctly
   const faturasPorCartao = React.useMemo(() => {
     const map = {};
@@ -1276,8 +1310,7 @@ function FidesProvider({ children }) {
       const isSettled = mode === 'live' ? t.settled : (t.status === 'pago');
       if (!cardIdSet.has(t.acct) || isSettled) return;
       const card = cardList.find(c => c.id === t.acct);
-      const yr   = parseInt((t.mes || `${new Date().getFullYear()}-01`).split('-')[0], 10);
-      const fat  = mesFaturaFor(t.d, card, yr);
+      const fat  = faturaKeyOf(t, card);
       if (!fat) return;
       const key = `${t.acct}|${fat}`;
       if (!map[key]) map[key] = { cardId: t.acct, mesFatura: fat, total: 0, txs: [] };
@@ -1340,8 +1373,7 @@ function FidesProvider({ children }) {
     transactions.forEach(t => {
       if (!cardIdSet.has(t.acct)) return;
       const card = cardList.find(c => c.id === t.acct);
-      const yr   = parseInt((t.mes || `${new Date().getFullYear()}-01`).split('-')[0], 10);
-      const fat  = mesFaturaFor(t.d, card, yr);
+      const fat  = faturaKeyOf(t, card);
       if (!fat) return;
       const key = `${t.acct}|${fat}`;
       if (!map[key]) map[key] = { cardId: t.acct, mesFatura: fat, total: 0, totalAberto: 0, txs: [], txsAbertas: [] };

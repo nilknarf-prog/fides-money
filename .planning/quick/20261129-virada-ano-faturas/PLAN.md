@@ -2,7 +2,7 @@
 task: virada-ano-faturas
 title: Virada de ano 2026→2027 — agrupamento de faturas e suposições de ano (Entrega E1)
 date: 2026-11-29
-status: planned
+status: complete
 deadline: 2026-12-19
 priority: P0
 ---

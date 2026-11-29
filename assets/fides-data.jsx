@@ -44,12 +44,15 @@ const CARDS = [
 ];
 
 // Auxiliares de data
-const txMonth = (t) => t.mes || `2026-${String(t.d).split('/')[1]}`;
+// Fallback (t.mes vazio): ano/mês de t.date; sem date, ano corrente + mês de t.d.
+const txMonth = (t) => t.mes
+  || ((t.date && /^\d{4}-\d{2}/.test(t.date)) ? String(t.date).slice(0, 7)
+      : `${new Date().getFullYear()}-${String(t.d).split('/')[1]}`);
 const ymOf    = (y, m) => `${y}-${String(m).padStart(2,'0')}`;
 
 // Dada uma data dd/mm e um cartão, devolve o YYYY-MM do mês em que
 // a fatura VENCE. Leva em conta diaFechamento + diaVencimento.
-function mesFaturaFor(dStr, card, year = 2026) {
+function mesFaturaFor(dStr, card, year = new Date().getFullYear()) {
   if (!card) return null;
   const [dd, mm] = String(dStr).split('/').map(s => parseInt(s, 10));
   if (!dd || !mm) return null;

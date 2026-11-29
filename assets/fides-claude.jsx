@@ -235,6 +235,13 @@ function FidesAssistant() {
         const seven = new Date(); seven.setDate(seven.getDate() - 7);
         pool = transactions.filter(t => {
           if (!t.dateObj) {
+            // Data real da compra (YYYY-MM-DD). t.mes de cartão é o mês da
+            // FATURA — usar o ano dele gerava datas futuras na virada de ano.
+            // Compara dias de calendário (strings YYYY-MM-DD locais), não instantes.
+            if (t.date && /^\d{4}-\d{2}-\d{2}$/.test(t.date)) {
+              const ymd = (x) => `${x.getFullYear()}-${String(x.getMonth()+1).padStart(2,'0')}-${String(x.getDate()).padStart(2,'0')}`;
+              return t.date >= ymd(seven) && t.date <= ymd(new Date());
+            }
             try {
               const [dd, mm] = (t.d || '').split('/');
               const [yyyy] = (t.mes || '').split('-');
