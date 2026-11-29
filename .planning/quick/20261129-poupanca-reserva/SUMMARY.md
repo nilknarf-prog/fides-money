@@ -49,6 +49,14 @@ status: partial
 # Summary (fatias 4 e 5) — 2026-11-29
 
 - Fatia 4 (PR #7, mergeado): contexto do assistente e `consultar_saldo` com finalidade da conta e `resumo {saldo_livre, reserva, investido}`; prompt responde "quanto tenho" com o saldo livre.
-- Fix (PR #6, mergeado): rename de conta falhava calado — PostgREST com cache de schema velho (PGRST204) após a migração pelo SQL Editor; `notify pgrst, 'reload schema'` resolveu; `updateAccount` agora devolve erro e o modal avisa.
+- Fix (PRs #6 e #9, mergeados): rename de conta falhava calado com PGRST204. A hipótese de cache velho do PostgREST foi descartada: os postgrest_logs mostram o cache recarregando sozinho. `updateAccount` passou a usar uma whitelist de colunas e a devolver o erro, e o modal mostra o detalhe. Depois disso o rename "Reserva 99Pay" → "99Pay" gravou (conferido no banco). A causa raiz não foi confirmada.
 - Fatia 5: `supabase/goal-accounts.sql` (FKs compostas, `unique(account_id)`, RLS, revoke anon, reload do PostgREST) + testes em `analises/poupanca-reserva/sql/testes-fatia5.sql`. Store: `goalLinks`, `setGoalAccounts`, `computeGoalsEff` (meta ligada → atual = Σ saldos; manual fica em `atualManual`). Metas: "Ligar a cofres" no menu, `VincularCofresModal` (cofre só numa meta, alvo sugerido 6× média essencial de 3 meses), card mostra "Cobre N meses"/"Vem de", pill "🔒 Coberta"/"🔒 Cofres", "Guardar" abre o `CofreModal`. "Abaixo do alvo" após saque ficou de fora (exige histórico).
 - Verificação: Babel ok; harness mock ligou "Cofre Nubank" à meta Reserva → R$ 5.000 de 15.000, "Cobre 5,5 meses", Guardar abre transferência.
+
+# Summary (fechamento) — 2026-11-29
+
+- PR #10 (mergeado): o alvo sugerido da reserva usa "Despesas essenciais por mês" editável, guardado em `localStorage` (`fides:essenciais-mes`). A média calculada (R$ 1.619) fica baixa porque o dono lança o pagamento da fatura como despesa na categoria `cartao_de_credito` (grupo estilo), o que esconde as compras essenciais.
+- PR #11 (mergeado): os hooks do `DashboardStudio` subiram para antes do `if (isEmpty) return`. No harness, passar de vazio para com dados emitia o aviso de troca de ordem dos hooks, e agora não emite.
+- Estado live conferido: "99Pay" (livre) com "Cofre 99Pay" R$ 3.000; "Mercado Pago" (livre) com "Cofre Mercado Pago" R$ 5.000; os dois cofres estão ligados à meta "Reserva".
+- Adiado por decisão do dono: fatia 6, o robô do WhatsApp (`consultar_saldo` da Phase 14 ainda soma os cofres no saldo).
+- Movido para outra thread: unificar os essenciais no assistente do app (ele soma o extrato por conta própria e deu R$ 7.926–8.165/mês), revisar o lançamento das faturas como despesa e as 13 linhas duplicadas de `mercado` em `category_limits`.
