@@ -572,3 +572,13 @@
   opacity: 0.3;
   cursor: not-allowed;
 }
+
+/* Faixa de métricas com 5 itens (Disponível + Reserva) — quick/20261129-poupanca-reserva */
+.stu-hero-strip.ctn-strip-5 {
+  grid-template-columns: 1fr 1px 1fr 1px 1fr 1px 1fr 1px 1fr;
+  gap: 18px;
+}
+@media (max-width: 1024px) {
+  .stu-hero-strip.ctn-strip-5 { grid-template-columns: 1fr 1fr; }
+  .stu-hero-strip.ctn-strip-5 > .stu-metric:last-child { grid-column: 1 / -1; }
+}

@@ -74,6 +74,7 @@ See: .planning/PROJECT.md (updated 2026-07-06)
 | `20260904-login-transition-hang` | 2026-09-04 | ✅ complete | Correção de transição de tela após login ("Carregando seu painel...") |
 | `20260904-jwt-bloat-rls-fix` | 2026-09-04 | ✅ complete | Incidente Supabase: limpeza de metadata JWT (77KB->1KB) + remoção de tabela sem RLS + trigger protetor (`.planning/learnings/2026-09-04-jwt-bloat-rls-incident.md`) |
 | `20261129-contas-movimentos-mes` | 2026-11-29 | ✅ complete (UAT pendente) | Card de conta: "Movimentos no mês"/Entradas/Saídas usavam o histórico inteiro → `monthTransactions` + toggle Mês/Total (commit `338cc1e`) |
+| `20261129-poupanca-reserva` | 2026-11-29 | 🟡 in progress (fatias 0–1 ✅) | Poupança ignorada + cofres MP/99Pay como reserva fora do saldo livre: `purpose` + cofre dentro da carteira; revisa R3 (saldo projetado só livre). Ver `quick/20261129-poupanca-reserva/PLAN.md` |
 | `20261129-virada-ano-faturas` | 2026-11-29 | ✅ complete (UAT pendente) | E1 virada de ano + E2 Metas isTransfer: P0 agrupamento de faturas (store ~1279/~1343) + extrato "semana" + `updateTransaction` cartão + `txMonth`/`ensureMes`/default 2026 (`learnings/2026-11-29-ano-fixo-mes-fatura.md`) |
 
 ## Next Action

@@ -387,6 +387,35 @@ const CTN_TINTS = (typeof CATEGORY_TINTS !== 'undefined' ? CATEGORY_TINTS : null
    '#0891B2','#CA8A04','#EC4899','#A855F7','#22C55E','#8B5CF6','#06B6D4',
    '#F43F5E','#B91C1C','#0F766E','#10B981','#84CC16','#3B82F6','#6366F1'];
 
+// Finalidade da conta + "dentro de" (cofre dentro da carteira).
+// Sem hooks: só leitura de props. A finalidade é o que decide se o saldo
+// conta como dinheiro livre; o tipo (corrente/digital/poupança) é só rótulo.
+function ContaFinalidadeFields({ accounts, conta }) {
+  const selfId = conta ? conta.id : null;
+  const temFilhos = !!selfId && (accounts || []).some(a => a.parentId === selfId);
+  const pais = (accounts || []).filter(a => a.id !== selfId && !a.parentId);
+  return (
+    <div className="fds-modal-row two" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
+      <label className="fds-field">
+        <span>Finalidade</span>
+        <select className="fds-input" name="purpose" defaultValue={(conta && conta.purpose) || 'livre'}>
+          <option value="livre">Livre (dia a dia)</option>
+          <option value="reserva">Reserva (fora do saldo livre)</option>
+          <option value="investimento">Investimento</option>
+        </select>
+      </label>
+      <label className="fds-field">
+        <span>Dentro de</span>
+        <select className="fds-input" name="parent" defaultValue={(conta && conta.parentId) || ''} disabled={temFilhos}
+                title={temFilhos ? 'Esta conta já tem cofres dentro dela' : undefined}>
+          <option value="">Nenhuma (conta principal)</option>
+          {pais.map(a => <option key={a.id} value={a.id}>{a.name}</option>)}
+        </select>
+      </label>
+    </div>
+  );
+}
+
 function ColorPicker({ value, onChange }) {
   return (
     <div style={{ display: 'flex', flexWrap: 'wrap', gap: 2 }}>
@@ -427,6 +456,7 @@ function ContasStudio({ onAdd }) {
     faturaAbertaPorCartao, faturasDoCartao, faturasDoCartaoCompleto, selectedMonth, monthLabel,
     accounts, cards,
     addAccount, addCard, updateAccount, deleteAccount, updateCard, deleteCard,
+    saldoLivre, saldoReserva, saldoInvestido, accountsPicker,
   } = useFides();
   const lbl = monthLabel(selectedMonth);
 
@@ -455,6 +485,8 @@ function ContasStudio({ onAdd }) {
     await addAccount({
       name:    fd.get('name')    || 'Nova conta',
       type:    fd.get('type')    || 'corrente',
+      purpose: fd.get('purpose') || 'livre',
+      parentId: fd.get('parent') || null,
       tag:     fd.get('tag')     || '',
       balance: parseFloat(fd.get('balance') || '0'),
       color:   addContaColor,
@@ -482,6 +514,9 @@ function ContasStudio({ onAdd }) {
     await updateAccount(editConta.id, {
       name:    fd.get('name')    || editConta.name,
       type:    fd.get('type')    || editConta.type,
+      purpose: fd.get('purpose') || editConta.purpose || 'livre',
+      // select desabilitado (conta com cofres) não entra no FormData → mantém
+      ...(fd.has('parent') ? { parentId: fd.get('parent') || null } : {}),
       tag:     fd.get('tag')     || editConta.tag,
       balance: parseFloat(fd.get('balance') ?? editConta.balance),
       color:   editContaColor,
@@ -518,6 +553,14 @@ function ContasStudio({ onAdd }) {
 
   // ─── Totals use store accounts / cards ─────────────────────
   const totalContas         = accounts.reduce((s, a) => s + a.balance, 0);
+  // Reserva/investimento (finalidade da conta) ficam fora do "Disponível".
+  const contasForaDoLivre   = accounts.filter(a => !isLivre(a));
+  const temForaDoLivre      = contasForaDoLivre.length > 0;
+  const saldoForaDoLivre    = (saldoReserva || 0) + (saldoInvestido || 0);
+  const rotuloForaDoLivre   = saldoInvestido && !saldoReserva ? 'Investimentos'
+                            : saldoInvestido ? 'Reserva e investimentos' : 'Reserva';
+  // Barra de distribuição: só saldos positivos (saldo negativo quebrava a largura).
+  const totalPositivo       = accounts.reduce((s, a) => s + Math.max(0, a.balance || 0), 0);
   const totalUsadoCartoes   = cards.reduce((s, c) => s + c.used, 0);
   const totalLimiteCartoes  = cards.reduce((s, c) => s + c.limit, 0);
   const proximaFatura       = cards.reduce((m, c) =>
@@ -572,6 +615,7 @@ function ContasStudio({ onAdd }) {
                 <label className="fds-field"><span>Nome do banco</span><input className="fds-input" name="name" defaultValue={editConta.name} required/></label>
                 <label className="fds-field"><span>Tipo</span><select className="fds-input" name="type" defaultValue={editConta.type}><option value="corrente">Corrente</option><option value="digital">Digital</option><option value="poupança">Poupança</option></select></label>
               </div>
+              <ContaFinalidadeFields accounts={accounts} conta={editConta}/>
               <div className="fds-modal-row two">
                 <label className="fds-field"><span>Últimos 4 dígitos</span><input className="fds-input" name="tag" defaultValue={editConta.tag} maxLength={4}/></label>
                 <label className="fds-field"><span>Saldo atual (R$)</span><input className="fds-input" name="balance" type="number" step="0.01" defaultValue={editConta.balance}/></label>
@@ -656,6 +700,7 @@ function ContasStudio({ onAdd }) {
                   </select>
                 </label>
               </div>
+              <ContaFinalidadeFields accounts={accounts} conta={null}/>
               <div className="fds-modal-row two" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
                 <label className="fds-field">
                   <span>Últimos 4 dígitos</span>
@@ -753,16 +798,27 @@ function ContasStudio({ onAdd }) {
           <strong className="stu-num">{fmtBRL(totalUsadoCartoes)}</strong> de{' '}
           <strong className="stu-num">{fmtBRL(totalLimiteCartoes)}</strong> em limite — {totalLimiteCartoes ? ((totalUsadoCartoes/totalLimiteCartoes)*100).toFixed(0) : 0}%.
           {proximaFatura && <> Próxima fatura: <strong className="stu-num">{proximaFatura.name}</strong> vence em <em>{proximaFatura.due}</em>.</>}
+          {temForaDoLivre && <> Disponível para o dia a dia: <strong className="stu-num">{fmtBRL(saldoLivre)}</strong>; {rotuloForaDoLivre.toLowerCase()}: <strong className="stu-num">{fmtBRL(saldoForaDoLivre)}</strong>.</>}
         </p>
 
-        <div className="stu-hero-strip" data-od-id="ctn-hero-strip">
+        <div className={'stu-hero-strip' + (temForaDoLivre ? ' ctn-strip-5' : '')} data-od-id="ctn-hero-strip">
           <div className="stu-metric">
-            <div className="stu-metric-lbl">Saldo em contas</div>
-            <div className="stu-metric-val pos">{fmtBRL(totalContas)}</div>
+            <div className="stu-metric-lbl">{temForaDoLivre ? 'Disponível' : 'Saldo em contas'}</div>
+            <div className="stu-metric-val pos">{fmtBRL(temForaDoLivre ? saldoLivre : totalContas)}</div>
             <div className="stu-metric-tag" style={{ color: 'var(--muted)' }}>
-              <Icon.Bank size={11}/> {accounts.length} contas
+              <Icon.Bank size={11}/> {accounts.length - contasForaDoLivre.length} {accounts.length - contasForaDoLivre.length === 1 ? 'conta' : 'contas'}{temForaDoLivre ? ' do dia a dia' : ''}
             </div>
           </div>
+          {temForaDoLivre && <>
+            <div className="stu-metric-sep"/>
+            <div className="stu-metric">
+              <div className="stu-metric-lbl">{rotuloForaDoLivre}</div>
+              <div className="stu-metric-val">{fmtBRL(saldoForaDoLivre)}</div>
+              <div className="stu-metric-tag" style={{ color: 'var(--muted)' }}>
+                🔒 fora do saldo livre
+              </div>
+            </div>
+          </>}
           <div className="stu-metric-sep"/>
           <div className="stu-metric">
             <div className="stu-metric-lbl">Usado em crédito</div>
@@ -782,7 +838,7 @@ function ContasStudio({ onAdd }) {
             <div className="stu-metric-lbl">Patrimônio líquido</div>
             <div className="stu-metric-val">{fmtBRL(totalContas - totalUsadoCartoes)}</div>
             <div className="stu-metric-tag" style={{ color: 'var(--accent-bright)' }}>
-              <Icon.TrendUp size={11}/> contas − cartões
+              <Icon.TrendUp size={11}/> {temForaDoLivre ? 'disponível + reserva − cartões' : 'contas − cartões'}
             </div>
           </div>
         </div>
@@ -790,7 +846,7 @@ function ContasStudio({ onAdd }) {
 
       {/* ─── Capítulo I · Contas ─── */}
       <ChapterMark roman="I" title="Contas"
-                   caption={`${accounts.length} contas correntes e digitais`}
+                   caption={acctTypeSummary(accounts)}
                    action={
                      <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center', justifyContent: 'flex-end' }}>
                        <div className="fds-tabs" role="tablist" aria-label="Período das estatísticas das contas">
@@ -834,7 +890,7 @@ function ContasStudio({ onAdd }) {
                 <div className="ctn-account-meta">
                   <div className="ctn-account-name">{a.name}</div>
                   <div className="ctn-account-tag">
-                    Conta {a.type === 'digital' ? 'digital' : 'corrente'} · ••{a.tag}
+                    {acctTypeLabel(a)}{isReserva(a) ? ' · 🔒 Reserva' : acctPurpose(a) === 'investimento' ? ' · Investimento' : ''} · ••{a.tag}
                   </div>
                 </div>
                 <DotsMenu
@@ -1055,7 +1111,7 @@ function ContasStudio({ onAdd }) {
       <div className="stu-card ctn-dist" data-od-id="ctn-distribuicao">
         <div className="ctn-dist-bar">
           {accounts.map(a => {
-            const w = totalContas > 0 ? (a.balance / totalContas) * 100 : 0;
+            const w = totalPositivo > 0 ? (Math.max(0, a.balance || 0) / totalPositivo) * 100 : 0;
             return (
               <div key={a.id} className="ctn-dist-seg"
                    style={{ width: `${w}%`, background: a.color || '#888' }}
@@ -1065,7 +1121,7 @@ function ContasStudio({ onAdd }) {
         </div>
         <div className="ctn-dist-rows">
           {accounts.map(a => {
-            const pct = totalContas > 0 ? (a.balance / totalContas) * 100 : 0;
+            const pct = totalPositivo > 0 ? (Math.max(0, a.balance || 0) / totalPositivo) * 100 : 0;
             return (
               <div className="ctn-dist-row" key={a.id}>
                 <span className="ctn-dist-dot" style={{ background: a.color || '#888' }}/>
@@ -1084,7 +1140,7 @@ function ContasStudio({ onAdd }) {
       {payModal && (
         <PagarFaturaModal
           modal={payModal}
-          accounts={accounts}
+          accounts={accountsPicker}
           onClose={() => setPayModal(null)}
           onConfirm={async ({ txIds, accountId }) => {
             const ok = await payCartaoFatura({ cartaoId: payModal.cardId, accountId, txIds });

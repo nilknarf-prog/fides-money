@@ -1,3 +1,5 @@
+-- NOTA (2026-11-29): recalc_account_balance foi substituída por supabase/reserva-purpose.sql
+-- (guarda de dono + revoke de anon/PUBLIC). Não reaplicar a versão deste arquivo.
 -- Fides Money — Derived Balance (saldo = opening_balance + SUM(value WHERE status='cleared'))
 -- Espelha exatamente a migração aplicada em produção (project nhwarucfecoqcahcosga).
 
