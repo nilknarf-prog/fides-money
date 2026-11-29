@@ -940,6 +940,26 @@ function UpgradeModal({ open, onClose }) {
 function DashboardStudio({ onAdd, onNav }) {
   const { transactions, accounts, cards, goals, monthTransactions, prevMonthTransactions, virtualRecurringRevenue, categories, spendByCategory, budgetGroups, openCategoryModal, selectedMonth, monthLabel, prevMonth, isEmpty, saldoLivre, saldoReserva, saldoInvestido } = useFides();
 
+  // Rules of Hooks: todos os hooks ANTES de qualquer retorno antecipado
+  // (isEmpty / empty). Antes ficavam depois do `if (isEmpty) return`, e a
+  // troca de vazio → com dados mudava o número de hooks e quebrava a tela.
+  // Modo do gráfico de fluxo
+  const [flowMode, setFlowMode] = React.useState('fluxo');
+
+  // Donut: fatia ativa (tooltip no centro)
+  const [activeSlice, setActiveSlice] = React.useState(null);
+  const donutWrapRef = React.useRef(null);
+  React.useEffect(() => {
+    if (!activeSlice) return;
+    const handler = (e) => {
+      if (donutWrapRef.current && !donutWrapRef.current.contains(e.target)) {
+        setActiveSlice(null);
+      }
+    };
+    document.addEventListener('pointerdown', handler);
+    return () => document.removeEventListener('pointerdown', handler);
+  }, [activeSlice]);
+
   if (isEmpty) return (
     <div className="fds-page stu-page">
       <div className="fds-empty-state">
@@ -972,7 +992,6 @@ function DashboardStudio({ onAdd, onNav }) {
   // Contas com finalidade 'reserva'/'investimento' (cofres) ficam fora, e os
   // pendentes lançados nelas também: não entram nem saem do dinheiro livre.
   // (Revisa a decisão R3 da fase 00-03 — quick/20261129-poupanca-reserva.)
-  // Cálculo puro, sem hooks: este componente tem retorno antecipado acima.
   const contasForaDoLivre = new Set(accounts.filter(a => !isLivre(a)).map(a => a.id));
   const flowLivre = flow.filter(t => !contasForaDoLivre.has(t.acct));
   const saldoContas = saldoLivre;
@@ -1011,23 +1030,6 @@ function DashboardStudio({ onAdd, onNav }) {
       return { m: MONTH_LABELS[mm - 1], rec, des };
     });
   })();
-
-  // Modo do gráfico de fluxo
-  const [flowMode, setFlowMode] = React.useState('fluxo');
-
-  // Donut: fatia ativa (tooltip no centro)
-  const [activeSlice, setActiveSlice] = React.useState(null);
-  const donutWrapRef = React.useRef(null);
-  React.useEffect(() => {
-    if (!activeSlice) return;
-    const handler = (e) => {
-      if (donutWrapRef.current && !donutWrapRef.current.contains(e.target)) {
-        setActiveSlice(null);
-      }
-    };
-    document.addEventListener('pointerdown', handler);
-    return () => document.removeEventListener('pointerdown', handler);
-  }, [activeSlice]);
 
   // Salários do mês — destacar quando há vários (caso do usuário)
   const salarios = monthTransactions.filter(t => t.cat === 'salario');
