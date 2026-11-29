@@ -439,7 +439,9 @@ function msgErroConta(res) {
   const m = String((res && res.message) || '');
   if (m.includes('PARENT_DEPTH'))        return 'Um cofre não pode ficar dentro de outro cofre.';
   if (m.includes('PARENT_HAS_CHILDREN')) return 'Esta conta já tem cofres dentro dela, então não pode ficar dentro de outra.';
-  return 'Não foi possível salvar a conta. Nada foi alterado. Tente de novo.';
+  // Detalhe técnico no fim: ajuda a diagnosticar pelo print do celular (sem console).
+  const det = [res && res.code, m].filter(Boolean).join(' ').slice(0, 140);
+  return 'Não foi possível salvar a conta. Nada foi alterado.' + (det ? ` (${det})` : '');
 }
 
 // modal: { mode: 'criar' | 'guardar' | 'resgatar', parent, cofre? }

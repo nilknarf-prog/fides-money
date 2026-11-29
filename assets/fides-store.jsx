@@ -728,7 +728,12 @@ function FidesProvider({ children }) {
   const updateAccount = React.useCallback(async (id, patch) => {
     if (mode === 'live' && userId) {
       try {
-        const { balance: __targetBal, parentId: __parentId, ...__rest } = patch;
+        const { balance: __targetBal, parentId: __parentId, ...__patch } = patch;
+        // Só colunas reais de accounts vão no PATCH: qualquer chave extra faz o
+        // PostgREST recusar tudo com 400 PGRST204 (rename não salvava).
+        const ACCOUNT_COLS = ['name', 'type', 'purpose', 'parent_account_id', 'tag', 'color', 'bank'];
+        const __rest = {};
+        for (const k of ACCOUNT_COLS) if (__patch[k] !== undefined) __rest[k] = __patch[k];
         // UI (parentId) → coluna (parent_account_id)
         if (__parentId !== undefined) __rest.parent_account_id = __parentId || null;
         if (Object.keys(__rest).length) {
