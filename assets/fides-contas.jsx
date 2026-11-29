@@ -416,6 +416,125 @@ function ContaFinalidadeFields({ accounts, conta }) {
   );
 }
 
+// ─── Cofre dentro da carteira (fatia 3b) ───────────────────────
+// Guardar/resgatar é sempre transferência (transfer_funds): não vira despesa.
+// Data da transferência no fuso de São Paulo (o servidor usaria UTC).
+function hojeSP() {
+  try { return new Date().toLocaleDateString('en-CA', { timeZone: 'America/Sao_Paulo' }); }
+  catch (_) { return new Date().toISOString().slice(0, 10); }
+}
+function parseValBRL(s) {
+  if (s == null || s === '') return 0;
+  const t = String(s).trim();
+  // "1.234,56" / "1234,56" → vírgula decimal; "1234.56" → ponto decimal
+  const cleaned = t.includes(',')
+    ? t.replace(/[^\d,-]/g, '').replace(',', '.')
+    : t.replace(/[^\d.-]/g, '');
+  const n = parseFloat(cleaned);
+  return Number.isFinite(n) ? n : 0;
+}
+
+// modal: { mode: 'criar' | 'guardar' | 'resgatar', parent, cofre? }
+function CofreModal({ modal, onClose }) {
+  const { addAccount, transferFunds } = useFides();
+  const { rendered, closing, requestClose } = window.FidesUI.useModalClose(!!modal, onClose);
+  const lastRef = React.useRef(modal);
+  if (modal) lastRef.current = modal;
+  const m = lastRef.current;
+  const [nome, setNome] = React.useState('');
+  const [valor, setValor] = React.useState('');
+  const [busy, setBusy] = React.useState(false);
+  const [erro, setErro] = React.useState('');
+  React.useEffect(() => {
+    if (!modal) return;
+    setNome(modal.mode === 'criar' ? `Cofre ${modal.parent?.name || ''}`.trim() : '');
+    setValor(''); setErro(''); setBusy(false);
+  }, [modal]);
+  if (!rendered || !m) return null;
+
+  const { mode, parent, cofre } = m;
+  const v = parseValBRL(valor);
+  const titulo = mode === 'criar' ? 'Criar cofre' : mode === 'guardar' ? 'Guardar no cofre' : 'Resgatar do cofre';
+  const sub = mode === 'criar'
+    ? `Dentro de ${parent?.name}. O dinheiro do cofre fica fora do saldo livre.`
+    : mode === 'guardar'
+    ? `De ${parent?.name} para ${cofre?.name}.`
+    : `De ${cofre?.name} para ${parent?.name}.`;
+  const aviso = mode === 'resgatar' && cofre && v > (Number(cofre.balance) || 0)
+    ? `O cofre tem ${fmtBRL(cofre.balance)}.`
+    : (mode !== 'resgatar' && parent && v > (Number(parent.balance) || 0))
+    ? `${parent.name} tem ${fmtBRL(parent.balance)} disponível. O saldo vai ficar negativo.`
+    : '';
+  const bloqueia = mode === 'resgatar' && !!aviso;
+
+  async function submit(e) {
+    e.preventDefault();
+    if (busy) return;
+    const toast = window.FidesUI.toast;
+    if (mode !== 'criar' && !(v > 0)) { setErro('Informe um valor maior que zero.'); return; }
+    if (mode === 'criar' && v < 0)    { setErro('O valor inicial não pode ser negativo.'); return; }
+    if (bloqueia) return;
+    setBusy(true); setErro('');
+    if (mode === 'criar') {
+      const nomeFinal = nome.trim() || `Cofre ${parent.name}`;
+      const novoId = await addAccount({
+        name: nomeFinal, type: 'poupança', purpose: 'reserva', parentId: parent.id,
+        tag: parent.tag || '', balance: 0, color: parent.color, bank: parent.bank || parent.name,
+      });
+      if (!novoId) { setBusy(false); setErro('Não foi possível criar o cofre.'); return; }
+      if (v > 0) {
+        const ok = await transferFunds({ from: parent.id, to: novoId, val: v, date: hojeSP(), desc: `Guardar em ${nomeFinal}` });
+        if (!ok) { toast.error(`Cofre criado, mas a transferência de ${fmtBRL(v)} falhou. Use "Guardar".`); requestClose(); return; }
+      }
+      toast.success(v > 0 ? `Cofre criado com ${fmtBRL(v)}` : 'Cofre criado');
+      requestClose();
+      return;
+    }
+    const from = mode === 'guardar' ? parent.id : cofre.id;
+    const to   = mode === 'guardar' ? cofre.id  : parent.id;
+    const desc = mode === 'guardar' ? `Guardar em ${cofre.name}` : `Resgate de ${cofre.name}`;
+    const ok = await transferFunds({ from, to, val: v, date: hojeSP(), desc });
+    if (!ok) { setBusy(false); setErro('A transferência falhou. Tente de novo.'); return; }
+    toast.success(mode === 'guardar' ? `${fmtBRL(v)} guardados` : `${fmtBRL(v)} resgatados`);
+    requestClose();
+  }
+
+  return (
+    <div className={"fds-modal-backdrop" + (closing ? " is-closing" : "")} onClick={requestClose}>
+      <div className={"fds-modal" + (closing ? " is-closing" : "")} style={{ maxWidth: 420 }} onClick={e => e.stopPropagation()}>
+        <div className="fds-modal-head">
+          <div>
+            <div className="fds-modal-eyebrow">🔒 Reserva</div>
+            <div className="fds-modal-title">{titulo}</div>
+          </div>
+          <button className="fds-icon-btn" onClick={requestClose} aria-label="Fechar"><Icon.X size={16}/></button>
+        </div>
+        <form className="fds-modal-body" onSubmit={submit} style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+          <p style={{ fontSize: 13, color: 'var(--ink-3)', margin: 0, lineHeight: 1.5 }}>{sub}</p>
+          {mode === 'criar' && (
+            <label className="fds-field"><span>Nome do cofre</span>
+              <input className="fds-input" value={nome} onChange={e => setNome(e.target.value)} maxLength={60}/>
+            </label>
+          )}
+          <label className="fds-field"><span>{mode === 'criar' ? 'Valor para guardar agora (opcional)' : 'Valor (R$)'}</span>
+            <input className="fds-input" inputMode="decimal" placeholder="0,00" value={valor}
+                   onChange={e => { setValor(e.target.value); setErro(''); }} autoFocus={mode !== 'criar'}/>
+          </label>
+          {aviso && <div style={{ fontSize: 12.5, color: bloqueia ? 'var(--bad)' : 'var(--warn)' }}>{aviso}</div>}
+          {erro && <div style={{ fontSize: 12.5, color: 'var(--bad)' }}>{erro}</div>}
+          <div style={{ fontSize: 12, color: 'var(--muted)' }}>Fica registrado como transferência, não como despesa.</div>
+          <div className="fds-modal-foot" style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, padding: 0 }}>
+            <button type="button" className="fds-btn-ghost" onClick={requestClose}>Cancelar</button>
+            <button type="submit" className="fds-btn-primary" disabled={busy || bloqueia}>
+              {busy ? 'Salvando…' : mode === 'criar' ? 'Criar cofre' : mode === 'guardar' ? 'Guardar' : 'Resgatar'}
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  );
+}
+
 function ColorPicker({ value, onChange }) {
   return (
     <div style={{ display: 'flex', flexWrap: 'wrap', gap: 2 }}>
@@ -465,6 +584,7 @@ function ContasStudio({ onAdd }) {
   const [editCartao, setEditCartao]     = React.useState(null);
   const [deleteTarget, setDeleteTarget] = React.useState(null);
   const [payModal, setPayModal]         = React.useState(null);
+  const [cofreModal, setCofreModal]     = React.useState(null);   // fatia 3b
   // Escopo das estatísticas do card de conta: 'mes' (padrão, mês selecionado) | 'total' (histórico).
   const [movScope, setMovScope]         = React.useState('mes');
 
@@ -567,6 +687,14 @@ function ContasStudio({ onAdd }) {
     (!m || c.due < m.due) ? c : m, null);
 
   const lastByAcct = id => transactions.find(t => t.acct === id);
+  // Fatia 3b: cofre (parent_account_id) aparece dentro do card da carteira.
+  // Cofre cuja carteira não existe mais (excluída → set null, ou fora da lista) vira card solto.
+  const acctIds           = new Set(accounts.map(a => a.id));
+  const cofresPorConta    = {};
+  for (const a of accounts) {
+    if (a.parentId && acctIds.has(a.parentId)) (cofresPorConta[a.parentId] = cofresPorConta[a.parentId] || []).push(a);
+  }
+  const contasPrincipais  = accounts.filter(a => !(a.parentId && acctIds.has(a.parentId)));
 
   // ─── Hero ────────────────────────────────────────────────
   const { int, dec } = splitBRL(totalContas);
@@ -595,10 +723,14 @@ function ContasStudio({ onAdd }) {
         title={deleteTarget?.type === 'conta' ? 'Excluir conta' : 'Excluir cartão'}
         desc={deleteTarget?.type === 'conta'
           ? `Tem certeza que deseja excluir a conta "${deleteTarget?.name}"? Esta ação não pode ser desfeita.`
+            + (deleteTarget?.cofres?.length
+              ? ` ${deleteTarget.cofres.length > 1 ? 'Os cofres' : 'O cofre'} ${deleteTarget.cofres.map(c => `"${c.name}"`).join(', ')} não ${deleteTarget.cofres.length > 1 ? 'serão apagados: viram contas soltas' : 'será apagado: vira uma conta solta'}, com o saldo intacto.`
+              : '')
           : `Tem certeza que deseja excluir o cartão "${deleteTarget?.name}"? Esta ação não pode ser desfeita.`}
         onConfirm={handleConfirmDelete}
         onCancel={() => setDeleteTarget(null)}
       />
+      <CofreModal modal={cofreModal} onClose={() => setCofreModal(null)}/>
 
       {editConta && (
         <div className="fds-modal-backdrop" onClick={() => setEditConta(null)}>
@@ -878,8 +1010,11 @@ function ContasStudio({ onAdd }) {
               + Adicionar primeira conta
             </button>
           </div>
-        ) : accounts.map(a => {
+        ) : contasPrincipais.map(a => {
           const s = statsByAcct[a.id] || EMPTY_STATS;
+          const cofres = cofresPorConta[a.id] || [];
+          const totalCofres = cofres.reduce((t, c) => t + (Number(c.balance) || 0), 0);
+          const podeCriarCofre = !a.parentId && isLivre(a);
           const last = lastByAcct(a.id);
           // Sem histórico real disponível: linha plana no saldo atual.
           const last7 = [a.balance, a.balance];
@@ -897,20 +1032,49 @@ function ContasStudio({ onAdd }) {
                   align="left"
                   items={[
                     { id: 'edit',   label: 'Editar conta',  icon: 'Edit',  onClick: () => { setEditConta(a); setEditContaColor(a.color || '#00C37B'); } },
-                    { id: 'delete', label: 'Excluir conta', icon: 'Trash', danger: true, onClick: () => setDeleteTarget({ type: 'conta', id: a.id, name: a.name }) },
+                    ...(podeCriarCofre ? [{ id: 'cofre', label: 'Criar cofre', icon: 'Plus', onClick: () => setCofreModal({ mode: 'criar', parent: a }) }] : []),
+                    { id: 'delete', label: 'Excluir conta', icon: 'Trash', danger: true, onClick: () => setDeleteTarget({ type: 'conta', id: a.id, name: a.name, cofres }) },
                   ]}
                 />
               </div>
 
               <div className="ctn-account-bal-row">
                 <div>
-                  <div className="ctn-account-bal-lbl">Saldo atual</div>
+                  <div className="ctn-account-bal-lbl">{cofres.length ? 'Disponível' : 'Saldo atual'}</div>
                   <div className="ctn-account-bal">{fmtBRL(a.balance)}</div>
                 </div>
                 <div className="ctn-account-spark">
                   <Sparkline values={last7} width={180} height={56} accent={a.color} glow fill/>
                 </div>
               </div>
+
+              {cofres.length > 0 && (
+                <div className="ctn-cofres" data-od-id="ctn-cofres">
+                  {cofres.map(c => (
+                    <div className="ctn-cofre" key={c.id}>
+                      <div className="ctn-cofre-meta">
+                        <div className="ctn-cofre-name">🔒 {c.name}</div>
+                        <div className="ctn-cofre-sub">Reserva · fora do saldo livre</div>
+                      </div>
+                      <div className="ctn-cofre-bal">{fmtBRL(c.balance)}</div>
+                      <div className="ctn-cofre-actions">
+                        <button className="ctn-cofre-btn" onClick={() => setCofreModal({ mode: 'guardar', parent: a, cofre: c })}>Guardar</button>
+                        <button className="ctn-cofre-btn" onClick={() => setCofreModal({ mode: 'resgatar', parent: a, cofre: c })}>Resgatar</button>
+                        <DotsMenu
+                          items={[
+                            { id: 'edit',   label: 'Editar cofre',  icon: 'Edit',  onClick: () => { setEditConta(c); setEditContaColor(c.color || '#00C37B'); } },
+                            { id: 'delete', label: 'Excluir cofre', icon: 'Trash', danger: true, onClick: () => setDeleteTarget({ type: 'conta', id: c.id, name: c.name }) },
+                          ]}
+                        />
+                      </div>
+                    </div>
+                  ))}
+                  <div className="ctn-cofres-total">
+                    <span>Total no banco</span>
+                    <span className="ctn-cofres-total-val">{fmtBRL((Number(a.balance) || 0) + totalCofres)}</span>
+                  </div>
+                </div>
+              )}
 
               <div className="ctn-account-stats">
                 <div>

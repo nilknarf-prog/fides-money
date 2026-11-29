@@ -671,7 +671,7 @@ function FidesProvider({ children }) {
   const addAccount = React.useCallback(async (acct) => {
     if (mode === 'live' && userId) {
       try {
-        const { error } = await window.fidesDb.from('accounts').insert({
+        const { data, error } = await window.fidesDb.from('accounts').insert({
           user_id: userId,
           name:    acct.name || '',
           type:    acct.type || 'corrente',
@@ -682,18 +682,21 @@ function FidesProvider({ children }) {
           opening_balance: Number(acct.balance) || 0,
           color:   acct.color || '#00C37B',
           bank:    acct.bank || acct.name || '',
-        });
+        }).select('id').single();
         if (error) throw error;
         await refreshData(userId);
+        return (data && data.id) || null;   // usado por "Criar cofre" (fatia 3b)
       } catch (err) {
         console.error('[Fides] addAccount:', err.message);
+        return null;
       }
-      return;
     }
+    const newId = acct.id ?? ('acct_' + Date.now());
     setAccounts(prev => [
-      { ...acct, id: acct.id ?? ('acct_' + Date.now()), _new: true },
+      { ...acct, id: newId, _new: true },
       ...prev,
     ]);
+    return newId;
   }, [mode, userId, refreshData]);
 
   const updateAccount = React.useCallback(async (id, patch) => {
