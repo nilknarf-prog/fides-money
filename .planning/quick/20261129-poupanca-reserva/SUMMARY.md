@@ -33,3 +33,15 @@ status: partial
 
 ## Achado fora do escopo
 - `DashboardStudio` (`fides-studio.jsx`): `if (isEmpty) return` (~l.943) vem antes de `useState`/`useRef`/`useEffect` (~l.1016–1021) — violação de Rules of Hooks pré-existente; quando um usuário novo sai do estado vazio (primeira conta/lançamento) o React pode lançar "Rendered more hooks than during the previous render". Não corrigido aqui.
+
+# Summary (fatia 3b) — 2026-11-29
+
+## O que foi feito
+- `fides-store.jsx`: `addAccount` devolve o id da conta criada (live: `insert().select('id').single()`; mock: id local).
+- `fides-contas.jsx`: cofre (`parentId` de uma conta existente) aparece dentro do card da carteira, com saldo, botões Guardar/Resgatar e menu (editar/excluir); a carteira mostra "Disponível" e "Total no banco". Menu ⋯ de conta livre principal ganha "Criar cofre" (cria conta `poupança`/`reserva` filha + `transfer_funds` do valor inicial). `CofreModal`: Guardar/Resgatar via `transferFunds` com data de São Paulo; resgate acima do saldo do cofre é bloqueado; guardar acima do disponível só avisa. Excluir carteira com cofre avisa que o cofre vira conta solta (FK `on delete set null`).
+- `fides-contas.css`: estilos `.ctn-cofres`/`.ctn-cofre`.
+
+## Verificação
+- Babel 7.29.0 transpila store e contas.
+- Harness Playwright (mock): Guardar 1.000,50 → toast "R$ 1.000,50 guardados"; Resgatar 6.000 com cofre de 5.000 → botão desabilitado e aviso; menu do Bradesco mostra "Criar cofre" e cria "Cofre Bradesco"; excluir Nubank mostra o aviso do cofre. Layout ok em 1280px e 390px.
+- UAT live pendente (dono): criar os cofres MP R$ 5.000 e 99Pay R$ 3.000.
