@@ -668,6 +668,8 @@ function FidesProvider({ children }) {
           user_id: userId,
           name:    acct.name || '',
           type:    acct.type || 'corrente',
+          purpose: acct.purpose || 'livre',
+          parent_account_id: acct.parentId || null,
           tag:     acct.tag  || '',
           balance:         Number(acct.balance) || 0,
           opening_balance: Number(acct.balance) || 0,
@@ -690,7 +692,9 @@ function FidesProvider({ children }) {
   const updateAccount = React.useCallback(async (id, patch) => {
     if (mode === 'live' && userId) {
       try {
-        const { balance: __targetBal, ...__rest } = patch;
+        const { balance: __targetBal, parentId: __parentId, ...__rest } = patch;
+        // UI (parentId) → coluna (parent_account_id)
+        if (__parentId !== undefined) __rest.parent_account_id = __parentId || null;
         if (Object.keys(__rest).length) {
           const { error } = await window.fidesDb.from('accounts').update(__rest).eq('id', id);
           if (error) throw error;

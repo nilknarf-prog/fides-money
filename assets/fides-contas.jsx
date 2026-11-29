@@ -387,6 +387,35 @@ const CTN_TINTS = (typeof CATEGORY_TINTS !== 'undefined' ? CATEGORY_TINTS : null
    '#0891B2','#CA8A04','#EC4899','#A855F7','#22C55E','#8B5CF6','#06B6D4',
    '#F43F5E','#B91C1C','#0F766E','#10B981','#84CC16','#3B82F6','#6366F1'];
 
+// Finalidade da conta + "dentro de" (cofre dentro da carteira).
+// Sem hooks: só leitura de props. A finalidade é o que decide se o saldo
+// conta como dinheiro livre; o tipo (corrente/digital/poupança) é só rótulo.
+function ContaFinalidadeFields({ accounts, conta }) {
+  const selfId = conta ? conta.id : null;
+  const temFilhos = !!selfId && (accounts || []).some(a => a.parentId === selfId);
+  const pais = (accounts || []).filter(a => a.id !== selfId && !a.parentId);
+  return (
+    <div className="fds-modal-row two" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
+      <label className="fds-field">
+        <span>Finalidade</span>
+        <select className="fds-input" name="purpose" defaultValue={(conta && conta.purpose) || 'livre'}>
+          <option value="livre">Livre (dia a dia)</option>
+          <option value="reserva">Reserva (fora do saldo livre)</option>
+          <option value="investimento">Investimento</option>
+        </select>
+      </label>
+      <label className="fds-field">
+        <span>Dentro de</span>
+        <select className="fds-input" name="parent" defaultValue={(conta && conta.parentId) || ''} disabled={temFilhos}
+                title={temFilhos ? 'Esta conta já tem cofres dentro dela' : undefined}>
+          <option value="">Nenhuma (conta principal)</option>
+          {pais.map(a => <option key={a.id} value={a.id}>{a.name}</option>)}
+        </select>
+      </label>
+    </div>
+  );
+}
+
 function ColorPicker({ value, onChange }) {
   return (
     <div style={{ display: 'flex', flexWrap: 'wrap', gap: 2 }}>
@@ -455,6 +484,8 @@ function ContasStudio({ onAdd }) {
     await addAccount({
       name:    fd.get('name')    || 'Nova conta',
       type:    fd.get('type')    || 'corrente',
+      purpose: fd.get('purpose') || 'livre',
+      parentId: fd.get('parent') || null,
       tag:     fd.get('tag')     || '',
       balance: parseFloat(fd.get('balance') || '0'),
       color:   addContaColor,
@@ -482,6 +513,9 @@ function ContasStudio({ onAdd }) {
     await updateAccount(editConta.id, {
       name:    fd.get('name')    || editConta.name,
       type:    fd.get('type')    || editConta.type,
+      purpose: fd.get('purpose') || editConta.purpose || 'livre',
+      // select desabilitado (conta com cofres) não entra no FormData → mantém
+      ...(fd.has('parent') ? { parentId: fd.get('parent') || null } : {}),
       tag:     fd.get('tag')     || editConta.tag,
       balance: parseFloat(fd.get('balance') ?? editConta.balance),
       color:   editContaColor,
@@ -572,6 +606,7 @@ function ContasStudio({ onAdd }) {
                 <label className="fds-field"><span>Nome do banco</span><input className="fds-input" name="name" defaultValue={editConta.name} required/></label>
                 <label className="fds-field"><span>Tipo</span><select className="fds-input" name="type" defaultValue={editConta.type}><option value="corrente">Corrente</option><option value="digital">Digital</option><option value="poupança">Poupança</option></select></label>
               </div>
+              <ContaFinalidadeFields accounts={accounts} conta={editConta}/>
               <div className="fds-modal-row two">
                 <label className="fds-field"><span>Últimos 4 dígitos</span><input className="fds-input" name="tag" defaultValue={editConta.tag} maxLength={4}/></label>
                 <label className="fds-field"><span>Saldo atual (R$)</span><input className="fds-input" name="balance" type="number" step="0.01" defaultValue={editConta.balance}/></label>
@@ -656,6 +691,7 @@ function ContasStudio({ onAdd }) {
                   </select>
                 </label>
               </div>
+              <ContaFinalidadeFields accounts={accounts} conta={null}/>
               <div className="fds-modal-row two" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
                 <label className="fds-field">
                   <span>Últimos 4 dígitos</span>

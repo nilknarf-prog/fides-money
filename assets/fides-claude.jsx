@@ -152,10 +152,17 @@ function FidesAssistant() {
   };
 
   // ─── Helpers: resolver nomes em UUIDs ──────
+  // Ordem: nome exato → conta livre que contém o texto → qualquer conta que
+  // contém o texto. Assim "mercado pago" cai na carteira, nunca no
+  // "Cofre Mercado Pago" (reserva), a menos que o usuário diga "cofre".
   const findAccountByName = (query) => {
     if (!query) return null;
     const q = String(query).toLowerCase().trim();
-    return (accounts || []).find(a => a.name && a.name.toLowerCase().includes(q)) || null;
+    const list = (accounts || []).filter(a => a.name);
+    const exact = list.find(a => a.name.toLowerCase().trim() === q);
+    if (exact) return exact;
+    const contains = list.filter(a => a.name.toLowerCase().includes(q));
+    return contains.find(a => !window.isReserva || !window.isReserva(a)) || contains[0] || null;
   };
 
   const findCardByName = (query) => {
@@ -343,13 +350,13 @@ function FidesAssistant() {
         if (!accMatch) {
           return { error: `Não encontrei uma conta chamada "${ref}". Contas disponíveis: ${(accounts||[]).map(a=>a.name).join(', ') || 'nenhuma'}` };
         }
-        target = { type: 'account', id: accMatch.id, name: accMatch.name };
+        target = { type: 'account', id: accMatch.id, name: accMatch.name, reserva: !!(window.isReserva && window.isReserva(accMatch)) };
       } else if (accMatch && cardMatch) {
         // Homônimo sem tipo declarado: NUNCA escolher pela ordem (fail-closed) — pedir
         // desambiguação explícita ao usuário.
         return { error: `Encontrei uma conta E um cartão chamados "${ref}" — qual você quis dizer? Diga "cartão ${ref}" para o cartão de crédito ou "conta ${ref}" para a conta corrente.` };
       } else if (accMatch) {
-        target = { type: 'account', id: accMatch.id, name: accMatch.name };
+        target = { type: 'account', id: accMatch.id, name: accMatch.name, reserva: !!(window.isReserva && window.isReserva(accMatch)) };
       } else if (cardMatch) {
         target = { type: 'card', id: cardMatch.id, name: cardMatch.name, obj: cardMatch };
       } else {
@@ -873,7 +880,7 @@ function FidesAssistant() {
       details.push(
         { label: 'Descrição', value: resolved.desc },
         { label: 'Valor', value: fmtBRL(Math.abs(resolved.val)) },
-        { label: resolved.target.type === 'account' ? 'Conta' : 'Cartão', value: resolved.target.name },
+        { label: resolved.target.type === 'account' ? 'Conta' : 'Cartão', value: (resolved.target.reserva && resolved.val < 0) ? `${resolved.target.name} ⚠️ reserva de emergência` : resolved.target.name },
         { label: 'Categoria', value: resolved.catLabel },
         { label: 'Data', value: resolved.dateStr },
         { label: 'Status', value: resolved.status === 'pago' ? 'Pago' : 'Pendente' }
