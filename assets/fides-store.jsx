@@ -128,6 +128,24 @@ function computeBalances(accounts) {
   return out;
 }
 
+// Meta ligada a cofres: atual = Σ saldo das contas ligadas que ainda existem.
+function computeGoalsEff(goals, links, accounts) {
+  if (!links || !links.length) return goals;
+  const byId = {};
+  for (const a of accounts || []) byId[a.id] = a;
+  const porMeta = {};
+  for (const l of links) {
+    if (!byId[l.account_id]) continue;
+    (porMeta[l.goal_id] = porMeta[l.goal_id] || []).push(l.account_id);
+  }
+  return (goals || []).map(g => {
+    const ids = porMeta[g.id];
+    if (!ids || !ids.length) return g;
+    const atual = Math.round(ids.reduce((t, id) => t + (Number(byId[id].balance) || 0), 0) * 100) / 100;
+    return { ...g, atual, atualManual: g.atual, vinculada: true, contasVinculadas: ids };
+  });
+}
+
 function normalizeCard(row) {
   return {
     id: row.id,
@@ -233,6 +251,8 @@ function FidesProvider({ children }) {
   const [accounts, setAccounts] = React.useState(() => ACCOUNTS.slice());
   const [cards,    setCards]    = React.useState(() => CARDS.slice());
   const [goals,    setGoals]    = React.useState(() => METAS.slice());
+  // Fatia 5: vínculos meta → cofre ({ goal_id, account_id }). Tabela goal_accounts.
+  const [goalLinks, setGoalLinks] = React.useState([]);
 
   const [categories, setCategories]           = React.useState(() => ({ ...CATEGORIES, ...SYSTEM_CATEGORIES }));
   const [plannedOverrides, setPlannedOverrides] = React.useState({});
@@ -317,6 +337,12 @@ function FidesProvider({ children }) {
       if (!acctRes.error) setAccounts((acctRes.data     || []).map(normalizeAccount));
       if (!cardRes.error) setCards((cardRes.data         || []).map(normalizeCard));
       if (!goalRes.error) setGoals((goalRes.data         || []).map(normalizeGoal));
+      // goal_accounts isolado: se a tabela ainda não existir, metas seguem manuais.
+      try {
+        const linkRes = await window.fidesDb.from('goal_accounts').select('goal_id, account_id').eq('user_id', uid);
+        if (!linkRes.error) setGoalLinks(linkRes.data || []);
+        else console.warn('[Fides] goal_accounts indisponível:', linkRes.error.message);
+      } catch (e) { console.warn('[Fides] goal_accounts:', e && e.message); }
       if (txRes.error)   console.error('[Fides] Erro transações:',  txRes.error.message);
       if (acctRes.error) console.error('[Fides] Erro contas:',      acctRes.error.message);
       if (cardRes.error) console.error('[Fides] Erro cartões:',     cardRes.error.message);
@@ -365,7 +391,7 @@ function FidesProvider({ children }) {
     setTransactions(TRANSACTIONS.slice().map((t, i) => ({ ...t, _id: t._id ?? `tx-${i}` })));
     setAccounts(ACCOUNTS.slice());
     setCards(CARDS.slice());
-    setGoals(METAS.slice());
+    setGoals(METAS.slice()); setGoalLinks([]);
     setUserName('');
     setUserEmail('');
     setUserPlan('free');
@@ -387,7 +413,7 @@ function FidesProvider({ children }) {
         loadedUidRef.current = user.id;
         setMode('live');
         setUserEmail(user.email || '');
-        setTransactions([]); setAccounts([]); setCards([]); setGoals([]);
+        setTransactions([]); setAccounts([]); setCards([]); setGoals([]); setGoalLinks([]);
         refreshData(user.id);
         try {
           const { data: profile } = await window.fidesDb.from('profiles').select('name, group_targets, plan').eq('id', user.id).single();
@@ -423,7 +449,7 @@ function FidesProvider({ children }) {
           loadedUidRef.current = user.id;
           setMode('live');
           setUserEmail(user.email || '');
-          setTransactions([]); setAccounts([]); setCards([]); setGoals([]);
+          setTransactions([]); setAccounts([]); setCards([]); setGoals([]); setGoalLinks([]);
           refreshData(user.id);
           (async () => {
             try {
@@ -466,7 +492,7 @@ function FidesProvider({ children }) {
     loadedUidRef.current = user.id;
     setMode('live');
     setUserEmail(user.email || '');
-    setTransactions([]); setAccounts([]); setCards([]); setGoals([]);
+    setTransactions([]); setAccounts([]); setCards([]); setGoals([]); setGoalLinks([]);
     refreshData(user.id);
     try {
       const { data: profile } = await window.fidesDb.from('profiles').select('name, group_targets, plan').eq('id', user.id).single();
@@ -795,6 +821,34 @@ function FidesProvider({ children }) {
       return;
     }
     setGoals(prev => prev.filter(x => x.id !== id));
+  }, [mode, userId, refreshData]);
+
+  // Liga a meta aos cofres escolhidos (substitui o conjunto). [] = volta ao manual.
+  // Devolve { ok, message }.
+  const setGoalAccounts = React.useCallback(async (goalId, accountIds) => {
+    const ids = Array.from(new Set((accountIds || []).filter(Boolean)));
+    if (mode === 'live' && userId) {
+      try {
+        const { error: delErr } = await window.fidesDb.from('goal_accounts').delete().eq('goal_id', goalId);
+        if (delErr) throw delErr;
+        if (ids.length) {
+          const { error: insErr } = await window.fidesDb.from('goal_accounts')
+            .insert(ids.map(account_id => ({ goal_id: goalId, account_id, user_id: userId })));
+          if (insErr) throw insErr;
+        }
+        await refreshData(userId);
+        return { ok: true };
+      } catch (err) {
+        console.error('[Fides] setGoalAccounts:', err && err.message);
+        await refreshData(userId);
+        return { ok: false, message: (err && err.message) || 'erro', code: err && err.code };
+      }
+    }
+    setGoalLinks(prev => [
+      ...prev.filter(l => l.goal_id !== goalId && !ids.includes(l.account_id)),
+      ...ids.map(account_id => ({ goal_id: goalId, account_id })),
+    ]);
+    return { ok: true };
   }, [mode, userId, refreshData]);
 
   // ─── Cards ────────────────────────────────────────────────────
@@ -1493,6 +1547,10 @@ function FidesProvider({ children }) {
   // Saldos por finalidade (regra única; ver computeBalances). Hook sempre
   // chamado, sem retorno antecipado no provider (Rules of Hooks).
   const balances = React.useMemo(() => computeBalances(accounts), [accounts]);
+  // Fatia 5: meta ligada a cofres → atual = soma dos saldos ligados (valor manual
+  // fica em atualManual). Meta sem vínculo segue manual. Calculado aqui (não em
+  // tela) para Dashboard, Metas e assistente usarem o mesmo número.
+  const goalsEff = React.useMemo(() => computeGoalsEff(goals, goalLinks, accounts), [goals, goalLinks, accounts]);
   const accountsPicker = React.useMemo(() => sortLivresPrimeiro(accounts), [accounts]);
 
   // ─── Computed flags ───────────────────────────────────────────
@@ -1513,7 +1571,7 @@ function FidesProvider({ children }) {
     // GATE-01: tier real (D-02, allow-list fail-closed — nunca negação !== 'free')
     userPlan, isPremium: userPlan === 'pro' || userPlan === 'family',
     refreshData: () => refreshData(userId),
-    goals, addGoal, updateGoal, deleteGoal,
+    goals: goalsEff, goalLinks, setGoalAccounts, addGoal, updateGoal, deleteGoal,
     uploadGoalCover, deleteGoalCover,
     // Transactions
     transactions, addTransaction, addTransactions, payCartaoFatura, transferFunds,
@@ -1568,7 +1626,7 @@ function useFides() {
     userName: '', firstName: '', userEmail: '',
     userPlan: 'free', isPremium: false,
     refreshData: async () => {},
-    goals: [], addGoal: () => {}, updateGoal: () => {}, deleteGoal: () => {},
+    goals: [], goalLinks: [], setGoalAccounts: async () => ({ ok: true }), addGoal: () => {}, updateGoal: () => {}, deleteGoal: () => {},
     uploadGoalCover: async () => {}, deleteGoalCover: async () => {},
     transactions: TRANSACTIONS,
     monthTransactions: TRANSACTIONS,

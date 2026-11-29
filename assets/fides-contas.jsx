@@ -1329,4 +1329,4 @@ function ContasStudio({ onAdd }) {
   );
 }
 
-Object.assign(window, { ContasStudio });
+Object.assign(window, { ContasStudio, CofreModal });
