@@ -6,7 +6,7 @@ Instruções para o Claude Code neste repositório. Estas regras têm precedênc
 
 - Frontend: HTML + React via **Babel-standalone** no browser (sem build step). Sem bundler/lint/types hoje (débito rastreado: ROADMAP B11 → migrar p/ Vite/Next).
 - Backend: **Supabase** (Postgres + Auth + RLS + RPCs). Schema real vive no banco; `supabase/*.sql` pode estar desatualizado (a verdade é o MCP Supabase — ROADMAP B10).
-- Serverless: `api/assistant.js` (Gemini 2.5 Flash-Lite, tools **READ-only** — WRITE proibido até fundação validada, ROADMAP B8), `api/inject-config.js` (injeta env vars).
+- Serverless: `api/assistant.js` (Gemini 2.5 Flash-Lite, tools READ + **WRITE** desde a Phase 12 (gate B8 aberto em 2026-07-14): lançar/recategorizar/editar transação e criar categoria, executadas no cliente (`assets/fides-claude.jsx`) sempre com confirmação; acesso gated por premium (Phase 13), `api/inject-config.js` (injeta env vars).
 - Deploy: **push direto na `main` → Vercel auto-deploy**. Sem Staging/Production hoje (ROADMAP B12). Commit + push o mais automático possível.
 
 ## Orquestração — REGRA PRINCIPAL
