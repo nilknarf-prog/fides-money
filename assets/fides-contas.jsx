@@ -423,7 +423,7 @@ function ColorPicker({ value, onChange }) {
 
 function ContasStudio({ onAdd }) {
   const {
-    transactions, categories, payCartaoFatura, updateTransaction,
+    transactions, monthTransactions, categories, payCartaoFatura, updateTransaction,
     faturaAbertaPorCartao, faturasDoCartao, faturasDoCartaoCompleto, selectedMonth, monthLabel,
     accounts, cards,
     addAccount, addCard, updateAccount, deleteAccount, updateCard, deleteCard,
@@ -435,6 +435,8 @@ function ContasStudio({ onAdd }) {
   const [editCartao, setEditCartao]     = React.useState(null);
   const [deleteTarget, setDeleteTarget] = React.useState(null);
   const [payModal, setPayModal]         = React.useState(null);
+  // Escopo das estatísticas do card de conta: 'mes' (padrão, mês selecionado) | 'total' (histórico).
+  const [movScope, setMovScope]         = React.useState('mes');
 
   const BANK_COLORS = ['#2D5A3D','#2C5282','#B45309','#7C3AED','#0F766E','#9B2C2C'];
   const [addContaColor,   setAddContaColor]   = React.useState(BANK_COLORS[0]);
@@ -525,8 +527,22 @@ function ContasStudio({ onAdd }) {
 
   // ─── Hero ────────────────────────────────────────────────
   const { int, dec } = splitBRL(totalContas);
-  const txByAcct = (id) => transactions.filter(t => t.acct === id);
-  const txByCard = (id) => transactions.filter(t => t.acct === id);
+  // Estatísticas por conta em uma passada só. Modo 'mes' usa monthTransactions
+  // (mesmo critério das telas Transações/Studio); 'total' usa o histórico completo.
+  // Transferências e pagamentos de fatura contam: é fluxo de caixa da conta.
+  const statsByAcct = React.useMemo(() => {
+    const src = movScope === 'mes' ? (monthTransactions || []) : transactions;
+    const m = {};
+    for (const t of src) {
+      if (!t || !t.acct) continue;
+      const s = m[t.acct] || (m[t.acct] = { n: 0, inn: 0, out: 0 });
+      const v = Number(t.val) || 0;
+      s.n += 1;
+      if (v > 0) s.inn += v; else s.out += v;
+    }
+    return m;
+  }, [movScope, monthTransactions, transactions]);
+  const EMPTY_STATS = { n: 0, inn: 0, out: 0 };
 
   return (
     <div className="fds-page stu-page" data-od-id="contas">
@@ -775,7 +791,24 @@ function ContasStudio({ onAdd }) {
       {/* ─── Capítulo I · Contas ─── */}
       <ChapterMark roman="I" title="Contas"
                    caption={`${accounts.length} contas correntes e digitais`}
-                   action={<button className="stu-link" onClick={openAddContaModal}><Icon.Plus size={12}/> Adicionar conta</button>}/>
+                   action={
+                     <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center', justifyContent: 'flex-end' }}>
+                       <div className="fds-tabs" role="tablist" aria-label="Período das estatísticas das contas">
+                         {[
+                           { id: 'mes',   label: 'Mês'   },
+                           { id: 'total', label: 'Total' },
+                         ].map(o => (
+                           <button key={o.id} type="button" role="tab"
+                                   aria-selected={movScope === o.id}
+                                   className={movScope === o.id ? 'on' : ''}
+                                   onClick={() => setMovScope(o.id)}>
+                             {o.label}
+                           </button>
+                         ))}
+                       </div>
+                       <button className="stu-link" onClick={openAddContaModal}><Icon.Plus size={12}/> Adicionar conta</button>
+                     </div>
+                   }/>
       <div className="ctn-accounts" data-od-id="ctn-lista-contas">
         {accounts.length === 0 ? (
           <div className="fds-empty-state">
@@ -790,7 +823,7 @@ function ContasStudio({ onAdd }) {
             </button>
           </div>
         ) : accounts.map(a => {
-          const txs = txByAcct(a.id);
+          const s = statsByAcct[a.id] || EMPTY_STATS;
           const last = lastByAcct(a.id);
           // Sem histórico real disponível: linha plana no saldo atual.
           const last7 = [a.balance, a.balance];
@@ -825,16 +858,16 @@ function ContasStudio({ onAdd }) {
 
               <div className="ctn-account-stats">
                 <div>
-                  <div className="ctn-stat-lbl">Movimentos no mês</div>
-                  <div className="ctn-stat-val">{txs.length}</div>
+                  <div className="ctn-stat-lbl">{movScope === 'mes' ? `Movimentos em ${lbl.short}` : 'Movimentos (total)'}</div>
+                  <div className="ctn-stat-val">{s.n}</div>
                 </div>
                 <div>
                   <div className="ctn-stat-lbl">Entradas</div>
-                  <div className="ctn-stat-val pos">+{fmtBRL(txs.filter(t => t.val > 0).reduce((s,t) => s + t.val, 0))}</div>
+                  <div className="ctn-stat-val pos">+{fmtBRL(s.inn)}</div>
                 </div>
                 <div>
                   <div className="ctn-stat-lbl">Saídas</div>
-                  <div className="ctn-stat-val neg">−{fmtBRL(Math.abs(txs.filter(t => t.val < 0).reduce((s,t) => s + t.val, 0)))}</div>
+                  <div className="ctn-stat-val neg">−{fmtBRL(Math.abs(s.out))}</div>
                 </div>
               </div>
 
