@@ -571,3 +571,19 @@ Plans:
 - Deferidos p/ passada research-gated: capas fotos reais CC0; metas-exemplo pré-criadas (ambos needs_research)
 
 </details>
+
+---
+
+## MANUTENÇÃO — 🔴 Virada de ano 2026→2027 (aberta 2026-11-29)
+
+> Origem: análise da equipe de agentes (Investigador de código, Auditor de dados Supabase SELECT-only, Manager) a pedido do dono, após o fix `quick/20261129-contas-movimentos-mes` (`338cc1e`). Não é fase numerada: entregas de manutenção com prazo, registradas como quick task + todos. Learning: `learnings/2026-11-29-ano-fixo-mes-fatura.md`.
+
+| Entrega | Escopo | Prioridade | Prazo | Registro | Revisão |
+|---|---|---|---|---|---|
+| E1 | Agrupamento de faturas (`fides-store.jsx` ~1279/~1343) reagrupa compras 19–31/12 em jan/**2028** · extrato "semana" do assistente · `updateTransaction` de cartão · `txMonth`/`ensureMes`/`mesFaturaFor` com 2026 fixo | 🔴 P0 | **19/12/2026** | `quick/20261129-virada-ano-faturas/PLAN.md` | code-review |
+| E2 | Metas "Como acelerar": Sobra/maior categoria sem `!isTransfer` | P1 | 19/12/2026 | `todos/pending/2026-11-29-metas-sobra-sem-istransfer.md` | code-review |
+| E3 | Data de hoje no contexto do assistente (`api/assistant.js`) + "hoje" sem ano | P1 | 01/01/2027 (hoje: 19/05/2027) | `todos/pending/2026-11-29-assistente-data-de-hoje.md` | **security-reviewer** |
+| E4 | Ordenação sem ano · navegação de ano em Transações · import CSV DD/MM · Orçamento por ano · `lastByAcct` · legenda Studio | P2 | 01/01/2027 | `todos/pending/2026-11-29-ux-virada-de-ano.md` | code-review |
+| E5 | CHECK de formato `YYYY-MM` em `transactions.month` / `category_limits.month` | P2 | backlog | `todos/pending/2026-11-29-check-formato-month.md` | **database-reviewer** |
+
+**Sem problema de virada (verificado):** `prevMonth`, `monthsInRange`, `goMonth`, picker do Studio, `rangeFromPreset`, `virtualRecurringRevenue`, parcelas (`buildTxs`), `computeFaturaDates`, cotas `api/*`. Dados live: 0/539 linhas com `month` vazio/mal formatado; 4 RPCs de insert preenchem `month`.

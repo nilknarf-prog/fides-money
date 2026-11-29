@@ -6,9 +6,9 @@ current_phase: 14
 current_phase_name: ia-4-bot-whatsapp-via-meta-cloud-api
 status: executing
 stopped_at: "14-05 concluído (Waves 1 e 2 completas). Próximo: 14-06 (Wave 3: parser NL->JSON + proposta D-1)."
-last_updated: "2026-09-04T04:40:00.000Z"
-last_activity: 2026-09-04
-last_activity_desc: "Reconciliação documental dos planos 14-04 e 14-05; incidente JWT bloat resolvido; próxima: 14-06"
+last_updated: "2026-11-29T12:00:00.000Z"
+last_activity: 2026-11-29
+last_activity_desc: "Quick 20261129-contas-movimentos-mes (338cc1e) + análise de virada de ano 2026→2027 (E1–E5 registradas; E1 P0 prazo 19/12)"
 progress:
   total_phases: 7
   completed_phases: 4
@@ -59,14 +59,24 @@ See: .planning/PROJECT.md (updated 2026-07-06)
 | bug (assistente WRITE) | `todos/pending/2026-07-16-assistente-modais-write-stale-acumulados.md` (high) | aberto — modais de confirmação stale/acumulados; puxar p/ próxima fase de IA in-app |
 | deploy setup | `ASSISTANT_NONCE_SECRET` no Vercel Project (nonce D-06) | verificar setado pós-deploy |
 | demanda (nova fase) | Painel admin/backoffice — ver/gerir contas, trocar tier free/pro, audit, etc. | contexto em `.planning/research/painel-admin-backoffice.md` — planejar em sessão dedicada |
+| 🔴 bug P0 (virada de ano) | `quick/20261129-virada-ano-faturas` (E1) — faturas reagrupam compras 19–31/12 em jan/2028 | **prazo 19/12/2026** — planejado, aguardando autorização do dono |
+| bug P1 (metas) | `todos/pending/2026-11-29-metas-sobra-sem-istransfer.md` (E2) | aberto — prazo 19/12/2026 |
+| bug P1 (assistente) | `todos/pending/2026-11-29-assistente-data-de-hoje.md` (E3, caminho `api/` → security review) | aberto — prazo 01/01/2027 ("hoje" sem ano: 19/05/2027) |
+| UX P2 (virada de ano) | `todos/pending/2026-11-29-ux-virada-de-ano.md` (E4) | aberto — prazo 01/01/2027 |
+| DB P2 | `todos/pending/2026-11-29-check-formato-month.md` (E5, database-reviewer) | backlog |
+| UAT | `quick/20261129-contas-movimentos-mes` — conferir números nov/2026 no site | pendente (dono) |
 ## Quick Tasks Active & Completed
 
 | Slug | Data | Status | Descrição |
 |------|------|--------|-----------|
 | `20260904-login-transition-hang` | 2026-09-04 | ✅ complete | Correção de transição de tela após login ("Carregando seu painel...") |
 | `20260904-jwt-bloat-rls-fix` | 2026-09-04 | ✅ complete | Incidente Supabase: limpeza de metadata JWT (77KB->1KB) + remoção de tabela sem RLS + trigger protetor (`.planning/learnings/2026-09-04-jwt-bloat-rls-incident.md`) |
+| `20261129-contas-movimentos-mes` | 2026-11-29 | ✅ complete (UAT pendente) | Card de conta: "Movimentos no mês"/Entradas/Saídas usavam o histórico inteiro → `monthTransactions` + toggle Mês/Total (commit `338cc1e`) |
+| `20261129-virada-ano-faturas` | 2026-11-29 | 🟡 planned — **prazo 19/12/2026** | E1 virada de ano: P0 agrupamento de faturas (store ~1279/~1343) + extrato "semana" + `updateTransaction` cartão + `txMonth`/`ensureMes`/default 2026 (`learnings/2026-11-29-ano-fixo-mes-fatura.md`) |
 
 ## Next Action
+
+> **🔴 Prioridade com prazo (2026-11-29):** executar `quick/20261129-virada-ano-faturas` (E1) e `todos/pending/2026-11-29-metas-sobra-sem-istransfer.md` (E2) **antes de 19/12/2026**, à frente da Phase 14-06. Depois E3/E4 até 01/01/2027. Ver ROADMAP §Manutenção — Virada de ano 2026→2027.
 
 **Phase 16 (painel admin) fechada 2026-07-17. Próximo alvo escolhido pelo dono: Phase 14 (Bot WhatsApp).**
 
