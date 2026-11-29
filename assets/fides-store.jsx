@@ -68,7 +68,57 @@ function normalizeAccount(row) {
     balance: Number(row.balance),
     color: row.color || '#00C37B',
     bank: row.bank || row.name || '',
+    // Finalidade (livre | reserva | investimento). Coluna nova: enquanto não
+    // existir no banco, toda conta é 'livre' (comportamento de antes).
+    purpose: row.purpose || 'livre',
+    parentId: row.parent_account_id || null,
   };
+}
+
+// ─── Tipo × finalidade da conta ───────────────────────────────
+// `type` é só o produto do banco (rótulo: corrente/digital/poupança).
+// Quem decide se o saldo é dinheiro livre é `purpose`: uma conta do tipo
+// poupança pode ser usada no dia a dia, e um cofre pode estar numa conta
+// digital. Regra única — telas e assistente não devem refazer esta conta.
+const ACCOUNT_TYPES = {
+  corrente: { label: 'Conta corrente', one: 'corrente', many: 'correntes' },
+  digital:  { label: 'Conta digital',  one: 'digital',  many: 'digitais'  },
+  'poupança': { label: 'Conta poupança', one: 'poupança', many: 'poupanças' },
+};
+function acctTypeKey(a) {
+  const t = String((a && a.type) || 'corrente').toLowerCase();
+  if (t === 'poupanca' || t === 'savings') return 'poupança';
+  if (t === 'checking') return 'corrente';
+  return ACCOUNT_TYPES[t] ? t : 'corrente';
+}
+function acctTypeLabel(a) { return ACCOUNT_TYPES[acctTypeKey(a)].label; }
+// "5 correntes · 1 poupança"
+function acctTypeSummary(accounts) {
+  const counts = {};
+  (accounts || []).forEach(a => { const k = acctTypeKey(a); counts[k] = (counts[k] || 0) + 1; });
+  const parts = Object.keys(ACCOUNT_TYPES)
+    .filter(k => counts[k])
+    .map(k => counts[k] + ' ' + (counts[k] === 1 ? ACCOUNT_TYPES[k].one : ACCOUNT_TYPES[k].many));
+  return parts.length ? parts.join(' · ') : 'nenhuma conta';
+}
+function acctPurpose(a) {
+  const p = a && a.purpose;
+  return p === 'reserva' || p === 'investimento' ? p : 'livre';
+}
+function isReserva(a) { return acctPurpose(a) === 'reserva'; }
+function isLivre(a)   { return acctPurpose(a) === 'livre'; }
+// Saldos por finalidade. total = livre + reserva + investido (patrimônio em contas).
+function computeBalances(accounts) {
+  const out = { saldoLivre: 0, saldoReserva: 0, saldoInvestido: 0, saldoTotal: 0 };
+  (accounts || []).forEach(a => {
+    const v = Number(a && a.balance) || 0;
+    const p = acctPurpose(a);
+    if (p === 'reserva') out.saldoReserva += v;
+    else if (p === 'investimento') out.saldoInvestido += v;
+    else out.saldoLivre += v;
+    out.saldoTotal += v;
+  });
+  return out;
 }
 
 function normalizeCard(row) {
@@ -617,7 +667,7 @@ function FidesProvider({ children }) {
         const { error } = await window.fidesDb.from('accounts').insert({
           user_id: userId,
           name:    acct.name || '',
-          type:    acct.type || 'checking',
+          type:    acct.type || 'corrente',
           tag:     acct.tag  || '',
           balance:         Number(acct.balance) || 0,
           opening_balance: Number(acct.balance) || 0,
@@ -1421,6 +1471,10 @@ function FidesProvider({ children }) {
     return mapped;
   }, [faturasPorCartaoCompleto, cards, mode]);
 
+  // Saldos por finalidade (regra única; ver computeBalances). Hook sempre
+  // chamado, sem retorno antecipado no provider (Rules of Hooks).
+  const balances = React.useMemo(() => computeBalances(accounts), [accounts]);
+
   // ─── Computed flags ───────────────────────────────────────────
 
   const isLoading = mode === 'loading';
@@ -1446,6 +1500,8 @@ function FidesProvider({ children }) {
     updateTransaction, deleteTransaction,
     // Accounts
     accounts, addAccount, updateAccount, deleteAccount,
+    // Saldos por finalidade: saldoLivre, saldoReserva, saldoInvestido, saldoTotal
+    ...balances,
     // Cards
     cards, addCard, updateCard, deleteCard,
     // Categories
@@ -1499,6 +1555,7 @@ function useFides() {
     addTransaction: () => {}, addTransactions: () => {}, payCartaoFatura: () => {}, transferFunds: () => {},
     updateTransaction: () => {}, deleteTransaction: () => {},
     accounts: ACCOUNTS, addAccount: () => {}, updateAccount: () => {}, deleteAccount: () => {},
+    ...computeBalances(ACCOUNTS),
     cards: CARDS, addCard: () => {}, updateCard: () => {}, deleteCard: () => {},
     categories: CATEGORIES,
     addCategory: () => {}, updateCategory: () => {}, deleteCategory: () => {}, moveCategory: () => {},
@@ -1785,4 +1842,5 @@ Object.assign(window, {
   FidesStoreContext, FidesProvider, useFides,
   CategoryAvatar, CategoriaModal, CATEGORY_TINTS,
   MoveCatDropdown,
+  acctTypeLabel, acctTypeSummary, acctPurpose, isReserva, isLivre, computeBalances,
 });

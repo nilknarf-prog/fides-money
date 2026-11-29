@@ -790,7 +790,7 @@ function ContasStudio({ onAdd }) {
 
       {/* ─── Capítulo I · Contas ─── */}
       <ChapterMark roman="I" title="Contas"
-                   caption={`${accounts.length} contas correntes e digitais`}
+                   caption={acctTypeSummary(accounts)}
                    action={
                      <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center', justifyContent: 'flex-end' }}>
                        <div className="fds-tabs" role="tablist" aria-label="Período das estatísticas das contas">
@@ -834,7 +834,7 @@ function ContasStudio({ onAdd }) {
                 <div className="ctn-account-meta">
                   <div className="ctn-account-name">{a.name}</div>
                   <div className="ctn-account-tag">
-                    Conta {a.type === 'digital' ? 'digital' : 'corrente'} · ••{a.tag}
+                    {acctTypeLabel(a)} · ••{a.tag}
                   </div>
                 </div>
                 <DotsMenu
