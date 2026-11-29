@@ -25,6 +25,6 @@ Plano completo (aprovado pelo manager 9,5 e pelo dono em 2026-11-28 23:10 Manaus
 | 2 | Migração `purpose` + `parent_account_id` + recalc owner-guard; formulário Finalidade/Dentro de; `findAccountByName` exato → livre → reserva | ✅ migração aplicada pelo dono no SQL Editor (2026-11-29); testes SQL 13/13 ok (`analises/poupanca-reserva/sql/testes-fatia2.sql`) |
 | 3 | Telas usam livre/reserva (Dashboard, Contas, Metas, seletores de conta) | ✅ PR #4 mergeado em 2026-11-29; números só mudam quando o dono marcar contas como reserva |
 | 3b | Cofre dentro da carteira (Criar cofre, Guardar/Resgatar, Total no banco) | ✅ PR #5 mergeado (2026-11-29); fix de erro silencioso no PR #6 |
-| 4 | Assistente lê livre/reserva | ✅ código em PR próprio (2026-11-29): contexto + consultar_saldo com finalidade/resumo; prompt responde com saldo livre e cita reserva à parte |
-| 5 | Metas ligadas a cofres (`goal_accounts`) | ⏳ |
+| 4 | Assistente lê livre/reserva | ✅ PR #7 mergeado (2026-11-29): contexto + consultar_saldo com finalidade/resumo; prompt responde com saldo livre e cita reserva à parte |
+| 5 | Metas ligadas a cofres (`goal_accounts`) | ✅ código em PR próprio (2026-11-29); SQL `supabase/goal-accounts.sql` aguardando o dono no SQL Editor |
 | 6 | Bot `consultar_saldo` (Phase 14) | ⏳ |

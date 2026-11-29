@@ -45,3 +45,10 @@ status: partial
 - Babel 7.29.0 transpila store e contas.
 - Harness Playwright (mock): Guardar 1.000,50 → toast "R$ 1.000,50 guardados"; Resgatar 6.000 com cofre de 5.000 → botão desabilitado e aviso; menu do Bradesco mostra "Criar cofre" e cria "Cofre Bradesco"; excluir Nubank mostra o aviso do cofre. Layout ok em 1280px e 390px.
 - UAT live pendente (dono): criar os cofres MP R$ 5.000 e 99Pay R$ 3.000.
+
+# Summary (fatias 4 e 5) — 2026-11-29
+
+- Fatia 4 (PR #7, mergeado): contexto do assistente e `consultar_saldo` com finalidade da conta e `resumo {saldo_livre, reserva, investido}`; prompt responde "quanto tenho" com o saldo livre.
+- Fix (PR #6, mergeado): rename de conta falhava calado — PostgREST com cache de schema velho (PGRST204) após a migração pelo SQL Editor; `notify pgrst, 'reload schema'` resolveu; `updateAccount` agora devolve erro e o modal avisa.
+- Fatia 5: `supabase/goal-accounts.sql` (FKs compostas, `unique(account_id)`, RLS, revoke anon, reload do PostgREST) + testes em `analises/poupanca-reserva/sql/testes-fatia5.sql`. Store: `goalLinks`, `setGoalAccounts`, `computeGoalsEff` (meta ligada → atual = Σ saldos; manual fica em `atualManual`). Metas: "Ligar a cofres" no menu, `VincularCofresModal` (cofre só numa meta, alvo sugerido 6× média essencial de 3 meses), card mostra "Cobre N meses"/"Vem de", pill "🔒 Coberta"/"🔒 Cofres", "Guardar" abre o `CofreModal`. "Abaixo do alvo" após saque ficou de fora (exige histórico).
+- Verificação: Babel ok; harness mock ligou "Cofre Nubank" à meta Reserva → R$ 5.000 de 15.000, "Cobre 5,5 meses", Guardar abre transferência.

@@ -999,6 +999,131 @@ function EmBreveModal({ open, onClose }) {
 }
 
 // ─── SaldoInlineEditor — quick "Atualizar saldo" inline no vcard (D6) ──
+// ─── Fatia 5: meta ligada a cofres ─────────────────────────────
+// Média mensal das despesas ESSENCIAIS pagas nos 3 meses fechados anteriores.
+// Base do "cobre N meses" e do alvo sugerido (6×) da reserva de emergência.
+function mediaEssencialMensal(transactions, categories, hoje) {
+  const d = hoje || new Date();
+  const meses = [1, 2, 3].map(k => {
+    const x = new Date(d.getFullYear(), d.getMonth() - k, 1);
+    return `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}`;
+  });
+  const soma = {};
+  for (const t of transactions || []) {
+    if (!t || t.isTransfer || !(t.val < 0) || t.status === 'pendente') continue;
+    if (!meses.includes(t.mes)) continue;
+    const c = (categories || {})[t.cat];
+    if (!c || c.group !== 'essencial') continue;
+    soma[t.mes] = (soma[t.mes] || 0) + Math.abs(t.val);
+  }
+  const comDados = meses.filter(m => soma[m] > 0);
+  if (!comDados.length) return null;
+  return comDados.reduce((t, m) => t + soma[m], 0) / comDados.length;
+}
+
+function VincularCofresModal({ open, meta, onClose }) {
+  const { accounts, goals, goalLinks, setGoalAccounts, updateGoal, transactions, categories } = useFides();
+  const { rendered, closing, requestClose } = window.FidesUI.useModalClose(open, onClose);
+  const lastRef = React.useRef(meta);
+  if (meta) lastRef.current = meta;
+  const m = lastRef.current;
+  const [sel, setSel] = React.useState([]);
+  const [busy, setBusy] = React.useState(false);
+  React.useEffect(() => {
+    if (!open || !meta) return;
+    setSel((goalLinks || []).filter(l => l.goal_id === meta.id).map(l => l.account_id));
+    setBusy(false);
+  }, [open, meta, goalLinks]);
+  if (!rendered || !m) return null;
+
+  const nomeConta = (id) => { const a = (accounts || []).find(x => x.id === id); return a ? a.name : ''; };
+  const donoDe = {};
+  for (const l of goalLinks || []) if (l.goal_id !== m.id) donoDe[l.account_id] = l.goal_id;
+  const nomeMeta = (id) => { const g = (goals || []).find(x => x.id === id); return g ? g.nome : 'outra meta'; };
+  const candidatas = (accounts || []).filter(a => !isLivre(a));
+  const total = sel.reduce((t, id) => t + (Number(((accounts || []).find(a => a.id === id) || {}).balance) || 0), 0);
+  const media = mediaEssencialMensal(transactions, categories);
+  const alvoSugerido = media ? Math.round(media * 6) : null;
+  const toggle = (id) => setSel(prev => prev.includes(id) ? prev.filter(x => x !== id) : [...prev, id]);
+
+  async function salvar() {
+    if (busy) return;
+    setBusy(true);
+    const res = await setGoalAccounts(m.id, sel);
+    if (res && res.ok === false) {
+      setBusy(false);
+      window.FidesUI.toast.error(String(res.message || '').includes('goal_accounts_account_uk')
+        ? 'Um desses cofres já alimenta outra meta.'
+        : 'Não foi possível salvar. Nada foi alterado.');
+      return;
+    }
+    window.FidesUI.toast.success(sel.length ? 'O valor da meta agora vem dos cofres' : 'A meta voltou a ser manual');
+    requestClose();
+  }
+
+  return (
+    <div className={"fds-modal-backdrop" + (closing ? " is-closing" : "")} onClick={requestClose}>
+      <div className={"fds-modal" + (closing ? " is-closing" : "")} style={{ maxWidth: 440 }} onClick={e => e.stopPropagation()}>
+        <div className="fds-modal-head">
+          <div>
+            <div className="fds-modal-eyebrow">De onde vem o valor</div>
+            <div className="fds-modal-title">{m.emoji} {m.nome}</div>
+          </div>
+          <button className="fds-icon-btn" onClick={requestClose} aria-label="Fechar"><Icon.X size={16}/></button>
+        </div>
+        <div className="fds-modal-body" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+          <p style={{ fontSize: 13, color: 'var(--ink-3)', margin: 0, lineHeight: 1.5 }}>
+            Marque os cofres que guardam o dinheiro desta meta. O valor passa a ser a soma dos saldos deles, sem precisar atualizar à mão.
+            {' '}Sem nenhum marcado, a meta é manual{m.vinculada && m.atualManual != null ? ` e volta ao valor de ${fmtBRL(m.atualManual)}` : ''}.
+          </p>
+          {candidatas.length === 0 ? (
+            <div style={{ fontSize: 13, color: 'var(--muted)', padding: '8px 0' }}>
+              Você ainda não tem cofre ou conta de reserva. Crie um em Contas, no menu ⋯ da conta, em "Criar cofre".
+            </div>
+          ) : (
+            <div className="met-vinc-list">
+              {candidatas.map(a => {
+                const ocupado = donoDe[a.id];
+                const pai = a.parentId ? nomeConta(a.parentId) : null;
+                return (
+                  <label key={a.id} className={'met-vinc-item' + (ocupado ? ' is-disabled' : '')}>
+                    <input type="checkbox" checked={sel.includes(a.id)} disabled={!!ocupado} onChange={() => toggle(a.id)}/>
+                    <span className="met-vinc-name">
+                      {isReserva(a) ? '🔒 ' : '📈 '}{a.name}
+                      <span className="met-vinc-sub">
+                        {ocupado ? `já alimenta "${nomeMeta(ocupado)}"` : pai ? `dentro de ${pai}` : (isReserva(a) ? 'reserva' : 'investimento')}
+                      </span>
+                    </span>
+                    <span className="met-vinc-bal">{fmtBRL(a.balance)}</span>
+                  </label>
+                );
+              })}
+            </div>
+          )}
+          {sel.length > 0 && (
+            <div style={{ fontSize: 13, color: 'var(--ink)' }}>Valor da meta: <strong>{fmtBRL(total)}</strong> de {fmtBRL(m.alvo)}</div>
+          )}
+          {alvoSugerido != null && (
+            <div className="met-vinc-sug">
+              <div>
+                <div style={{ fontSize: 12.5, fontWeight: 600 }}>Alvo sugerido para reserva: {fmtBRL(alvoSugerido)}</div>
+                <div style={{ fontSize: 11.5, color: 'var(--muted)' }}>6 × {fmtBRL(media)} de despesas essenciais por mês (média dos últimos 3 meses)</div>
+              </div>
+              {Math.round(m.alvo) !== alvoSugerido && (
+                <button type="button" className="fds-btn-ghost" onClick={() => updateGoal(m.id, { target: alvoSugerido })}>Usar</button>
+              )}
+            </div>
+          )}
+        </div>
+        <div className="fds-modal-foot" style={{ display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
+          <button className="fds-btn-ghost" onClick={requestClose}>Cancelar</button>
+          <button className="fds-btn-primary" onClick={salvar} disabled={busy}>{busy ? 'Salvando…' : 'Salvar'}</button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 function SaldoInlineEditor({ meta, onConfirm }) {
   const [open, setOpen] = React.useState(false);
   const [valor, setValor] = React.useState('');
@@ -1047,7 +1172,7 @@ function SaldoInlineEditor({ meta, onConfirm }) {
 
 // ─── MetasStudio ──────────────────────────────────────────────
 function MetasStudio({ onAdd, onNav }) {
-  const { transactions, monthTransactions, selectedMonth, monthLabel, isEmpty, goals, accounts, addGoal, updateGoal, deleteGoal, deleteGoalCover, saldoLivre } = useFides();
+  const { transactions, monthTransactions, selectedMonth, monthLabel, isEmpty, goals, accounts, categories, addGoal, updateGoal, deleteGoal, deleteGoalCover, saldoLivre } = useFides();
   const today = new Date();
 
   // ─── Local state (declared unconditionally, before any early return — Rules of Hooks) ───
@@ -1061,6 +1186,8 @@ function MetasStudio({ onAdd, onNav }) {
   const [search,        setSearch]        = React.useState('');
   const [statusFilter,  setStatusFilter]  = React.useState('todas');
   const [aportarTarget, setAportarTarget] = React.useState(null);
+  const [cofresTarget,  setCofresTarget]  = React.useState(null);   // fatia 5: ligar meta a cofres
+  const [guardarModal,  setGuardarModal]  = React.useState(null);   // fatia 5: Aportar em meta ligada → Guardar no cofre
 
   if (isEmpty) return (
     <div className="fds-page stu-page">
@@ -1120,6 +1247,15 @@ function MetasStudio({ onAdd, onNav }) {
   // Só o dinheiro livre: a dica "aplique no Tesouro" nunca deve sugerir mexer
   // na reserva de emergência (contas com finalidade 'reserva'/'investimento').
   const totalContas      = Number(saldoLivre) || 0;
+  const mediaEssencial   = mediaEssencialMensal(transactions, categories, today);
+  // Aportar numa meta ligada: o dinheiro vai para o cofre (transferência), não para goals.current.
+  const aportarNaMeta = (m) => {
+    if (!m.vinculada) { setAportarTarget(m); return; }
+    const cofre = (accounts || []).find(a => (m.contasVinculadas || []).includes(a.id) && a.parentId);
+    const pai = cofre && (accounts || []).find(a => a.id === cofre.parentId);
+    if (cofre && pai && window.CofreModal) { setGuardarModal({ mode: 'guardar', parent: pai, cofre }); return; }
+    window.FidesUI.toast.info('Para aportar, transfira para o cofre em Contas ou Transações.');
+  };
   // Movimentação (transferência / pagamento de fatura, isTransfer) não é
   // receita nem despesa — senão a fatura conta em dobro e "transferencia"
   // vira "maior categoria". Mesmo critério dos KPIs do DashboardStudio.
@@ -1177,6 +1313,8 @@ function MetasStudio({ onAdd, onNav }) {
         }}
         onCancel={() => setDeleteTarget(null)}
       />
+      <VincularCofresModal open={!!cofresTarget} meta={cofresTarget} onClose={() => setCofresTarget(null)}/>
+      {window.CofreModal && <window.CofreModal modal={guardarModal} onClose={() => setGuardarModal(null)}/>}
       <AportarModal
         open={!!aportarTarget}
         meta={aportarTarget}
@@ -1309,7 +1447,14 @@ function MetasStudio({ onAdd, onNav }) {
           <div className="met-grid" data-od-id="met-grid">
             {metasFiltradas.map((m) => {
               const coverUrl = resolveCoverUrl(m.cover);
-              const statsPair = m.completed
+              const coberta = m.vinculada && m.alvo > 0 && m.atual >= m.alvo;
+              const mesesCobertos = m.vinculada && mediaEssencial ? m.atual / mediaEssencial : null;
+              const statsPair = m.vinculada
+                ? [
+                    { lbl: 'Cobre', val: mesesCobertos != null ? `${mesesCobertos.toLocaleString('pt-BR', { maximumFractionDigits: 1 })} meses` : '—', sub: mesesCobertos != null ? 'de despesas essenciais' : null },
+                    { lbl: 'Vem de', val: `${(m.contasVinculadas || []).length} ${(m.contasVinculadas || []).length > 1 ? 'cofres' : 'cofre'}` },
+                  ]
+                : m.completed
                 ? [
                     { lbl: 'Guardado',      val: fmtBRL(m.atual) },
                     { lbl: 'Concluída em',  val: m.completedAt ? new Date(m.completedAt).toLocaleDateString('pt-BR') : '—' },
@@ -1329,12 +1474,14 @@ function MetasStudio({ onAdd, onNav }) {
                     <div className="vcard-cover-scrim"/>
                     <div className="vcard-overlay">
                       <div className="vcard-overlay-top">
-                        <span className={`vcard-pill${m.completed ? ' done' : ''}`}>
-                          {m.completed ? 'Concluída' : 'Ativa'}
+                        <span className={`vcard-pill${(m.vinculada ? coberta : m.completed) ? ' done' : ''}`}>
+                          {m.vinculada ? (coberta ? '🔒 Coberta' : '🔒 Cofres') : m.completed ? 'Concluída' : 'Ativa'}
                         </span>
                         <MetDotsMenu items={[
                           { id: 'editar',   label: 'Editar meta',           icon: 'Edit',   onClick: () => setEditTarget(m) },
-                          { id: 'concluir', label: 'Marcar como concluída', icon: 'Trophy', onClick: () => updateGoal(m.id, { completed: true, completed_at: new Date().toISOString() }) },
+                          { id: 'cofres',   label: m.vinculada ? 'Cofres desta meta' : 'Ligar a cofres', icon: 'Slider', onClick: () => setCofresTarget(m) },
+                          // Meta ligada a cofres é permanente (reserva): status vem do saldo, não de "concluir".
+                          ...(m.vinculada ? [] : [{ id: 'concluir', label: 'Marcar como concluída', icon: 'Trophy', onClick: () => updateGoal(m.id, { completed: true, completed_at: new Date().toISOString() }) }]),
                           { id: 'excluir',  label: 'Excluir meta',          icon: 'Trash',  danger: true, onClick: () => setDeleteTarget(m) },
                         ]}/>
                       </div>
@@ -1387,17 +1534,24 @@ function MetasStudio({ onAdd, onNav }) {
                     </div>
 
                     <div className="vcard-actions">
-                      <SaldoInlineEditor
-                        meta={m}
-                        onConfirm={(novoValor) => updateGoal(m.id, patchComAutoConclusao(m, novoValor))}
-                      />
+                      {m.vinculada ? (
+                        <button type="button" className="vcard-saldo-toggle" onClick={() => setCofresTarget(m)}
+                                style={{ touchAction: 'manipulation', WebkitTapHighlightColor: 'transparent' }}>
+                          🔒 O valor vem dos cofres
+                        </button>
+                      ) : (
+                        <SaldoInlineEditor
+                          meta={m}
+                          onConfirm={(novoValor) => updateGoal(m.id, patchComAutoConclusao(m, novoValor))}
+                        />
+                      )}
                       <div className="vcard-actions-row">
                         <button
                           className="met-card-aportar"
                           style={{ background: m.tint, touchAction: 'manipulation', WebkitTapHighlightColor: 'transparent' }}
-                          onClick={() => setAportarTarget(m)}
+                          onClick={() => aportarNaMeta(m)}
                         >
-                          <Icon.Plus size={13}/> Aportar
+                          <Icon.Plus size={13}/> {m.vinculada ? 'Guardar' : 'Aportar'}
                         </button>
                         <button
                           className="fds-btn-ghost"
