@@ -23,7 +23,7 @@ Plano completo (aprovado pelo manager 9,5 e pelo dono em 2026-11-28 23:10 Manaus
 | 0 | Rótulo por tipo + legenda "N correntes · N poupança"; insert grava 'corrente' (não 'checking') | ✅ |
 | 1 | Regra única no store: `computeBalances` → `saldoLivre/saldoReserva/saldoInvestido/saldoTotal` (sem mudar números) | ✅ |
 | 2 | Migração `purpose` + `parent_account_id` + recalc owner-guard; formulário Finalidade/Dentro de; `findAccountByName` exato → livre → reserva | ✅ migração aplicada pelo dono no SQL Editor (2026-11-29); testes SQL 13/13 ok (`analises/poupanca-reserva/sql/testes-fatia2.sql`) |
-| 3 | Telas usam livre/reserva | ⏳ depois da migração dos dados do dono |
+| 3 | Telas usam livre/reserva (Dashboard, Contas, Metas, seletores de conta) | ✅ código no PR #4; números só mudam quando o dono marcar contas como reserva |
 | 3b | Cofre dentro da carteira (Criar cofre, Guardar/Resgatar, Total no banco) | ⏳ |
 | 4 | Assistente lê livre/reserva | ⏳ |
 | 5 | Metas ligadas a cofres (`goal_accounts`) | ⏳ |

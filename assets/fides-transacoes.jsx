@@ -454,7 +454,7 @@ function TxAdvFiltersModal({ open, onClose, filters, onApply, categories, accoun
 
 // ─── Componente principal ──────────────────────────────────────
 function Transacoes({ variant, onAdd }) {
-  const { monthTransactions, rangeTransactions, spendByCategory, transactions, categories, selectedMonth, setSelectedMonth, monthLabel, addTransaction, addTransactions, updateTransaction, deleteTransaction, accounts, cards } = useFides();
+  const { monthTransactions, rangeTransactions, spendByCategory, transactions, categories, selectedMonth, setSelectedMonth, monthLabel, addTransaction, addTransactions, updateTransaction, deleteTransaction, accountsPicker: accounts, cards } = useFides();
   // ─── Persistencia page-local (TX-06): todos os useState abaixo que compoem
   // o snapshot persistido usam lazy initializer lendo readTxState(), com
   // fallback ao default anterior. NUNCA hidrata/restaura selectedMonth (global).
@@ -1735,7 +1735,7 @@ function TxKpi({ label, value, accent, delta, spark, kind, variant, pendingCount
 
 // ─── Modal: Editar Transação ──────────────────────────────────
 function EditTxModal({ tx, onClose }) {
-  const { categories, updateTransaction, deleteTransaction, accounts, cards } = useFides();
+  const { categories, updateTransaction, deleteTransaction, accountsPicker: accounts, cards } = useFides();
   const { confirm: confirmDelete, ConfirmHost } = window.FidesUI.useConfirm();
 
   const parseVal = (s) => {
@@ -1868,7 +1868,7 @@ function EditTxModal({ tx, onClose }) {
             <select className="fds-select" value={acct} onChange={(e) => setAcct(e.target.value)}>
               {pay === 'credito'
                 ? cards.map(c => <option key={c.id} value={c.id}>{c.name} {c.tag}</option>)
-                : accounts.map(a => <option key={a.id} value={a.id}>{a.name} ·· {a.tag}</option>)}
+                : accounts.map(a => <option key={a.id} value={a.id}>{a.name}{isReserva(a) ? ' (reserva)' : ''} ·· {a.tag}</option>)}
             </select>
           </div>
 
@@ -1911,7 +1911,7 @@ function EditTxModal({ tx, onClose }) {
 
 // ─── Modal: Nova Transação ────────────────────────────────────
 function NovaTransacaoModal({ open, onClose, onSave, variant }) {
-  const { categories, openCategoryModal, accounts, cards, transferFunds, addTransaction, addTransactions, categoryUsage } = useFides();
+  const { categories, openCategoryModal, accountsPicker: accounts, cards, transferFunds, addTransaction, addTransactions, categoryUsage } = useFides();
   const toast = window.FidesUI.useToast();
   const { rendered, closing, requestClose } = window.FidesUI.useModalClose(open, onClose);
   const today = new Date();
@@ -2212,7 +2212,7 @@ function NovaTransacaoModal({ open, onClose, onSave, variant }) {
                 <div className="fds-input-select">
                   <select className="fds-select" value={acct} onChange={(e) => setAcct(e.target.value)} style={{ minHeight: 44, touchAction: 'manipulation' }}>
                     <option value="">Selecione</option>
-                    {accounts.map(a => <option key={a.id} value={a.id}>{a.name} ·· {a.tag}</option>)}
+                    {accounts.map(a => <option key={a.id} value={a.id}>{a.name}{isReserva(a) ? ' (reserva)' : ''} ·· {a.tag}</option>)}
                   </select>
                 </div>
               </label>
@@ -2221,7 +2221,7 @@ function NovaTransacaoModal({ open, onClose, onSave, variant }) {
                 <div className="fds-input-select">
                   <select className="fds-select" value={toAcct} onChange={(e) => setToAcct(e.target.value)} style={{ minHeight: 44, touchAction: 'manipulation' }}>
                     <option value="">Selecione</option>
-                    {accounts.filter(a => a.id !== acct).map(a => <option key={a.id} value={a.id}>{a.name} ·· {a.tag}</option>)}
+                    {accounts.filter(a => a.id !== acct).map(a => <option key={a.id} value={a.id}>{a.name}{isReserva(a) ? ' (reserva)' : ''} ·· {a.tag}</option>)}
                   </select>
                 </div>
               </label>
@@ -2257,7 +2257,7 @@ function NovaTransacaoModal({ open, onClose, onSave, variant }) {
                     <>
                       <span className="fds-acct-mark-sm" style={{ background: accounts.find(a => a.id === acct)?.color }}/>
                       <select className="fds-select" value={acct} onChange={(e) => setAcct(e.target.value)}>
-                        {accounts.map(a => <option key={a.id} value={a.id}>{a.name} ·· {a.tag}</option>)}
+                        {accounts.map(a => <option key={a.id} value={a.id}>{a.name}{isReserva(a) ? ' (reserva)' : ''} ·· {a.tag}</option>)}
                       </select>
                     </>
                   )

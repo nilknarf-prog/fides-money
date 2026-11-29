@@ -864,7 +864,7 @@ function AplicarPanel({ open, totalContas, onClose }) {
         </div>
         <div className="fds-modal-body" style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
           <p style={{ fontSize: 13, color: 'var(--ink-3)', margin: 0, lineHeight: 1.55 }}>
-            Você tem <strong>{fmtBRL(totalContas)}</strong> parados em conta corrente. O Tesouro Selic rende ~1,1% ao mês com liquidez diária — você resgata quando precisar.
+            Você tem <strong>{fmtBRL(totalContas)}</strong> parados nas contas do dia a dia (fora a reserva). O Tesouro Selic rende ~1,1% ao mês com liquidez diária — você resgata quando precisar.
           </p>
           <div className="met-aplicar-table">
             <div className="met-aplicar-head">
@@ -1047,7 +1047,7 @@ function SaldoInlineEditor({ meta, onConfirm }) {
 
 // ─── MetasStudio ──────────────────────────────────────────────
 function MetasStudio({ onAdd, onNav }) {
-  const { transactions, monthTransactions, selectedMonth, monthLabel, isEmpty, goals, accounts, addGoal, updateGoal, deleteGoal, deleteGoalCover } = useFides();
+  const { transactions, monthTransactions, selectedMonth, monthLabel, isEmpty, goals, accounts, addGoal, updateGoal, deleteGoal, deleteGoalCover, saldoLivre } = useFides();
   const today = new Date();
 
   // ─── Local state (declared unconditionally, before any early return — Rules of Hooks) ───
@@ -1117,7 +1117,9 @@ function MetasStudio({ onAdd, onNav }) {
   // Dados para os painéis "Como acelerar"
   const dividaParcelada  = transactions.find(t => t.sub && t.cat === 'divida' && t.status === 'pendente');
   const assinaturas      = monthTransactions.filter(t => t.cat === 'assinaturas');
-  const totalContas      = accounts.reduce((s, a) => s + a.balance, 0);
+  // Só o dinheiro livre: a dica "aplique no Tesouro" nunca deve sugerir mexer
+  // na reserva de emergência (contas com finalidade 'reserva'/'investimento').
+  const totalContas      = Number(saldoLivre) || 0;
   // Movimentação (transferência / pagamento de fatura, isTransfer) não é
   // receita nem despesa — senão a fatura conta em dobro e "transferencia"
   // vira "maior categoria". Mesmo critério dos KPIs do DashboardStudio.
@@ -1452,7 +1454,7 @@ function MetasStudio({ onAdd, onNav }) {
                 tips.push({
                   id: 'tesouro', icon: 'TrendUp', color: '#0F766E', bg: '#0F766E22',
                   title: 'Render dinheiro parado',
-                  desc: <>Você tem <strong>{fmtBRL(totalContas)}</strong> em conta corrente. Aplicando em Tesouro Selic, renderia <strong>~{fmtBRL(rendimento)}/mês</strong> sem perder liquidez.</>,
+                  desc: <>Você tem <strong>{fmtBRL(totalContas)}</strong> nas contas do dia a dia (fora a reserva). Aplicando em Tesouro Selic, renderia <strong>~{fmtBRL(rendimento)}/mês</strong> sem perder liquidez.</>,
                   amt: `+${fmtBRL(rendimento)}/mês`,
                   cta: 'Aplicar',
                   onClick: () => setAplicarOpen(true),

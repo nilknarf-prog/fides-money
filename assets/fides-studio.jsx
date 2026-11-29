@@ -938,7 +938,7 @@ function UpgradeModal({ open, onClose }) {
 
 // ─── Studio dashboard ─────────────────────────────────────────
 function DashboardStudio({ onAdd, onNav }) {
-  const { transactions, accounts, cards, goals, monthTransactions, prevMonthTransactions, virtualRecurringRevenue, categories, spendByCategory, budgetGroups, openCategoryModal, selectedMonth, monthLabel, prevMonth, isEmpty } = useFides();
+  const { transactions, accounts, cards, goals, monthTransactions, prevMonthTransactions, virtualRecurringRevenue, categories, spendByCategory, budgetGroups, openCategoryModal, selectedMonth, monthLabel, prevMonth, isEmpty, saldoLivre, saldoReserva, saldoInvestido } = useFides();
 
   if (isEmpty) return (
     <div className="fds-page stu-page">
@@ -968,10 +968,16 @@ function DashboardStudio({ onAdd, onNav }) {
   const fluxoMensal = receitaTotal - despesas - pendentes;
   const pendCount = monthTransactions.filter(t => t.status === 'pendente').length;
 
-  // Saldo projetado real: saldo das contas + pendentes a receber − pendentes a pagar
-  const saldoContas = accounts.reduce((s, a) => s + (a.balance || 0), 0);
-  const receitasPendentes = flow.filter(t => t.val > 0 && t.status === 'pendente').reduce((s, t) => s + t.val, 0);
-  const despesasPendentes = flow.filter(t => t.val < 0 && t.status === 'pendente').reduce((s, t) => s + Math.abs(t.val), 0);
+  // Saldo projetado = dinheiro LIVRE + pendentes a receber − pendentes a pagar.
+  // Contas com finalidade 'reserva'/'investimento' (cofres) ficam fora, e os
+  // pendentes lançados nelas também: não entram nem saem do dinheiro livre.
+  // (Revisa a decisão R3 da fase 00-03 — quick/20261129-poupanca-reserva.)
+  // Cálculo puro, sem hooks: este componente tem retorno antecipado acima.
+  const contasForaDoLivre = new Set(accounts.filter(a => !isLivre(a)).map(a => a.id));
+  const flowLivre = flow.filter(t => !contasForaDoLivre.has(t.acct));
+  const saldoContas = saldoLivre;
+  const receitasPendentes = flowLivre.filter(t => t.val > 0 && t.status === 'pendente').reduce((s, t) => s + t.val, 0);
+  const despesasPendentes = flowLivre.filter(t => t.val < 0 && t.status === 'pendente').reduce((s, t) => s + Math.abs(t.val), 0);
   const saldoProjetado = saldoContas + receitasPendentes - despesasPendentes;
 
   // Comparativo com mês anterior
@@ -1070,6 +1076,7 @@ function DashboardStudio({ onAdd, onNav }) {
           Chegam <strong className="stu-num">{fmtBRL(receitaTotal, { compact: true })}</strong> em receitas. {salarioInfo}
           {' '}Saem <strong className="stu-num">{fmtBRL(despesas + pendentes, { compact: true })}</strong> em despesas previstas, sendo{' '}
           <em>{fmtBRL(pendentes)} ainda em aberto</em>.
+          {(saldoReserva > 0 || saldoInvestido > 0) && <>{' '}{saldoReserva > 0 && <>Sua reserva de <strong className="stu-num">{fmtBRL(saldoReserva)}</strong></>}{saldoReserva > 0 && saldoInvestido > 0 && ' e '}{saldoInvestido > 0 && <>{saldoReserva > 0 ? '' : 'Seus '}<strong className="stu-num">{fmtBRL(saldoInvestido)}</strong> investidos</>} {saldoReserva > 0 && saldoInvestido === 0 ? 'fica' : 'ficam'} fora desta conta.</>}
           {fluxoMensal < 0 && saldoProjetado >= 0 && <>{' '}Apesar do saldo positivo, o fluxo do mês é negativo (<strong className="stu-num" style={{ color: 'var(--bad)' }}>−{fmtBRL(Math.abs(fluxoMensal))}</strong>).</>}
           {prevReceitas > 0 && <> {prevLbl.long.split(' de ')[0]} fechou em <strong className="stu-num">{fmtBRL(prevSaldo, { compact: true })}</strong> — você está{' '}
             <span className="stu-pos">{deltaSaldo >= 0 ? '+' : '−'}{fmtBRL(Math.abs(deltaSaldo), { compact: true })}</span> em relação ao mês passado.</>}

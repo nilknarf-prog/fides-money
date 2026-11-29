@@ -108,6 +108,13 @@ function acctPurpose(a) {
 function isReserva(a) { return acctPurpose(a) === 'reserva'; }
 function isLivre(a)   { return acctPurpose(a) === 'livre'; }
 // Saldos por finalidade. total = livre + reserva + investido (patrimônio em contas).
+// Ordem para seletores (nova transação, transferência, pagar fatura, import):
+// contas livres primeiro, reserva/investimento no fim — o padrão `[0]` nunca
+// cai num cofre. Estável: mantém a ordem original dentro de cada grupo.
+function sortLivresPrimeiro(accounts) {
+  const list = accounts || [];
+  return list.filter(isLivre).concat(list.filter(a => !isLivre(a)));
+}
 function computeBalances(accounts) {
   const out = { saldoLivre: 0, saldoReserva: 0, saldoInvestido: 0, saldoTotal: 0 };
   (accounts || []).forEach(a => {
@@ -1478,6 +1485,7 @@ function FidesProvider({ children }) {
   // Saldos por finalidade (regra única; ver computeBalances). Hook sempre
   // chamado, sem retorno antecipado no provider (Rules of Hooks).
   const balances = React.useMemo(() => computeBalances(accounts), [accounts]);
+  const accountsPicker = React.useMemo(() => sortLivresPrimeiro(accounts), [accounts]);
 
   // ─── Computed flags ───────────────────────────────────────────
 
@@ -1506,6 +1514,7 @@ function FidesProvider({ children }) {
     accounts, addAccount, updateAccount, deleteAccount,
     // Saldos por finalidade: saldoLivre, saldoReserva, saldoInvestido, saldoTotal
     ...balances,
+    accountsPicker,
     // Cards
     cards, addCard, updateCard, deleteCard,
     // Categories
@@ -1560,6 +1569,7 @@ function useFides() {
     updateTransaction: () => {}, deleteTransaction: () => {},
     accounts: ACCOUNTS, addAccount: () => {}, updateAccount: () => {}, deleteAccount: () => {},
     ...computeBalances(ACCOUNTS),
+    accountsPicker: sortLivresPrimeiro(ACCOUNTS),
     cards: CARDS, addCard: () => {}, updateCard: () => {}, deleteCard: () => {},
     categories: CATEGORIES,
     addCategory: () => {}, updateCategory: () => {}, deleteCategory: () => {}, moveCategory: () => {},
@@ -1846,5 +1856,5 @@ Object.assign(window, {
   FidesStoreContext, FidesProvider, useFides,
   CategoryAvatar, CategoriaModal, CATEGORY_TINTS,
   MoveCatDropdown,
-  acctTypeLabel, acctTypeSummary, acctPurpose, isReserva, isLivre, computeBalances,
+  acctTypeLabel, acctTypeSummary, acctPurpose, isReserva, isLivre, computeBalances, sortLivresPrimeiro,
 });
