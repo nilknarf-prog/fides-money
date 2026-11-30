@@ -106,10 +106,6 @@ function FidesStudioShell({ initialPage = 'dashboard' }) {
       </div>
       <NovaTransacaoModal open={modalOpen}
                           onClose={() => setModalOpen(false)}
-                          onSave={(tx) => {
-                            if (Array.isArray(tx)) addTransactions(tx);
-                            else addTransaction(tx);
-                          }}
                           variant="v3"/>
       <CategoriaModal open={categoryModalOpen} onClose={closeCategoryModal}/>
       <CommandPalette open={paletteOpen} onClose={() => setPaletteOpen(false)} onNav={setActive}/>

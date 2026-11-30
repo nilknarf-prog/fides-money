@@ -534,15 +534,19 @@ function FidesProvider({ children }) {
           }
         }
         await refreshData(userId);
+        return true;
       } catch (err) {
         console.error('[Fides] addTransaction:', err.message);
+        // Sem isto a falha era silenciosa: o modal fechava e "nada acontecia".
+        window.FidesUI?.toast?.error?.('Não foi possível salvar a transação: ' + (err.message || 'erro desconhecido'));
+        return false;
       }
-      return;
     }
     setTransactions(prev => [
       { ...merged, _new: true, _id: merged._id ?? (Date.now() + Math.random()) },
       ...prev,
     ]);
+    return true;
   }, [mode, userId, cards, refreshData]);
 
   const addTransactions = React.useCallback(async (txs) => {
@@ -552,10 +556,12 @@ function FidesProvider({ children }) {
         const { error } = await window.fidesDb.from('transactions').insert(rows);
         if (error) throw error;
         await refreshData(userId);
+        return true;
       } catch (err) {
         console.error('[Fides] addTransactions:', err.message);
+        window.FidesUI?.toast?.error?.('Não foi possível salvar as transações: ' + (err.message || 'erro desconhecido'));
+        return false;
       }
-      return;
     }
     const stamp = Date.now();
     setTransactions(prev => [
@@ -565,6 +571,7 @@ function FidesProvider({ children }) {
       })),
       ...prev,
     ]);
+    return true;
   }, [mode, userId, cards, refreshData]);
 
   const updateTransaction = React.useCallback(async (id, patch) => {
