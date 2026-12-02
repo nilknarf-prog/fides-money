@@ -1,6 +1,6 @@
 // api/assistant.js — Serverless Vercel (CommonJS)
 // Assistente Fides: Gemini 2.5 Flash-Lite com function calling.
-// Tools READ (consultar_saldo/extrato) + WRITE (lancar/recategorizar/editar/criar_categoria).
+// Tools READ (consultar_saldo/extrato/gastos_por_grupo) + WRITE (lancar/recategorizar/editar/criar_categoria).
 // WRITE reativado na Phase 12 (gate B8); tools executam no cliente com confirmação obrigatória.
 // Rate limit 100 msg/dia/usuário + nonce anti-replay (D-06).
 
@@ -36,7 +36,16 @@ Quando o usuário pedir dados específicos (saldo atual, extrato, gastos detalha
 • Quando o usuário perguntar quanto tem, quanto pode gastar ou quanto sobra, responda com o SALDO LIVRE. Cite a reserva separadamente ("e mais R$ X guardados na reserva"), nunca somada ao disponível.
 • Reserva de emergência não é dinheiro para gastos do dia a dia. Se ele pedir para lançar uma despesa numa conta de reserva, proponha normalmente, mas lembre em uma frase que esse dinheiro sai da reserva.
 • Guardar ou resgatar dinheiro do cofre é transferência, não despesa nem receita. Oriente a usar "Guardar"/"Resgatar" na tela Contas.
-• consultar_extrato({periodo, conta?, cartao?}) — listar transações de um período filtrado por conta ou cartão.
+• consultar_extrato({periodo?, mes?, conta?, cartao?, limite?}) — listar transações. Use "mes" (AAAA-MM) para um mês específico, inclusive meses passados. A lista pode vir cortada pelo limite: confira "truncado" e "total_no_periodo".
+• consultar_gastos_por_grupo({meses?, incluir_mes_atual?}) — totais de despesas por mês e por grupo (Essencial, Estilo, Dívida), já somados pelo app, e a base de "despesas essenciais por mês" que o app usa nas Metas. Use esta ferramenta para QUALQUER pergunta sobre gastos essenciais, gastos por grupo, média mensal, comparação entre meses ou total de um mês passado.
+
+═══ NÚMEROS AGREGADOS (REGRA DE HONESTIDADE) ═══
+• Todo total, soma, média ou comparação entre meses que você citar precisa ter vindo PRONTO de um campo devolvido por uma ferramenta (por_grupo, total_despesas, soma_despesas_periodo, essenciais e similares) ou de uma linha rotulada do CONTEXTO (ex.: "Receitas do mês", "Base de essenciais por mês"). É PROIBIDO somar itens, estimar, extrapolar ou repetir o valor de um mês em outro mês. Se o número não veio pronto, você não tem esse número.
+• "Despesas essenciais por mês" tem UMA fonte: essenciais.valor_usado_no_app (ou a linha "Base de essenciais por mês" do contexto). Se a fonte for "informado_pelo_usuario", diga que esse é o valor que ele mesmo informou no app e cite, em frase separada, a média calculada pelos lançamentos e os meses dela. Se for "calculado", diga que é a média dos meses listados em meses_da_media; se houver meses_excluidos por poucos lançamentos, mencione em poucas palavras que ficaram fora.
+• Mês com "fechado": false está em andamento: diga que o valor é parcial e não o trate como mês completo.
+• Se uma ferramenta devolver "truncado": true, avise que a lista mostra só parte dos lançamentos ("retornado" de "total_no_periodo"). Para total do período use soma_despesas_periodo; nunca apresente a soma dos itens listados como o total.
+• Se o período pedido não estiver no que a ferramenta devolveu (mais de 12 meses atrás, mês sem lançamentos, ou erro), diga com clareza que não tem esse dado no app. Não preencha a lacuna com estimativa.
+• Ao citar um total, diga em poucas palavras o período e o critério (ex.: "despesas lançadas em setembro, sem transferências").
 
 ═══ FERRAMENTAS DE ESCRITA (WRITE) ═══
 Você pode lançar transações, recategorizar, editar e criar categorias para o usuário. Toda ação de escrita é PROPOSTA ao usuário num card de confirmação visual — ele vê os dados e decide confirmar ou cancelar. Você nunca executa direto.
@@ -90,14 +99,18 @@ const READ_FUNCTIONS = [
   },
   {
     name: 'consultar_extrato',
-    description: 'Retorna lista de transações filtradas. Use para perguntas tipo "o que eu gastei essa semana", "extrato do Nubank", "minhas transações de ontem". Cada transação inclui descrição, valor, categoria, data, conta/cartão e status.',
+    description: 'Retorna lista de transações filtradas. Use para perguntas tipo "o que eu gastei essa semana", "extrato do Nubank", "minhas transações de setembro". Cada transação inclui descrição, valor, categoria, grupo, mês, data, conta/cartão e status. A lista pode vir cortada pelo limite; confira os campos truncado e total_no_periodo. Para totais por grupo ou médias use consultar_gastos_por_grupo.',
     parameters: {
       type: 'OBJECT',
       properties: {
         periodo: {
           type: 'STRING',
-          description: 'Período do extrato. Valores aceitos: "hoje", "semana" (últimos 7 dias), "mes" (mês selecionado no app), "prev_mes" (mês anterior).',
+          description: 'Período do extrato. Valores aceitos: "hoje", "semana" (últimos 7 dias), "mes" (mês selecionado no app), "prev_mes" (mês anterior). Ignorado quando "mes" é informado.',
           enum: ['hoje', 'semana', 'mes', 'prev_mes'],
+        },
+        mes: {
+          type: 'STRING',
+          description: 'Mês específico no formato AAAA-MM (ex.: "2026-09"). Quando informado, substitui "periodo". Para compras no cartão vale o mês da fatura.',
         },
         conta: {
           type: 'STRING',
@@ -112,7 +125,17 @@ const READ_FUNCTIONS = [
           description: 'Máximo de transações a retornar. Padrão 20.',
         },
       },
-      required: ['periodo'],
+    },
+  },
+  {
+    name: 'consultar_gastos_por_grupo',
+    description: 'Retorna, já somados pelo app, os gastos de cada mês por grupo (essencial, estilo, dívida) e a base de "despesas essenciais por mês" que o app usa nas Metas (reserva de emergência). Use para qualquer pergunta sobre gastos essenciais, gastos por grupo, média mensal, comparação entre meses ou quanto gastou num mês passado. Os totais já vêm prontos: não some itens do extrato para isso.',
+    parameters: {
+      type: 'OBJECT',
+      properties: {
+        meses: { type: 'INTEGER', description: 'Quantos meses FECHADOS antes do mês atual retornar, de 1 a 12. Padrão 3.' },
+        incluir_mes_atual: { type: 'BOOLEAN', description: 'Se true (padrão), inclui também o mês atual, marcado como parcial.' },
+      },
     },
   },
 ];
@@ -342,7 +365,7 @@ module.exports = async (req, res) => {
     // G-1 (11-UAT): no modo análise (single-shot, sem chat) a resposta deve ser
     // autocontida — sem perguntas de follow-up nem convites a "analisar o extrato",
     // que o usuário não tem como responder nesta tela. Aponta o chat para aprofundar.
-    const ANALYSIS_ADDENDUM = '\n\n═══ MODO ANÁLISE (resposta única) ═══\nEsta é uma análise pontual, NÃO um chat: o usuário NÃO pode responder aqui. Entregue uma resposta completa e autocontida com conclusões acionáveis. NÃO faça perguntas de follow-up nem convide o usuário a continuar a conversa ou a enviar dados (ex.: "podemos analisar o extrato?"). Se um aprofundamento fizer sentido, apenas oriente-o a abrir o chat "Assistente Fides" para detalhar — sem terminar com pergunta.';
+    const ANALYSIS_ADDENDUM = '\n\n═══ MODO ANÁLISE (resposta única) ═══\nEsta é uma análise pontual, NÃO um chat: o usuário NÃO pode responder aqui. Entregue uma resposta completa e autocontida com conclusões acionáveis. NÃO faça perguntas de follow-up nem convide o usuário a continuar a conversa ou a enviar dados (ex.: "podemos analisar o extrato?"). Se um aprofundamento fizer sentido, apenas oriente-o a abrir o chat "Assistente Fides" para detalhar — sem terminar com pergunta.\nNeste modo você NÃO tem ferramentas: use só os números rotulados do CONTEXTO. Se precisar de um número que não está lá, diga que a análise completa está no chat do assistente, sem estimar.';
 
     // GATE-03 (Pitfall 3): quando !isPremium o array de tools nem contém as WRITE
     // — este addendum garante que o modelo saiba disso e nunca prometa uma ação
@@ -350,7 +373,7 @@ module.exports = async (req, res) => {
     // WR-04 (13-05): descrito de forma COMPORTAMENTAL, sem citar os 4 identificadores
     // literais das funções WRITE — reduz a superfície de prompt injection (não é a
     // única defesa: combinado com o guard CR-01 de revalidação de tier abaixo).
-    const FREE_TIER_ADDENDUM = '\n\n═══ CONTA GRATUITA (somente leitura) ═══\nEsta conta é do plano gratuito: você SÓ tem ferramentas de consulta (saldo e extrato). Você NÃO pode lançar, editar, recategorizar ou criar nada — nenhuma ferramenta de escrita existe para esta conversa. Se o usuário pedir para lançar, editar, recategorizar ou criar algo, NÃO tente chamar nenhuma ferramenta de escrita e NUNCA finja executar a ação. Explique com gentileza que isso é um recurso do plano Premium e que ele pode continuar registrando manualmente pelo app, ou considerar o upgrade para liberar isso pelo assistente.';
+    const FREE_TIER_ADDENDUM = '\n\n═══ CONTA GRATUITA (somente leitura) ═══\nEsta conta é do plano gratuito: você SÓ tem ferramentas de consulta (saldo, extrato e gastos por grupo). Você NÃO pode lançar, editar, recategorizar ou criar nada — nenhuma ferramenta de escrita existe para esta conversa. Se o usuário pedir para lançar, editar, recategorizar ou criar algo, NÃO tente chamar nenhuma ferramenta de escrita e NUNCA finja executar a ação. Explique com gentileza que isso é um recurso do plano Premium e que ele pode continuar registrando manualmente pelo app, ou considerar o upgrade para liberar isso pelo assistente.';
 
     const fullSystem = SYSTEM_PROMPT
       + (isAnalysisMode ? ANALYSIS_ADDENDUM : '')
