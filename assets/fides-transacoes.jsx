@@ -1935,6 +1935,7 @@ function NovaTransacaoModal({ open, onClose, onSave, variant }) {
   const [parcelas, setParcelas] = React.useState(1);
   const [desc, setDesc] = React.useState('');
   const [val, setVal] = React.useState('');
+  const [saving, setSaving] = React.useState(false);
   const [date, setDate] = React.useState(todayStr);
 
   // Parcelamento só faz sentido em despesas no crédito
@@ -2069,16 +2070,33 @@ function NovaTransacaoModal({ open, onClose, onSave, variant }) {
       }
       return;
     }
+    if (saving) return; // evita lançamento duplicado por toque repetido
     const txs = buildTxs();
-    if (keepOpen) {
-      if (txs.length === 1) await addTransaction(txs[0]);
-      else await addTransactions(txs);
-      toast.success('Transacao lancada');
-      resetForm();
-    } else {
-      onSave?.(txs.length === 1 ? txs[0] : txs);
-      requestClose();
+    setSaving(true);
+    let ok = false;
+    try {
+      ok = txs.length === 1 ? await addTransaction(txs[0]) : await addTransactions(txs);
+    } finally {
+      setSaving(false);
     }
+    if (!ok) return; // o erro já aparece no aviso; o modal fica aberto com os dados
+    // Compra no cartão vai para a fatura (ex.: compra depois do fechamento cai
+    // na fatura do mês seguinte) e some da lista do mês atual. Dizer onde foi
+    // parar evita a impressão de que "nada aconteceu".
+    const cardObj = pay !== 'debito' ? cards.find(c => c.id === txs[0].acct) : null;
+    let msg = txs.length > 1 ? `${txs.length} transações lançadas` : 'Transação lançada';
+    if (cardObj && window.mesFaturaFor) {
+      const yr = parseInt(String(txs[0].mes).slice(0, 4), 10) || today.getFullYear();
+      const fat = window.mesFaturaFor(txs[0].d, cardObj, yr);
+      if (fat) {
+        const MESES = ['janeiro','fevereiro','março','abril','maio','junho','julho','agosto','setembro','outubro','novembro','dezembro'];
+        const [fy, fm] = fat.split('-').map(n => parseInt(n, 10));
+        msg = (txs.length > 1 ? `Compra parcelada lançada no ${cardObj.name}, a partir da fatura de ` : `Compra lançada na fatura de `)
+            + `${MESES[fm - 1]}/${fy}` + (txs.length > 1 ? '' : ` do ${cardObj.name}`);
+      }
+    }
+    toast.success(msg, 5000);
+    if (keepOpen) { resetForm(); } else { requestClose(); }
   };
 
   return (
@@ -2458,8 +2476,8 @@ function NovaTransacaoModal({ open, onClose, onSave, variant }) {
         <footer className="fds-modal-foot">
           <button className="fds-btn-ghost" onClick={requestClose}>Cancelar</button>
           <div className="fds-modal-foot-actions">
-            <button className="fds-btn-secondary" onClick={() => handleSave(true)} disabled={!canSave}>Salvar e novo</button>
-            <button className="fds-btn-primary" onClick={() => handleSave(false)} disabled={!canSave}>
+            <button className="fds-btn-secondary" onClick={() => handleSave(true)} disabled={!canSave || saving}>Salvar e novo</button>
+            <button className="fds-btn-primary" onClick={() => handleSave(false)} disabled={!canSave || saving}>
               <Icon.Check size={14}/> Lançar transação
             </button>
           </div>
