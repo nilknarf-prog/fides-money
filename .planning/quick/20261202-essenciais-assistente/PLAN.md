@@ -22,10 +22,10 @@ Metas calculava R$ 1.619,61/mês (certo para os dados, mas agosto quase vazio pu
 ## Fatias
 | # | Fatia | Status |
 |---|---|---|
-| F1 | `window.FidesCalc` (fides-data.jsx) + Metas usando a regra única | 🔄 PR com F2 |
-| F2 | Assistente: `consultar_gastos_por_grupo`, extrato por mês/truncado, prompt "NÚMEROS AGREGADOS", `fatura_em_aberto` | 🔄 PR com F1 |
-| F3 | `profiles.essenciais_mes` (SQL do dono antes) + store + modal | ⏳ |
-| F4 | `category_limits` sem duplicatas (`nulls not distinct`) + upsert | ⏳ |
+| F1 | `window.FidesCalc` (fides-data.jsx) + Metas usando a regra única | 🔄 PR #15 |
+| F2 | Assistente: `consultar_gastos_por_grupo`, extrato por mês/truncado, prompt "NÚMEROS AGREGADOS", `fatura_em_aberto` | 🔄 PR #15 |
+| F3 | `profiles.essenciais_mes` (SQL do dono: `supabase/profiles-essenciais-mes.sql`) + store + modal | 🔄 PR #15 |
+| F4 | `category_limits` sem duplicatas (`supabase/category-limits-nulls-not-distinct.sql`) + upsert | 🔄 PR #15 |
 
 ## Pendências registradas
 - R8: o store busca `transactions` sem paginação (corte de 1.000 linhas do PostgREST). O dono tem ~550.

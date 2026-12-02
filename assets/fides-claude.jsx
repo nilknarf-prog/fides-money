@@ -41,6 +41,7 @@ function FidesAssistant() {
     selectedMonth, monthLabel, goals, userName, firstName,
     addTransaction, updateTransaction, addCategory,
     saldoLivre, saldoReserva, saldoInvestido,
+    essenciaisManual, essenciaisManualEm,
   } = fs;
   // Fatia 4 (poupança/reserva): finalidade da conta para o contexto e o consultar_saldo.
   const finalidadeDe = (a) => (window.acctPurpose ? window.acctPurpose(a) : 'livre');
@@ -60,12 +61,9 @@ function FidesAssistant() {
   // Texto do usuário (nome de categoria, descrição) vai para o modelo: corta e
   // tira quebras de linha para limitar auto-injeção de instruções.
   const limpa = (x, n) => String(x == null ? '' : x).replace(/[\r\n\t]+/g, ' ').trim().slice(0, n);
-  // Base de essenciais: mesma regra das Metas (window.FidesCalc, fides-data.jsx).
-  // O valor manual ainda vive no localStorage deste aparelho até a F3.
-  const lerEssManualLocal = () => {
-    try { const v = parseFloat(localStorage.getItem('fides:essenciais-mes')); return v > 0 ? v : null; } catch (_) { return null; }
-  };
-  const baseEss = () => window.FidesCalc.essenciaisBase({ transactions, categories, manual: lerEssManualLocal() });
+  // Base de essenciais: mesma regra das Metas (window.FidesCalc, fides-data.jsx)
+  // e o mesmo valor manual do store (profiles.essenciais_mes).
+  const baseEss = () => window.FidesCalc.essenciaisBase({ transactions, categories, manual: essenciaisManual, informadoEm: essenciaisManualEm });
 
   // Estado: tenta carregar do sessionStorage com verificação de timeout
   const initState = () => {
