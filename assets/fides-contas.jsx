@@ -176,6 +176,234 @@ function ConfirmDeleteModal({ open, title, desc, onConfirm, onCancel }) {
   );
 }
 
+// ─── Pagar fatura pelo valor pago (fatura real do banco) ─────
+// Um campo só: "Valor que vou pagar". A conta é debitada uma vez por esse
+// valor; todas as compras lançadas da fatura ficam pagas e a diferença
+// (pago − lançado) vira "Restante do cartão" no cartão (RPC pay_card_invoice_real).
+// Todos os hooks no topo, sem retorno antecipado antes deles (Rules of Hooks).
+function parseValorBR(str) {
+  let t = String(str == null ? '' : str).replace(/[R$\s]/g, '');
+  if (!t) return NaN;
+  if (t.includes(',')) t = t.replace(/\./g, '').replace(',', '.');
+  else if (/^\d{1,3}(\.\d{3})+$/.test(t)) t = t.replace(/\./g, '');  // "2.900" = dois mil e novecentos
+  if (!/^\d+(\.\d{1,2})?$/.test(t)) return NaN;
+  return Math.round(Number(t) * 100) / 100;
+}
+function hojeLocalISO() {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+}
+const PFR_ERROS = {
+  FATURA_JA_PAGA: 'Esta fatura já foi paga. Para pagar de novo, desfaça o pagamento.',
+  FATURA_PARCIAL: 'Parte desta fatura foi paga pelo jeito antigo. Desfaça esse pagamento antes.',
+  VALOR_PAGO:     'Valor inválido. Use até 2 casas decimais.',
+  VALOR_ALTO:     'Valor alto demais para este cartão. Confira a vírgula.',
+  DATA:           'Data inválida. Use uma data dos últimos 120 dias.',
+  CONTA:          'Conta inválida.',
+  CARTAO:         'Cartão inválido.',
+};
+
+function PagarFaturaRealModal({ modal, accounts = [], onClose }) {
+  const { payCartaoFaturaReal, undoCartaoFatura, incluirComprasTardias } = useFides();
+  const refConfirm = window.FidesUI.useConfirm();
+  const ConfirmHost = refConfirm.ConfirmHost;
+  const toast = window.FidesUI.toast;
+
+  const [idxFatura, setIdxFatura] = React.useState(() => {
+    const i = modal.faturas.findIndex(f => !f.recibo && (f.status === 'vencida' || f.status === 'fechada'));
+    return i !== -1 ? i : 0;
+  });
+  const activeFatura = modal.faturas[Math.min(idxFatura, modal.faturas.length - 1)];
+  const mesFatura = activeFatura ? activeFatura.mesFatura : '';
+  // Mesmo cálculo do servidor: estorno (valor positivo) abate.
+  const lancado = activeFatura
+    ? Math.round((activeFatura.txs || []).reduce((acc, t) => acc - Number(t.val || 0), 0) * 100) / 100
+    : 0;
+  const recibo = activeFatura ? activeFatura.recibo : null;
+
+  const [valorStr, setValorStr] = React.useState('');
+  const [dataPag, setDataPag] = React.useState(hojeLocalISO());
+  const [selectedAccount, setSelectedAccount] = React.useState(accounts[0]?.id || '');
+  const [verCompras, setVerCompras] = React.useState(false);
+  const [enviando, setEnviando] = React.useState(false);
+
+  // Troca de fatura (setas) limpa o valor. Depende só do mês, não dos dados,
+  // para um refresh não apagar o que o usuário digitou.
+  React.useEffect(() => { setValorStr(''); setVerCompras(false); }, [mesFatura]);
+
+  if (!activeFatura) return null;
+
+  const valor = parseValorBR(valorStr);
+  const valorOk = Number.isFinite(valor) && valor > 0;
+  const restante = valorOk ? Math.max(0, Math.round((valor - lancado) * 100) / 100) : 0;
+  const excesso  = valorOk ? Math.max(0, Math.round((lancado - valor) * 100) / 100) : 0;
+  const selectedAcct = accounts.find(a => a.id === selectedAccount);
+  const semContas = accounts.length === 0;
+  const saldoInsuficiente = valorOk && selectedAcct && selectedAcct.balance < valor;
+  const nomeMes = new Date(mesFatura + '-01T00:00:00').toLocaleDateString('pt-BR', { month: 'long', timeZone: 'UTC' });
+  const nomeMesCap = nomeMes.replace(/^\w/, c => c.toUpperCase());
+
+  const pagar = async () => {
+    if (enviando || !valorOk || !selectedAccount) return;
+    setEnviando(true);
+    const r = await payCartaoFaturaReal({ cartaoId: modal.cardId, accountId: selectedAccount, mesFatura, valor, date: dataPag });
+    setEnviando(false);
+    if (r.ok) {
+      const rest = r.data && Number(r.data.restante) > 0 ? ` (${fmtBRL(Number(r.data.restante))} de restante do cartão)` : '';
+      toast.success(`Fatura de ${nomeMes} paga: ${fmtBRL(valor)}${rest}`);
+      onClose();
+    } else {
+      toast.error(PFR_ERROS[r.code] || 'Não deu para pagar. Nada foi debitado.');
+    }
+  };
+
+  const incluir = async () => {
+    if (enviando) return;
+    setEnviando(true);
+    const r = await incluirComprasTardias(modal.cardId, mesFatura);
+    setEnviando(false);
+    if (r.ok) { toast.success('Compras incluídas na fatura paga.'); onClose(); }
+    else toast.error('Não deu para incluir as compras.');
+  };
+
+  const desfazer = async () => {
+    if (enviando || !recibo) return;
+    const ok = await refConfirm.confirm({
+      title: 'Desfazer pagamento?',
+      message: `Devolve ${fmtBRL(Number(recibo.paid_value))} à conta, apaga o restante do cartão e reabre a fatura de ${nomeMes}.`,
+      confirmLabel: 'Desfazer',
+      destructive: true,
+    });
+    if (!ok) return;
+    setEnviando(true);
+    const r = await undoCartaoFatura(modal.cardId, mesFatura);
+    setEnviando(false);
+    if (r.ok) { toast.success('Pagamento desfeito.'); onClose(); }
+    else toast.error('Não deu para desfazer o pagamento.');
+  };
+
+  const txs = activeFatura.txs || [];
+
+  return (
+    <div className="fds-modal-backdrop" onClick={onClose} style={{ position: 'fixed', inset: 0, zIndex: 200 }}>
+      <div className="fds-modal" style={{ maxWidth: 480 }} onClick={e => e.stopPropagation()}>
+        <div className="fds-modal-head">
+          <div>
+            <div className="fds-modal-eyebrow" style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+              {modal.cardName}
+              <span className={`pfm-status-chip status-${recibo ? 'paga' : activeFatura.status}`}>{recibo ? 'paga' : activeFatura.status}</span>
+            </div>
+            <div className="fds-modal-title" style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 4 }}>
+              <button className="fds-icon-btn pfm-nav-btn" onClick={() => setIdxFatura(i => Math.max(0, i - 1))} disabled={idxFatura === 0} style={{ minHeight: 44, touchAction: 'manipulation' }}>
+                <Icon.Left size={20} />
+              </button>
+              <span style={{ fontSize: '1.25rem' }}>{nomeMesCap} · vence {activeFatura.dtVencimento.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' })}</span>
+              <button className="fds-icon-btn pfm-nav-btn" onClick={() => setIdxFatura(i => Math.min(modal.faturas.length - 1, i + 1))} disabled={idxFatura >= modal.faturas.length - 1} style={{ minHeight: 44, touchAction: 'manipulation' }}>
+                <Icon.Right size={20} />
+              </button>
+            </div>
+          </div>
+          <button className="fds-icon-btn" onClick={onClose} style={{ touchAction: 'manipulation', alignSelf: 'flex-start' }}>
+            <Icon.X size={16}/>
+          </button>
+        </div>
+
+        <div className="fds-modal-body" style={{ padding: '0 0 4px' }}>
+          {recibo ? (
+            <div style={{ padding: '12px 16px', display: 'grid', gap: 8 }}>
+              <div>Fatura já paga: <strong>{fmtBRL(Number(recibo.paid_value))}</strong> em {new Date(recibo.paid_on + 'T00:00:00').toLocaleDateString('pt-BR')}.</div>
+              {txs.length > 0 && (
+                <div style={{ fontSize: 13 }}>
+                  {txs.length === 1 ? '1 compra foi lançada' : `${txs.length} compras foram lançadas`} depois do pagamento ({fmtBRL(lancado)}). Incluir na fatura paga tira esse valor do restante do cartão.
+                </div>
+              )}
+            </div>
+          ) : (
+            <>
+              {activeFatura.status === 'aberta' && (
+                <div className="pfm-banner-aberta">Ainda não fechou: o valor do banco pode mudar.</div>
+              )}
+              <div style={{ padding: '12px 16px', borderBottom: '1px solid var(--border)' }}>
+                <label className="fds-field">
+                  <span>Valor que vou pagar</span>
+                  <input type="text" inputMode="decimal" className="fds-input" placeholder="Ex: 2.900,00"
+                         value={valorStr} onChange={e => setValorStr(e.target.value)} autoFocus
+                         style={{ touchAction: 'manipulation', minHeight: 44, fontSize: 16, width: '100%', boxSizing: 'border-box' }} />
+                </label>
+                <div style={{ fontSize: 13, marginTop: 8, display: 'grid', gap: 4 }}>
+                  <div>Lançado no app: <strong>{fmtBRL(lancado)}</strong>{txs.length > 0 && <> · <button className="fds-btn-ghost" style={{ padding: '0 4px', minHeight: 28 }} onClick={() => setVerCompras(v => !v)}>{verCompras ? 'esconder' : `ver ${txs.length} compra${txs.length > 1 ? 's' : ''}`}</button></>}</div>
+                  {valorOk && restante > 0 && <div>Restante do cartão: <strong>{fmtBRL(restante)}</strong> (lançado no cartão, fora dos essenciais)</div>}
+                  {valorOk && excesso > 0 && <div style={{ color: '#B45309' }}>O app tem {fmtBRL(excesso)} a mais que o valor pago. As compras ficam pagas mesmo assim.</div>}
+                </div>
+              </div>
+              {verCompras && (
+                <div className="pfm-list">
+                  {txs.map(t => (
+                    <div key={t._id} className="pfm-item" style={{ cursor: 'default' }}>
+                      <CategoryAvatar cat={t.cat} size={28}/>
+                      <span className="pfm-item-desc">{t.desc}</span>
+                      <span className="pfm-item-d">{t.d}</span>
+                      <span className="pfm-item-val">−R$ {Math.abs(t.val).toLocaleString('pt-BR', { minimumFractionDigits: 2 })}</span>
+                    </div>
+                  ))}
+                </div>
+              )}
+              <div style={{ padding: '12px 16px 4px', display: 'grid', gap: 12 }}>
+                {semContas ? (
+                  <div style={{ color: 'var(--bad)', fontSize: 13 }}>Você não tem contas cadastradas. Adicione uma conta primeiro.</div>
+                ) : (
+                  <label className="fds-field">
+                    <span>Pagar com</span>
+                    <select className="fds-input" value={selectedAccount} onChange={e => setSelectedAccount(e.target.value)}
+                            style={{ touchAction: 'manipulation', minHeight: 44, fontSize: 16 }}>
+                      {accounts.map(a => <option key={a.id} value={a.id}>{a.name} · saldo {fmtBRL(a.balance)}</option>)}
+                    </select>
+                  </label>
+                )}
+                <label className="fds-field">
+                  <span>Data do pagamento</span>
+                  <input type="date" className="fds-input" value={dataPag} onChange={e => setDataPag(e.target.value)}
+                         style={{ touchAction: 'manipulation', minHeight: 44, fontSize: 16, width: '100%', boxSizing: 'border-box' }} />
+                </label>
+                {saldoInsuficiente && (
+                  <div style={{ color: 'var(--bad)', fontSize: 13 }}>Saldo insuficiente: faltam {fmtBRL(valor - (selectedAcct?.balance || 0))}.</div>
+                )}
+              </div>
+            </>
+          )}
+        </div>
+
+        <div className="fds-modal-foot" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
+          {recibo ? (
+            <>
+              <button className="fds-btn-ghost" onClick={desfazer} disabled={enviando} style={{ minHeight: 44, color: 'var(--bad)' }}>Desfazer pagamento</button>
+              {txs.length > 0
+                ? <button className="fds-btn-primary" onClick={incluir} disabled={enviando} style={{ minHeight: 44 }}><Icon.Check size={13}/> Incluir na fatura paga</button>
+                : <button className="fds-btn-ghost" onClick={onClose} style={{ minHeight: 44 }}>Fechar</button>}
+            </>
+          ) : (
+            <>
+              <div className="pfm-total">
+                <span className="pfm-total-lbl">Sai da conta (uma vez)</span>
+                <span className="pfm-total-val">{valorOk ? fmtBRL(valor) : '—'}</span>
+              </div>
+              <div style={{ display: 'flex', gap: 8 }}>
+                <button className="fds-btn-ghost" onClick={onClose} style={{ minHeight: 44 }}>Cancelar</button>
+                <button className="fds-btn-primary" onClick={pagar}
+                        disabled={!valorOk || semContas || !selectedAccount || enviando}
+                        style={{ touchAction: 'manipulation', minHeight: 44 }}>
+                  <Icon.Check size={13}/> {enviando ? 'Pagando…' : 'Pagar'}
+                </button>
+              </div>
+            </>
+          )}
+        </div>
+      </div>
+      <ConfirmHost/>
+    </div>
+  );
+}
+
 function PagarFaturaModal({ modal, accounts = [], onClose, onConfirm }) {
   const { categories, cards, updateCard } = useFides();
   const [idxFatura, setIdxFatura] = React.useState(() => {
@@ -585,7 +813,7 @@ function ContasStudio({ onAdd }) {
     faturaAbertaPorCartao, faturasDoCartao, faturasDoCartaoCompleto, selectedMonth, monthLabel,
     accounts, cards,
     addAccount, addCard, updateAccount, deleteAccount, updateCard, deleteCard,
-    saldoLivre, saldoReserva, saldoInvestido, accountsPicker,
+    saldoLivre, saldoReserva, saldoInvestido, accountsPicker, cardInvoicesReady,
   } = useFides();
   const lbl = monthLabel(selectedMonth);
 
@@ -1226,7 +1454,16 @@ function ContasStudio({ onAdd }) {
                     </div>
                     {faturaPaga && (
                       <div className="ctn-card-fatura-aviso" style={{ color: '#10B981', fontSize: '0.75rem', marginTop: 4 }}>
-                        Fatura paga.
+                        {faturaDestaque?.recibo
+                          ? <>Paga {fmtBRL(Number(faturaDestaque.recibo.paid_value))}
+                              {Number(faturaDestaque.recibo.gap) > 0 && <> · restante do cartão {fmtBRL(Number(faturaDestaque.recibo.gap))}</>}
+                              {' · '}
+                              <button className="fds-btn-ghost" style={{ padding: '0 4px', minHeight: 28, fontSize: '0.75rem' }}
+                                      onClick={() => setPayModal({ cardId: c.id, cardName: c.name,
+                                        faturas: [{ ...faturaDestaque, txs: faturaDestaque.txsAbertas || [], total: faturaDestaque.totalAberto || 0 }] })}>
+                                {(faturaDestaque.txsAbertas || []).length > 0 ? 'incluir compras novas' : 'detalhes'}
+                              </button></>
+                          : 'Fatura paga.'}
                       </div>
                     )}
                     {(faturaDestaque?.status === 'fechada' || faturaDestaque?.status === 'vencida') && (
@@ -1316,7 +1553,14 @@ function ContasStudio({ onAdd }) {
         </div>
       </div>
 
-      {payModal && (
+      {payModal && cardInvoicesReady && (
+        <PagarFaturaRealModal
+          modal={payModal}
+          accounts={accountsPicker}
+          onClose={() => setPayModal(null)}
+        />
+      )}
+      {payModal && !cardInvoicesReady && (
         <PagarFaturaModal
           modal={payModal}
           accounts={accountsPicker}
