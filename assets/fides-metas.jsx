@@ -1000,46 +1000,26 @@ function EmBreveModal({ open, onClose }) {
 
 // ─── SaldoInlineEditor — quick "Atualizar saldo" inline no vcard (D6) ──
 // ─── Fatia 5: meta ligada a cofres ─────────────────────────────
-// Média mensal das despesas ESSENCIAIS pagas nos 3 meses fechados anteriores.
-// Base do "cobre N meses" e do alvo sugerido (6×) da reserva de emergência.
-function mediaEssencialMensal(transactions, categories, hoje) {
-  const d = hoje || new Date();
-  const meses = [1, 2, 3].map(k => {
-    const x = new Date(d.getFullYear(), d.getMonth() - k, 1);
-    return `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}`;
-  });
-  const soma = {};
-  for (const t of transactions || []) {
-    if (!t || t.isTransfer || !(t.val < 0) || t.status === 'pendente') continue;
-    if (!meses.includes(t.mes)) continue;
-    const c = (categories || {})[t.cat];
-    if (!c || c.group !== 'essencial') continue;
-    soma[t.mes] = (soma[t.mes] || 0) + Math.abs(t.val);
-  }
-  const comDados = meses.filter(m => soma[m] > 0);
-  if (!comDados.length) return null;
-  return comDados.reduce((t, m) => t + soma[m], 0) / comDados.length;
+// Base de "despesas essenciais por mês" (alvo sugerido 6× e "cobre N meses").
+// A regra vive em window.FidesCalc.essenciaisBase (fides-data.jsx), a mesma
+// usada pelo assistente. O valor que o usuário digita vem do store
+// (profiles.essenciais_mes; localStorage enquanto a coluna não existir).
+function baseEssenciais(transactions, categories, manual, hoje) {
+  return window.FidesCalc.essenciaisBase({ transactions, categories, hoje, manual });
 }
-
-// Base mensal de essenciais: o valor que o usuário digitou (preferência deste
-// aparelho) ou, sem isso, a média calculada. Compras no cartão lançadas como
-// "fatura" não aparecem como essenciais, então o cálculo pode ficar baixo.
-const ESS_KEY = 'fides:essenciais-mes';
-function lerEssManual() {
-  try { const v = parseFloat(localStorage.getItem(ESS_KEY)); return v > 0 ? v : null; } catch (_) { return null; }
-}
-function salvarEssManual(v) {
-  try { if (v > 0) localStorage.setItem(ESS_KEY, String(v)); else localStorage.removeItem(ESS_KEY); } catch (_) {}
-}
-function essenciaisBase(transactions, categories, hoje) {
-  const manual = lerEssManual();
-  if (manual) return { valor: manual, fonte: 'manual' };
-  const calc = mediaEssencialMensal(transactions, categories, hoje);
-  return calc ? { valor: calc, fonte: 'calc' } : null;
+// "Média de jul, set e out (ago ficou fora: poucos lançamentos)"
+function textoBaseEss(b) {
+  if (!b || b.media_calculada == null) return 'Ainda não há meses suficientes para calcular a média.';
+  const fora = (b.meses_excluidos || []).filter(e => e.motivo === 'poucos_lancamentos').map(e => e.mes);
+  const n = b.meses_da_media.length;
+  return `Pelos lançamentos, a média de ${window.FidesCalc.listaMeses(b.meses_da_media)} é ${fmtBRL(b.media_calculada)}`
+    + (n < 3 ? ` (com base em ${n} ${n === 1 ? 'mês' : 'meses'})` : '')
+    + (fora.length ? `; ${window.FidesCalc.listaMeses(fora)} ficou fora por ter poucos lançamentos` : '')
+    + '.';
 }
 
 function VincularCofresModal({ open, meta, onClose }) {
-  const { accounts, goals, goalLinks, setGoalAccounts, updateGoal, transactions, categories } = useFides();
+  const { accounts, goals, goalLinks, setGoalAccounts, updateGoal, transactions, categories, essenciaisManual, setEssenciaisManual } = useFides();
   const { rendered, closing, requestClose } = window.FidesUI.useModalClose(open, onClose);
   const lastRef = React.useRef(meta);
   if (meta) lastRef.current = meta;
@@ -1051,9 +1031,14 @@ function VincularCofresModal({ open, meta, onClose }) {
     if (!open || !meta) return;
     setSel((goalLinks || []).filter(l => l.goal_id === meta.id).map(l => l.account_id));
     setBusy(false);
-    const b = essenciaisBase(transactions, categories);
-    setEssTxt(b ? String(Math.round(b.valor)) : '');
   }, [open, meta, goalLinks]);
+  // Separado do efeito acima: um valor manual salvo (ex.: "Usar") atualiza o
+  // campo sem desfazer a seleção de cofres ainda não salva.
+  React.useEffect(() => {
+    if (!open || !meta) return;
+    const b = baseEssenciais(transactions, categories, essenciaisManual);
+    setEssTxt(b && b.valor != null ? String(Math.round(b.valor)) : '');
+  }, [open, meta, essenciaisManual]);
   if (!rendered || !m) return null;
 
   const nomeConta = (id) => { const a = (accounts || []).find(x => x.id === id); return a ? a.name : ''; };
@@ -1062,15 +1047,25 @@ function VincularCofresModal({ open, meta, onClose }) {
   const nomeMeta = (id) => { const g = (goals || []).find(x => x.id === id); return g ? g.nome : 'outra meta'; };
   const candidatas = (accounts || []).filter(a => !isLivre(a));
   const total = sel.reduce((t, id) => t + (Number(((accounts || []).find(a => a.id === id) || {}).balance) || 0), 0);
-  const media = mediaEssencialMensal(transactions, categories);
+  const base = baseEssenciais(transactions, categories, essenciaisManual);
+  const media = base.media_calculada;
   const ess = parseFloat(String(essTxt).replace(/[^\d,]/g, '').replace(',', '.'));
   const alvoSugerido = ess > 0 ? Math.round(ess * 6) : null;
+  // Vazio, zero ou igual à média (diferença < R$ 1) apaga o valor manual:
+  // a base volta a seguir os lançamentos em vez de congelar a média.
+  const gravarManual = async (v) => {
+    const alvo = v > 0 && !(media != null && Math.abs(v - media) < 1) ? v : null;
+    if ((alvo || null) === (essenciaisManual || null)) return true;
+    const r = await setEssenciaisManual(alvo);
+    if (r && r.ok === false) { window.FidesUI.toast.error('Não foi possível salvar as despesas essenciais.'); return false; }
+    return true;
+  };
   const toggle = (id) => setSel(prev => prev.includes(id) ? prev.filter(x => x !== id) : [...prev, id]);
 
   async function salvar() {
     if (busy) return;
     setBusy(true);
-    if (ess > 0 && (!media || Math.round(ess) !== Math.round(media))) salvarEssManual(ess);
+    await gravarManual(ess);
     const res = await setGoalAccounts(m.id, sel);
     if (res && res.ok === false) {
       setBusy(false);
@@ -1132,15 +1127,16 @@ function VincularCofresModal({ open, meta, onClose }) {
                      onChange={e => setEssTxt(e.target.value)}/>
             </label>
             <div style={{ fontSize: 11.5, color: 'var(--muted)', lineHeight: 1.45 }}>
-              {media ? `Pelos lançamentos, a média dos últimos 3 meses é ${fmtBRL(media)}. ` : ''}
-              Compras no cartão lançadas como pagamento da fatura não entram nessa conta. Ajuste para o seu valor real.
+              {base.fonte === 'informado_pelo_usuario' ? 'Valor que você informou. ' : ''}
+              {textoBaseEss(base)}{' '}
+              Compras no cartão lançadas só como pagamento da fatura não entram nessa conta. Ajuste para o seu valor real; apagar o campo volta para a média.
             </div>
             {alvoSugerido != null && (
               <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
                 <div style={{ fontSize: 12.5, fontWeight: 600 }}>Alvo sugerido (6 meses): {fmtBRL(alvoSugerido)}</div>
                 {Math.round(m.alvo) !== alvoSugerido && (
                   <button type="button" className="fds-btn-ghost"
-                          onClick={() => { salvarEssManual(ess); updateGoal(m.id, { target: alvoSugerido }); }}>Usar</button>
+                          onClick={() => { gravarManual(ess); updateGoal(m.id, { target: alvoSugerido }); }}>Usar</button>
                 )}
               </div>
             )}
@@ -1203,7 +1199,7 @@ function SaldoInlineEditor({ meta, onConfirm }) {
 
 // ─── MetasStudio ──────────────────────────────────────────────
 function MetasStudio({ onAdd, onNav }) {
-  const { transactions, monthTransactions, selectedMonth, monthLabel, isEmpty, goals, accounts, categories, addGoal, updateGoal, deleteGoal, deleteGoalCover, saldoLivre } = useFides();
+  const { transactions, monthTransactions, selectedMonth, monthLabel, isEmpty, goals, accounts, categories, essenciaisManual, addGoal, updateGoal, deleteGoal, deleteGoalCover, saldoLivre } = useFides();
   const today = new Date();
 
   // ─── Local state (declared unconditionally, before any early return — Rules of Hooks) ───
@@ -1278,8 +1274,8 @@ function MetasStudio({ onAdd, onNav }) {
   // Só o dinheiro livre: a dica "aplique no Tesouro" nunca deve sugerir mexer
   // na reserva de emergência (contas com finalidade 'reserva'/'investimento').
   const totalContas      = Number(saldoLivre) || 0;
-  const baseEss          = essenciaisBase(transactions, categories, today);
-  const mediaEssencial   = baseEss ? baseEss.valor : null;
+  const baseEss          = baseEssenciais(transactions, categories, essenciaisManual, today);
+  const mediaEssencial   = baseEss.valor;
   // Aportar numa meta ligada: o dinheiro vai para o cofre (transferência), não para goals.current.
   const aportarNaMeta = (m) => {
     if (!m.vinculada) { setAportarTarget(m); return; }

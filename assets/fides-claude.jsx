@@ -1,6 +1,6 @@
 // fides-claude.jsx — Assistente Fides com Gemini 2.5 Flash-Lite
 // Lote A2.2: tools WRITE com card de confirmação + limpeza de histórico após 2h.
-// - 6 tools: 2 READ (consultar_saldo, consultar_extrato) + 4 WRITE
+// - 7 tools: 3 READ (consultar_saldo, consultar_extrato, consultar_gastos_por_grupo) + 4 WRITE
 // - WRITE: lancar, recategorizar, editar, criar_categoria (com card de confirmação)
 // - Limpeza automática do chat após 2h de inatividade
 
@@ -41,6 +41,7 @@ function FidesAssistant() {
     selectedMonth, monthLabel, goals, userName, firstName,
     addTransaction, updateTransaction, addCategory,
     saldoLivre, saldoReserva, saldoInvestido,
+    essenciaisManual, essenciaisManualEm,
   } = fs;
   // Fatia 4 (poupança/reserva): finalidade da conta para o contexto e o consultar_saldo.
   const finalidadeDe = (a) => (window.acctPurpose ? window.acctPurpose(a) : 'livre');
@@ -57,6 +58,12 @@ function FidesAssistant() {
     investido:     Number((Number(saldoInvestido) || 0).toFixed(2)),
   });
   const lbl = monthLabel(selectedMonth);
+  // Texto do usuário (nome de categoria, descrição) vai para o modelo: corta e
+  // tira quebras de linha para limitar auto-injeção de instruções.
+  const limpa = (x, n) => String(x == null ? '' : x).replace(/[\r\n\t]+/g, ' ').trim().slice(0, n);
+  // Base de essenciais: mesma regra das Metas (window.FidesCalc, fides-data.jsx)
+  // e o mesmo valor manual do store (profiles.essenciais_mes).
+  const baseEss = () => window.FidesCalc.essenciaisBase({ transactions, categories, manual: essenciaisManual, informadoEm: essenciaisManualEm });
 
   // Estado: tenta carregar do sessionStorage com verificação de timeout
   const initState = () => {
@@ -150,12 +157,21 @@ function FidesAssistant() {
       : 'nenhuma';
     const categoriasDisponiveis = Object.entries(categories || {})
       .filter(([k, v]) => v && v.label)
-      .map(([k, v]) => `${v.label} (id: ${k})`)
+      .map(([k, v]) => `${limpa(v.label, 40)} (id: ${k}, grupo ${v.group || '—'})`)
       .slice(0, 30)
       .join(', ');
     return [
       userName ? `Usuário: ${userName}.` : '',
+      `Hoje: ${new Date().toLocaleDateString('sv-SE')}.`,
       `Mês em foco: ${lbl.long}.`,
+      (() => {
+        const b = baseEss();
+        if (b.valor == null) return 'Base de essenciais por mês usada no app: ainda sem dados suficientes.';
+        const meses = window.FidesCalc.listaMeses(b.meses_da_media);
+        return b.fonte === 'informado_pelo_usuario'
+          ? `Base de essenciais por mês usada no app: ${fmtBRL(b.valor)} (informada pelo usuário; média calculada ${b.media_calculada != null ? fmtBRL(b.media_calculada) + ' de ' + meses : 'indisponível'}).`
+          : `Base de essenciais por mês usada no app: ${fmtBRL(b.valor)} (média de ${meses}).`;
+      })(),
       `Receitas do mês: ${fmtBRL(receitas)}. Despesas: ${fmtBRL(despesas)}. Em aberto (pendentes): ${fmtBRL(pendentes)}.`,
       `Top gastos por categoria: ${top3 || 'nenhum gasto categorizado ainda'}.`,
       `Status do Planejamento (50·30·20): ${orcStatus || 'sem limites definidos'}.`,
@@ -232,13 +248,14 @@ function FidesAssistant() {
         cartoes: (cards || []).map(c => {
           const used = Number(c.used) || 0;
           const limit = Number(c.limit) || 0;
-          const faturaAberta = Number((faturaAbertaPorCartao || {})[c.id]) || 0;
+          // faturaAbertaPorCartao[id] é { cardId, total, txs } (fides-store.jsx), não um número.
+          const faturaAberta = Number(((faturaAbertaPorCartao || {})[c.id] || {}).total) || 0;
           return {
             nome: c.name,
             limite_total: limit,
             usado: used,
             disponivel: Math.max(0, limit - used),
-            fatura_em_aberto: faturaAberta,
+            fatura_em_aberto: Number(faturaAberta.toFixed(2)),
           };
         }),
         totais_do_mes: {
@@ -250,13 +267,20 @@ function FidesAssistant() {
     },
 
     consultar_extrato: (args = {}) => {
-      const periodo = String(args.periodo || 'mes').toLowerCase();
+      const mesArg = args.mes != null ? String(args.mes).trim() : '';
+      if (mesArg && !/^\d{4}-(0[1-9]|1[0-2])$/.test(mesArg)) {
+        return { error: 'MES_INVALIDO', message: 'Use o formato AAAA-MM, por exemplo 2026-09.' };
+      }
+      const periodo = mesArg ? 'mes_especifico' : String(args.periodo || 'mes').toLowerCase();
       const filtroContaQ = String(args.conta || '').toLowerCase().trim();
       const filtroCartaoQ = String(args.cartao || '').toLowerCase().trim();
       const limite = Math.max(1, Math.min(50, parseInt(args.limite, 10) || 20));
 
       let pool = [];
-      if (periodo === 'hoje') {
+      if (mesArg) {
+        // Mês de competência (cartão = mês da fatura), igual às telas.
+        pool = transactions.filter(t => txMonth(t) === mesArg);
+      } else if (periodo === 'hoje') {
         const today = new Date();
         const todayKey = `${String(today.getDate()).padStart(2,'0')}/${String(today.getMonth()+1).padStart(2,'0')}`;
         pool = transactions.filter(t => t.d === todayKey);
@@ -310,11 +334,13 @@ function FidesAssistant() {
         const cardObj = cards.find(c => c.id === t.card_id);
         return {
           id: t._id || t.id,
-          descricao: t.desc || '',
+          descricao: limpa(t.desc, 80),
           valor: Number(t.val) || 0,
           tipo: (Number(t.val) || 0) >= 0 ? 'receita' : 'despesa',
-          categoria: cat.label || t.cat || '—',
+          categoria: limpa(cat.label || t.cat || '—', 40),
           categoria_id: t.cat,
+          grupo: cat.group || null,
+          mes: txMonth(t),
           data: t.d || '',
           conta: accObj ? accObj.name : null,
           cartao: cardObj ? cardObj.name : null,
@@ -323,17 +349,74 @@ function FidesAssistant() {
         };
       });
 
-      const totalDespesas = items.filter(i => i.tipo === 'despesa' && !i.eh_movimentacao).reduce((s,i) => s + Math.abs(i.valor), 0);
-      const totalReceitas = items.filter(i => i.tipo === 'receita' && !i.eh_movimentacao).reduce((s,i) => s + i.valor, 0);
+      // Somas sobre o PERÍODO inteiro (antes eram só dos itens que sobravam do corte).
+      const somaPool = (sinal) => pool
+        .filter(t => !t.isTransfer && (sinal < 0 ? Number(t.val) < 0 : Number(t.val) > 0))
+        .reduce((s, t) => s + Math.abs(Number(t.val) || 0), 0);
+      const despesasRetornadas = items.filter(i => i.tipo === 'despesa' && !i.eh_movimentacao).reduce((s,i) => s + Math.abs(i.valor), 0);
 
       return {
         periodo,
+        ...(mesArg ? { mes: mesArg } : {}),
         filtros: { conta: filtroContaQ || null, cartao: filtroCartaoQ || null },
+        total_no_periodo: pool.length,
         total_encontrado: pool.length,
         retornado: items.length,
-        soma_despesas: Number(totalDespesas.toFixed(2)),
-        soma_receitas: Number(totalReceitas.toFixed(2)),
+        truncado: items.length < pool.length,
+        soma_despesas_periodo: Number(somaPool(-1).toFixed(2)),
+        soma_receitas_periodo: Number(somaPool(1).toFixed(2)),
+        soma_despesas_retornadas: Number(despesasRetornadas.toFixed(2)),
         transacoes: items,
+      };
+    },
+
+    // Totais por mês e por grupo, já somados pelo app, e a base de essenciais
+    // das Metas. Mesma regra (window.FidesCalc) — o modelo não soma nada.
+    consultar_gastos_por_grupo: (args = {}) => {
+      const n = Math.max(1, Math.min(12, parseInt(args.meses, 10) || 3));
+      const incluirAtual = args.incluir_mes_atual !== false;
+      const C = window.FidesCalc;
+      const hoje = new Date();
+      const atual = `${hoje.getFullYear()}-${String(hoje.getMonth() + 1).padStart(2, '0')}`;
+      const fechados = C.mesesFechados(hoje, n);
+      const meses = (incluirAtual ? [atual, ...fechados] : fechados).slice().reverse();
+      const por = C.gastosPorGrupoMensal(transactions, categories, meses);
+      const topCats = (m) => {
+        const acc = {};
+        for (const t of transactions) {
+          if (!t || t.isTransfer || !(Number(t.val) < 0) || txMonth(t) !== m) continue;
+          acc[t.cat] = (acc[t.cat] || 0) + Math.abs(Number(t.val));
+        }
+        return Object.entries(acc).sort((a, b) => b[1] - a[1]).slice(0, 5).map(([k, v]) => ({
+          categoria: limpa((categories[k] || {}).label || k, 40),
+          grupo: (categories[k] || {}).group || null,
+          valor: Number(v.toFixed(2)),
+        }));
+      };
+      const b = baseEss();
+      return {
+        hoje: hoje.toLocaleDateString('sv-SE'),
+        criterio: 'Despesas lançadas (pagas e pendentes), sem transferências nem pagamentos de fatura marcados como movimentação. Compras no cartão contam no mês da fatura.',
+        meses: meses.map(m => ({
+          mes: m,
+          rotulo: monthLabel(m).long,
+          fechado: m !== atual,
+          ...(m === atual ? { parcial: true } : {}),
+          por_grupo: { essencial: por[m].essencial, estilo: por[m].estilo, divida: por[m].divida, sem_grupo: por[m].sem_grupo },
+          total_despesas: por[m].total_despesas,
+          qtd_lancamentos: por[m].qtd,
+          principais_categorias: topCats(m),
+        })),
+        essenciais: {
+          valor_usado_no_app: b.valor,
+          fonte: b.fonte,
+          media_calculada: b.media_calculada,
+          mediana_calculada: b.mediana_calculada,
+          meses_da_media: b.meses_da_media,
+          meses_excluidos: b.meses_excluidos,
+          valor_informado_pelo_usuario: b.valor_informado_pelo_usuario,
+          aviso: 'Compras no cartão que não foram lançadas uma a uma (só o pagamento da fatura) não aparecem como essenciais; a média pode ficar baixa.',
+        },
       };
     },
   };

@@ -59,6 +59,16 @@ function normalizeTx(row) {
   };
 }
 
+// Valor manual de essenciais guardado só neste aparelho (PR #10). Usado no
+// modo mock e enquanto a coluna profiles.essenciais_mes não existir.
+const ESS_LOCAL_KEY = 'fides:essenciais-mes';
+function essLocalLer() {
+  try { const v = parseFloat(localStorage.getItem(ESS_LOCAL_KEY)); return v > 0 ? v : null; } catch (_) { return null; }
+}
+function essLocalGravar(v) {
+  try { if (Number(v) > 0) localStorage.setItem(ESS_LOCAL_KEY, String(v)); else localStorage.removeItem(ESS_LOCAL_KEY); } catch (_) {}
+}
+
 function normalizeAccount(row) {
   return {
     id: row.id,
@@ -263,6 +273,11 @@ function FidesProvider({ children }) {
   const [plannedOverrides, setPlannedOverrides] = React.useState({});
   const [categoryLimits, setCategoryLimits]     = React.useState({});
   const [groupTargets, setGroupTargetsState] = React.useState({ essencial: 0.50, estilo: 0.30, divida: 0.20 });
+  // "Despesas essenciais por mês" informada pelo usuário (profiles.essenciais_mes).
+  // essDbOk: a coluna existe e o select funcionou; senão cai no localStorage
+  // deste aparelho (comportamento do PR #10), sem afetar plan nem o resto.
+  const [essManual, setEssManual] = React.useState(() => ({ valor: essLocalLer(), em: null }));
+  const [essDbOk, setEssDbOk]     = React.useState(false);
   const [categoryModalOpen, setCategoryModalOpen] = React.useState(false);
   const [selectedMonth, setSelectedMonth]         = React.useState(function() {
     var now = new Date();
@@ -348,6 +363,31 @@ function FidesProvider({ children }) {
         if (!linkRes.error) setGoalLinks(linkRes.data || []);
         else console.warn('[Fides] goal_accounts indisponível:', linkRes.error.message);
       } catch (e) { console.warn('[Fides] goal_accounts:', e && e.message); }
+      // essenciais_mes num select SEPARADO do de plan: se a coluna ainda não
+      // existir (SQL não aplicado), só o valor manual fica de fora; plan e o
+      // resto do perfil não são afetados.
+      try {
+        const essRes = await window.fidesDb.from('profiles').select('essenciais_mes, essenciais_mes_at').eq('id', uid).single();
+        if (!essRes.error && essRes.data) {
+          setEssDbOk(true);
+          const v = Number(essRes.data.essenciais_mes);
+          if (v > 0) setEssManual({ valor: v, em: essRes.data.essenciais_mes_at || null });
+          else {
+            // Migra o valor que ficou só neste aparelho (PR #10) para o banco.
+            const local = essLocalLer();
+            if (local) {
+              const em = new Date().toISOString();
+              const up = await window.fidesDb.from('profiles').update({ essenciais_mes: local, essenciais_mes_at: em }).eq('id', uid);
+              if (!up.error) { essLocalGravar(null); setEssManual({ valor: local, em }); }
+              else setEssManual({ valor: local, em: null });
+            } else setEssManual({ valor: null, em: null });
+          }
+        } else {
+          setEssDbOk(false);
+          setEssManual({ valor: essLocalLer(), em: null });
+          if (essRes.error) console.warn('[Fides] essenciais_mes indisponível:', essRes.error.message);
+        }
+      } catch (e) { console.warn('[Fides] essenciais_mes:', e && e.message); }
       // card_invoices isolado: sem a tabela, o pagamento segue o fluxo antigo.
       try {
         const invRes = await window.fidesDb.from('card_invoices').select('*').eq('user_id', uid);
@@ -1128,10 +1168,15 @@ function FidesProvider({ children }) {
     if (mode !== 'live' || !userId) return;
     const persist = async (month) => {
       if (month == null) {
+        // Com a constraint "unique nulls not distinct" (supabase/category-limits-
+        // nulls-not-distinct.sql) o upsert já basta; o delete antes mantém o
+        // comportamento seguro enquanto o SQL não roda. Antes era delete+insert,
+        // que em chamadas paralelas criou 13 linhas iguais de mercado.
         await window.fidesDb.from('category_limits').delete()
           .eq('user_id', userId).eq('cat_key', cat_key).is('month', null);
         const { error } = await window.fidesDb.from('category_limits')
-          .insert([{ user_id: userId, cat_key: cat_key, month: null, monthly_limit: val }]);
+          .upsert([{ user_id: userId, cat_key: cat_key, month: null, monthly_limit: val }],
+                  { onConflict: 'user_id,cat_key,month' });
         if (error) throw error;
       } else {
         const { error } = await window.fidesDb.from('category_limits')
@@ -1311,6 +1356,21 @@ function FidesProvider({ children }) {
     if (!error) setUserName(cleaned);
     return { error: error?.message || null };
   }, [userId]);
+
+  // Grava (ou apaga, com valor vazio/zero) o "essenciais por mês" manual.
+  const setEssenciaisManual = React.useCallback(async (valor) => {
+    const v = Number(valor) > 0 ? Math.round(Number(valor) * 100) / 100 : null;
+    const em = v != null ? new Date().toISOString() : null;
+    if (mode === 'live' && userId && essDbOk) {
+      const { error } = await window.fidesDb.from('profiles')
+        .update({ essenciais_mes: v, essenciais_mes_at: em }).eq('id', userId);
+      if (error) return { ok: false, message: error.message };
+    } else {
+      essLocalGravar(v);
+    }
+    setEssManual({ valor: v, em });
+    return { ok: true };
+  }, [mode, userId, essDbOk]);
 
   const setGroupTargets = React.useCallback(async (patch) => {
     const next = { ...groupTargets, ...patch };
@@ -1707,6 +1767,7 @@ function FidesProvider({ children }) {
     // Categories
     categories, addCategory, updateCategory, deleteCategory, moveCategory,
     plannedOverrides, setPlanned,
+    essenciaisManual: essManual.valor, essenciaisManualEm: essManual.em, setEssenciaisManual,
     // Category limits (Lote 3)
     categoryLimits, categoryUsage, setCategoryLimit, removeCategoryLimit,
     // Category limits — copiar/sugerir (Lote 6 / 6B)
@@ -1762,6 +1823,7 @@ function useFides() {
     categories: CATEGORIES,
     addCategory: () => {}, updateCategory: () => {}, deleteCategory: () => {}, moveCategory: () => {},
     plannedOverrides: {}, setPlanned: () => {},
+    essenciaisManual: null, essenciaisManualEm: null, setEssenciaisManual: async () => ({ ok: true }),
     categoryLimits: {}, categoryUsage: [],
     setCategoryLimit: () => {}, removeCategoryLimit: () => {},
     groupTargets: { essencial: 0.50, estilo: 0.30, divida: 0.20 },

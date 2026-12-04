@@ -344,11 +344,116 @@ const Icon = {
   Wifi:      __ico(<><path d="M5 12.55a11 11 0 0114 0M8.5 16a6.5 6.5 0 017 0M12 20l.01 0"/></>),
 };
 
+
+// ─── FidesCalc: regra única de "despesas essenciais por mês" ──────────
+// Fonte de verdade para Metas (alvo sugerido, "cobre N meses") e para o
+// assistente. Função pura: não usa hooks. Fica dentro de um IIFE e só
+// window.FidesCalc vai para o escopo global (Babel-standalone compartilha
+// nomes entre scripts).
+// Critério da despesa: val < 0, sem movimentação (isTransfer), qualquer
+// status (pago, pendente, agendado), mês = txMonth (cartão = mês da fatura).
+const FidesCalc = (function () {
+  const ym = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+  const mesesFechados = (hoje, n) => {
+    const d = hoje || new Date();
+    const out = [];
+    for (let k = 1; k <= n; k++) out.push(ym(new Date(d.getFullYear(), d.getMonth() - k, 1)));
+    return out; // mais recente primeiro
+  };
+  const proxMes = (m) => {
+    const [y, mm] = m.split('-').map(Number);
+    return mm === 12 ? `${y + 1}-01` : `${y}-${String(mm + 1).padStart(2, '0')}`;
+  };
+  const r2 = (x) => Math.round(x * 100) / 100;
+  const ehDespesa = (t) => t && !t.isTransfer && Number(t.val) < 0;
+
+  // { 'YYYY-MM': { essencial, estilo, divida, sem_grupo, total_despesas, qtd } }
+  function gastosPorGrupoMensal(transactions, categories, meses) {
+    const alvo = new Set(meses || []);
+    const out = {};
+    for (const m of alvo) out[m] = { essencial: 0, estilo: 0, divida: 0, sem_grupo: 0, total_despesas: 0, qtd: 0 };
+    for (const t of transactions || []) {
+      if (!ehDespesa(t)) continue;
+      const m = txMonth(t);
+      if (!alvo.has(m)) continue;
+      const v = Math.abs(Number(t.val));
+      const g = ((categories || {})[t.cat] || {}).group;
+      const k = (g === 'essencial' || g === 'estilo' || g === 'divida') ? g : 'sem_grupo';
+      out[m][k] += v;
+      out[m].total_despesas += v;
+      out[m].qtd += 1;
+    }
+    for (const m of Object.keys(out)) for (const k of Object.keys(out[m])) if (k !== 'qtd') out[m][k] = r2(out[m][k]);
+    return out;
+  }
+
+  const mediana = (xs) => {
+    if (!xs.length) return null;
+    const a = [...xs].sort((x, y) => x - y);
+    const h = Math.floor(a.length / 2);
+    return a.length % 2 ? a[h] : (a[h - 1] + a[h]) / 2;
+  };
+
+  // Base usada no app. manual > 0 prevalece sobre o calculado.
+  // Meses da média: os 3 mais recentes, entre os 6 fechados, que (1) não são
+  // anteriores ao primeiro mês completo de uso e (2) têm despesas totais de
+  // pelo menos 50% da mediana dos candidatos.
+  function essenciaisBase({ transactions, categories, hoje, manual, informadoEm } = {}) {
+    let primeiro = null;
+    for (const t of transactions || []) {
+      const m = t && txMonth(t);
+      if (m && /^\d{4}-\d{2}$/.test(m) && (!primeiro || m < primeiro)) primeiro = m;
+    }
+    const primeiroCompleto = primeiro ? proxMes(primeiro) : null;
+    const candidatos = mesesFechados(hoje, 6);
+    const por = gastosPorGrupoMensal(transactions, categories, candidatos);
+    const excluidos = [];
+    const elegiveis = [];
+    for (const m of candidatos) {
+      if (!primeiroCompleto) continue; // sem lançamentos: nada a excluir nem a usar
+      if (m < primeiroCompleto) excluidos.push({ mes: m, motivo: 'antes_do_primeiro_mes_completo' });
+      else elegiveis.push(m);
+    }
+    const med = mediana(elegiveis.map(m => por[m].total_despesas));
+    const validos = [];
+    for (const m of elegiveis) {
+      if (!(por[m].total_despesas > 0) || por[m].total_despesas < 0.5 * med) excluidos.push({ mes: m, motivo: 'poucos_lancamentos' });
+      else validos.push(m);
+    }
+    const usados = validos.slice(0, 3);
+    const vals = usados.map(m => por[m].essencial);
+    const media = vals.length ? r2(vals.reduce((a, b) => a + b, 0) / vals.length) : null;
+    const man = Number(manual) > 0 ? r2(Number(manual)) : null;
+    return {
+      valor: man != null ? man : media,
+      fonte: man != null ? 'informado_pelo_usuario' : (media != null ? 'calculado' : 'sem_dado'),
+      media_calculada: media,
+      mediana_calculada: vals.length ? r2(mediana(vals)) : null,
+      meses_da_media: [...usados].reverse(), // ordem cronológica
+      meses_excluidos: excluidos.filter(e => !usados.includes(e.mes)).sort((a, b) => a.mes.localeCompare(b.mes)),
+      essencial_por_mes: Object.fromEntries(usados.map(m => [m, por[m].essencial])),
+      valor_informado_pelo_usuario: man,
+      informado_em: man != null ? (informadoEm || null) : null,
+    };
+  }
+
+  const MESES_PT = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
+  const nomeMes = (m) => MESES_PT[Number(String(m).slice(5, 7)) - 1] || m;
+  // "jul, set e out"
+  const listaMeses = (ms) => {
+    const n = (ms || []).map(nomeMes);
+    return n.length <= 1 ? (n[0] || '') : n.slice(0, -1).join(', ') + ' e ' + n[n.length - 1];
+  };
+
+  return { mesesFechados, gastosPorGrupoMensal, essenciaisBase, nomeMes, listaMeses };
+})();
+
 Object.assign(window, {
   fmtBRL, fmtPct, splitBRL,
   USER, ACCOUNTS, CARDS, CATEGORIES, TRANSACTIONS,
   MONTHLY, SPEND_BY_CATEGORY, BUDGET_GROUPS, EMOJI_PALETTE,
   METAS, METAS_ATINGIDAS,
   txMonth, ymOf, mesFaturaFor, isCardId,
+  FidesCalc,
   Icon,
 });
