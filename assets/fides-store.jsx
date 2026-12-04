@@ -253,6 +253,11 @@ function FidesProvider({ children }) {
   const [goals,    setGoals]    = React.useState(() => METAS.slice());
   // Fatia 5: vínculos meta → cofre ({ goal_id, account_id }). Tabela goal_accounts.
   const [goalLinks, setGoalLinks] = React.useState([]);
+  // Faturas pagas pelo valor pago (recibos de card_invoices), chave `cardId|YYYY-MM`.
+  // cardInvoicesReady=false enquanto a tabela não existir no banco: o modal
+  // de pagamento cai no fluxo antigo (selecionar compras).
+  const [cardInvoices, setCardInvoices] = React.useState({});
+  const [cardInvoicesReady, setCardInvoicesReady] = React.useState(false);
 
   const [categories, setCategories]           = React.useState(() => ({ ...CATEGORIES, ...SYSTEM_CATEGORIES }));
   const [plannedOverrides, setPlannedOverrides] = React.useState({});
@@ -343,6 +348,19 @@ function FidesProvider({ children }) {
         if (!linkRes.error) setGoalLinks(linkRes.data || []);
         else console.warn('[Fides] goal_accounts indisponível:', linkRes.error.message);
       } catch (e) { console.warn('[Fides] goal_accounts:', e && e.message); }
+      // card_invoices isolado: sem a tabela, o pagamento segue o fluxo antigo.
+      try {
+        const invRes = await window.fidesDb.from('card_invoices').select('*').eq('user_id', uid);
+        if (!invRes.error) {
+          const map = {};
+          (invRes.data || []).forEach(r => { map[`${r.card_id}|${r.month}`] = r; });
+          setCardInvoices(map);
+          setCardInvoicesReady(true);
+        } else {
+          setCardInvoicesReady(false);
+          console.warn('[Fides] card_invoices indisponível:', invRes.error.message);
+        }
+      } catch (e) { setCardInvoicesReady(false); console.warn('[Fides] card_invoices:', e && e.message); }
       if (txRes.error)   console.error('[Fides] Erro transações:',  txRes.error.message);
       if (acctRes.error) console.error('[Fides] Erro contas:',      acctRes.error.message);
       if (cardRes.error) console.error('[Fides] Erro cartões:',     cardRes.error.message);
@@ -391,7 +409,7 @@ function FidesProvider({ children }) {
     setTransactions(TRANSACTIONS.slice().map((t, i) => ({ ...t, _id: t._id ?? `tx-${i}` })));
     setAccounts(ACCOUNTS.slice());
     setCards(CARDS.slice());
-    setGoals(METAS.slice()); setGoalLinks([]);
+    setGoals(METAS.slice()); setGoalLinks([]); setCardInvoices({}); setCardInvoicesReady(false);
     setUserName('');
     setUserEmail('');
     setUserPlan('free');
@@ -413,7 +431,7 @@ function FidesProvider({ children }) {
         loadedUidRef.current = user.id;
         setMode('live');
         setUserEmail(user.email || '');
-        setTransactions([]); setAccounts([]); setCards([]); setGoals([]); setGoalLinks([]);
+        setTransactions([]); setAccounts([]); setCards([]); setGoals([]); setGoalLinks([]); setCardInvoices({}); setCardInvoicesReady(false);
         refreshData(user.id);
         try {
           const { data: profile } = await window.fidesDb.from('profiles').select('name, group_targets, plan').eq('id', user.id).single();
@@ -449,7 +467,7 @@ function FidesProvider({ children }) {
           loadedUidRef.current = user.id;
           setMode('live');
           setUserEmail(user.email || '');
-          setTransactions([]); setAccounts([]); setCards([]); setGoals([]); setGoalLinks([]);
+          setTransactions([]); setAccounts([]); setCards([]); setGoals([]); setGoalLinks([]); setCardInvoices({}); setCardInvoicesReady(false);
           refreshData(user.id);
           (async () => {
             try {
@@ -492,7 +510,7 @@ function FidesProvider({ children }) {
     loadedUidRef.current = user.id;
     setMode('live');
     setUserEmail(user.email || '');
-    setTransactions([]); setAccounts([]); setCards([]); setGoals([]); setGoalLinks([]);
+    setTransactions([]); setAccounts([]); setCards([]); setGoals([]); setGoalLinks([]); setCardInvoices({}); setCardInvoicesReady(false);
     refreshData(user.id);
     try {
       const { data: profile } = await window.fidesDb.from('profiles').select('name, group_targets, plan').eq('id', user.id).single();
@@ -622,11 +640,24 @@ function FidesProvider({ children }) {
         await refreshData(userId);
       } catch (err) {
         console.error('[Fides] updateTransaction:', err.message);
+        avisarErroFatura(err, 'Não foi possível salvar o lançamento.');
       }
       return;
     }
     setTransactions(prev => prev.map(t => t._id === id ? { ...t, ...patch } : t));
   }, [mode, userId, refreshData, cards]);
+
+  // Erros da fatura paga pelo valor pago (trigger/RPC) viram Toast legível.
+  function avisarErroFatura(err, generico) {
+    const msg = String((err && err.message) || '');
+    const t = window.FidesUI && window.FidesUI.toast;
+    if (!t) return;
+    if (msg.includes('FATURA_LINHA_AUTOMATICA')) {
+      t.error('Este lançamento faz parte de uma fatura paga. Para mudar valor ou data, desfaça o pagamento da fatura em Contas.');
+    } else {
+      t.error(generico);
+    }
+  }
 
   async function deleteTransaction(id) {
     if (mode !== 'live') return;
@@ -636,6 +667,7 @@ function FidesProvider({ children }) {
       await refreshData();
     } catch (err) {
       console.error('[Fides] deleteTransaction RPC error:', err);
+      avisarErroFatura(err, 'Não foi possível excluir o lançamento.');
     }
   }
 
@@ -665,6 +697,65 @@ function FidesProvider({ children }) {
       txIds.includes(t._id) ? { ...t, status: 'pago' } : t
     ));
     return true;
+  }, [mode, userId, refreshData]);
+
+  // payCartaoFaturaReal: paga a fatura `mesFatura` pelo VALOR PAGO (= valor real
+  // da fatura). RPC pay_card_invoice_real: 1 débito na conta, quita todas as
+  // compras lançadas da fatura e lança no cartão o "Restante do cartão"
+  // (pago − lançado). Retorna { ok, data } ou { ok:false, code } — sem engolir erro.
+  const payCartaoFaturaReal = React.useCallback(async ({ cartaoId, accountId, mesFatura, valor, date } = {}) => {
+    if (mode !== 'live' || !userId) return { ok: false, code: 'MODO' };
+    try {
+      const { data, error } = await window.fidesDb.rpc('pay_card_invoice_real', {
+        p_card_id:    cartaoId,
+        p_account_id: accountId,
+        p_fatura:     mesFatura,
+        p_pay_value:  Number(valor),
+        p_date:       date || null,
+      });
+      if (error) throw error;
+      await refreshData(userId);
+      return { ok: true, data };
+    } catch (err) {
+      const msg = String((err && err.message) || '');
+      const m = msg.match(/[A-Z_]{4,}/);
+      console.error('[Fides] payCartaoFaturaReal:', msg);
+      return { ok: false, code: m ? m[0] : 'ERRO', message: msg };
+    }
+  }, [mode, userId, refreshData]);
+
+  // undoCartaoFatura: desfaz o pagamento da fatura (devolve o valor à conta,
+  // apaga o restante e reabre as compras).
+  const undoCartaoFatura = React.useCallback(async (cartaoId, mesFatura) => {
+    if (mode !== 'live' || !userId) return { ok: false, code: 'MODO' };
+    try {
+      const { data, error } = await window.fidesDb.rpc('undo_card_invoice_payment', {
+        p_card_id: cartaoId, p_fatura: mesFatura,
+      });
+      if (error) throw error;
+      await refreshData(userId);
+      return { ok: true, data };
+    } catch (err) {
+      console.error('[Fides] undoCartaoFatura:', err && err.message);
+      return { ok: false, code: 'ERRO' };
+    }
+  }, [mode, userId, refreshData]);
+
+  // incluirComprasTardias: compra lançada depois de a fatura ser paga entra
+  // na fatura paga e sai do "Restante do cartão".
+  const incluirComprasTardias = React.useCallback(async (cartaoId, mesFatura) => {
+    if (mode !== 'live' || !userId) return { ok: false, code: 'MODO' };
+    try {
+      const { data, error } = await window.fidesDb.rpc('settle_late_card_purchases', {
+        p_card_id: cartaoId, p_fatura: mesFatura,
+      });
+      if (error) throw error;
+      await refreshData(userId);
+      return { ok: true, data };
+    } catch (err) {
+      console.error('[Fides] incluirComprasTardias:', err && err.message);
+      return { ok: false, code: 'ERRO' };
+    }
   }, [mode, userId, refreshData]);
 
   // transferFunds: movimentação entre contas (sem trava de saldo — permite negativo)
@@ -1477,9 +1568,25 @@ function FidesProvider({ children }) {
     if (!card) return [];
 
     const faturas = Object.values(faturasPorCartao).filter(f => f.cardId === cardId);
-    
+
     const hoje = new Date();
     hoje.setHours(0, 0, 0, 0);
+
+    // Pagar pelo valor pago: a fatura do ciclo atual e a anterior podem ser
+    // pagas mesmo sem compras lançadas (o valor vira "Restante do cartão").
+    if (mode === 'live' && cardInvoicesReady) {
+      const hojeD = `${String(hoje.getDate()).padStart(2,'0')}/${String(hoje.getMonth()+1).padStart(2,'0')}`;
+      const aberta = mesFaturaFor(hojeD, card, hoje.getFullYear());
+      if (aberta) {
+        const [ay, am] = aberta.split('-').map(Number);
+        const anterior = am === 1 ? `${ay-1}-12` : `${ay}-${String(am-1).padStart(2,'0')}`;
+        [anterior, aberta].forEach(m => {
+          if (cardInvoices[`${cardId}|${m}`]) return;
+          if (faturas.some(f => f.mesFatura === m)) return;
+          faturas.push({ cardId, mesFatura: m, total: 0, txs: [] });
+        });
+      }
+    }
 
     const mapped = faturas.map(fat => {
       const { dtFechamento, dtVencimento } = computeFaturaDates(fat.mesFatura, card);
@@ -1491,12 +1598,13 @@ function FidesProvider({ children }) {
         status = 'fechada';
       }
 
-      return { ...fat, dtFechamento, dtVencimento, status };
+      const recibo = cardInvoices[`${cardId}|${fat.mesFatura}`] || null;
+      return { ...fat, dtFechamento, dtVencimento, status, recibo };
     });
 
     mapped.sort((a, b) => a.mesFatura.localeCompare(b.mesFatura));
     return mapped;
-  }, [faturasPorCartao, cards, mode]);
+  }, [faturasPorCartao, cards, mode, cardInvoices, cardInvoicesReady]);
 
   // faturasPorCartaoCompleto: igual a faturasPorCartao, mas inclui txs JÁ quitadas
   // (settled). Permite o card de Contas exibir uma fatura paga do mês selecionado
@@ -1539,7 +1647,8 @@ function FidesProvider({ children }) {
     const mapped = faturas.map(fat => {
       const { dtFechamento, dtVencimento } = computeFaturaDates(fat.mesFatura, card);
 
-      const paga = fat.txsAbertas.length === 0;
+      const recibo = cardInvoices[`${cardId}|${fat.mesFatura}`] || null;
+      const paga = fat.txsAbertas.length === 0 || !!recibo;
       let status = 'aberta';
       if (paga) {
         status = 'paga';
@@ -1549,12 +1658,12 @@ function FidesProvider({ children }) {
         status = 'fechada';
       }
 
-      return { ...fat, dtFechamento, dtVencimento, status, paga };
+      return { ...fat, dtFechamento, dtVencimento, status, paga, recibo };
     });
 
     mapped.sort((a, b) => a.mesFatura.localeCompare(b.mesFatura));
     return mapped;
-  }, [faturasPorCartaoCompleto, cards, mode]);
+  }, [faturasPorCartaoCompleto, cards, mode, cardInvoices]);
 
   // Saldos por finalidade (regra única; ver computeBalances). Hook sempre
   // chamado, sem retorno antecipado no provider (Rules of Hooks).
@@ -1611,6 +1720,7 @@ function FidesProvider({ children }) {
     // Derived
     monthTransactions, prevMonthTransactions, virtualRecurringRevenue,
     spendByCategory, budgetGroups, faturasPorCartao, faturaAbertaPorCartao, faturasDoCartao, faturasDoCartaoCompleto,
+    cardInvoices, cardInvoicesReady, payCartaoFaturaReal, undoCartaoFatura, incluirComprasTardias,
     // Range analytics (TX-03/TX-04 foundation)
     spendByCategoryRange, rangeTransactions,
     // UI toggles
@@ -1664,6 +1774,9 @@ function useFides() {
     faturaAbertaPorCartao: {},
     faturasDoCartao: () => [],
     faturasDoCartaoCompleto: () => [],
+    cardInvoices: {}, cardInvoicesReady: false,
+    payCartaoFaturaReal: async () => ({ ok: false }), undoCartaoFatura: async () => ({ ok: false }),
+    incluirComprasTardias: async () => ({ ok: false }),
     virtualRecurringRevenue: [],
     spendByCategoryRange: () => [],
     rangeTransactions: () => [],
