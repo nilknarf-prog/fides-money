@@ -45,6 +45,7 @@ See: .planning/PROJECT.md (updated 2026-07-06)
 | 14 | IA-4 Bot WhatsApp | WA-* (a formalizar) | 🟡 Em andamento (5/7 planos concluídos — Waves 1 e 2 prontas) |
 | 15 | UI Polish (favicon) | — | ⏳ Polish avulso, não iniciado |
 | 16 | Painel admin/backoffice | ADMIN-01..04 | ✅ Complete (VERIFICATION: passed; painel live + dogfooding, 2026-07-17) |
+| 18 | Compromissos e lembretes | ver 18-CONTEXT.md | 🟡 18-01 (Fatia 1, sem banco) em PR; 18-02/18-03 pendentes |
 
 > v1.0 (Phases 03–06) e v1.1 (Phases 07–10) shipadas — detalhe em `MILESTONES.md` e `milestones/`.
 

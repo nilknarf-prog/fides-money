@@ -94,14 +94,15 @@ function FidesStudioShell({ initialPage = 'dashboard' }) {
         <SidebarSlim active={active} onNav={setActive} onGear={goPerfil}/>
         <main className="fds-main">
           <StudioMasthead onAdd={() => setModalOpen(true)} onGear={goPerfil} active={active}
-                          onOpenSearch={() => setPaletteOpen(true)}/>
+                          onOpenSearch={() => setPaletteOpen(true)} onNav={setActive}/>
           {active === 'dashboard'  && <DashboardStudio onAdd={() => setModalOpen(true)} onNav={setActive}/>}
           {active === 'transacoes' && <TransacoesStudio onAdd={() => setModalOpen(true)}/>}
           {active === 'orcamento'  && <OrcamentoStudio onAdd={() => setModalOpen(true)}/>}
           {active === 'contas'     && <ContasStudio onAdd={() => setModalOpen(true)}/>}
           {active === 'metas'      && <MetasStudio onAdd={() => setModalOpen(true)} onNav={setActive}/>}
           {active === 'perfil'     && <PerfilView onNav={setActive}/>}
-          {!['dashboard','transacoes','orcamento','contas','metas','perfil'].includes(active) && <StudioStub page={active}/>}
+          {active === 'compromissos' && <CompromissosStudio onNav={setActive} onAdd={() => setModalOpen(true)}/>}
+          {!['dashboard','transacoes','orcamento','contas','metas','perfil','compromissos'].includes(active) && <StudioStub page={active}/>}
         </main>
       </div>
       <NovaTransacaoModal open={modalOpen}
@@ -303,7 +304,8 @@ function StudioLogo({ size = 30 }) {
 }
 // ─── Slim icon-only sidebar ───────────────────────────────────
 function SidebarSlim({ active, onNav, onGear }) {
-  const { userName, firstName } = useFides();
+  const { userName, firstName, compromissos } = useFides();
+  const nAvisos = (compromissos && compromissos.nAvisos) || 0;
   const displayName = firstName || userName || 'Usuário';
   const initials = displayName.split(' ').filter(Boolean).map(w => w[0]).slice(0, 2).join('').toUpperCase() || 'U';
   return (
@@ -321,7 +323,9 @@ function SidebarSlim({ active, onNav, onGear }) {
                     onClick={() => onNav?.(n.id)}
                     title={n.label}>
               <Ic size={18}/>
-              {n.badge != null && <span className="fds-sb-slim-badge">{n.badge}</span>}
+              {n.id === 'compromissos'
+                ? (nAvisos > 0 && <span className="fds-sb-slim-badge">{nAvisos > 99 ? '99+' : nAvisos}</span>)
+                : (n.badge != null && <span className="fds-sb-slim-badge">{n.badge}</span>)}
               <span className="fds-sb-slim-tip">{n.label}</span>
             </button>
           );
@@ -341,17 +345,17 @@ function SidebarSlim({ active, onNav, onGear }) {
 }
 
 // ─── Editorial masthead ───────────────────────────────────────
-function StudioMasthead({ onAdd, onGear, active, onOpenSearch }) {
-  const { selectedMonth, setSelectedMonth, prevMonth, monthLabel, openAssistant, monthTransactions, mode } = useFides();
+function StudioMasthead({ onAdd, onGear, active, onOpenSearch, onNav }) {
+  const { selectedMonth, setSelectedMonth, prevMonth, monthLabel, openAssistant, mode } = useFides();
 
   async function handleLogout() {
     if (window.fidesAuth) await window.fidesAuth.signOut();
   }
+  const lbl = monthLabel(selectedMonth);
+  const [y, m] = selectedMonth.split('-').map(s => parseInt(s, 10));
   const [pickerOpen, setPickerOpen] = React.useState(false);
   const [pickerYear, setPickerYear] = React.useState(y);
   const pickerRef = React.useRef(null);
-  const lbl = monthLabel(selectedMonth);
-  const [y, m] = selectedMonth.split('-').map(s => parseInt(s, 10));
   const meses = ['Jan','Fev','Mar','Abr','Mai','Jun','Jul','Ago','Set','Out','Nov','Dez'];
   const monthsLong = ['Janeiro','Fevereiro','Março','Abril','Maio','Junho','Julho','Agosto','Setembro','Outubro','Novembro','Dezembro'];
 
@@ -370,57 +374,6 @@ function StudioMasthead({ onAdd, onGear, active, onOpenSearch }) {
       document.removeEventListener('touchstart', handler);
     };
   }, [pickerOpen]);
-
-  // Badge dinâmico do sininho — transações pendentes do mês atual
-  const pendingCount = monthTransactions.filter(t => t.status === 'pendente').length;
-
-  // Painel de notificações
-  const [bellOpen, setBellOpen] = React.useState(false);
-  const bellRef = React.useRef(null);
-
-  React.useEffect(() => {
-    if (!bellOpen) return;
-    const handler = (e) => {
-      if (bellRef.current && !bellRef.current.contains(e.target)) {
-        setBellOpen(false);
-      }
-    };
-    document.addEventListener('mousedown', handler);
-    document.addEventListener('touchstart', handler);
-    return () => {
-      document.removeEventListener('mousedown', handler);
-      document.removeEventListener('touchstart', handler);
-    };
-  }, [bellOpen]);
-
-  const notifications = React.useMemo(() => {
-    const items = [];
-    const pending = monthTransactions.filter(t => t.status === 'pendente' && t.val < 0);
-    if (pending.length > 0) {
-      items.push({
-        id: 'pending',
-        type: 'warning',
-        icon: '⏳',
-        title: `${pending.length} despesa${pending.length > 1 ? 's' : ''} em aberto`,
-        lede: pending.slice(0, 2).map(t => t.desc).join(', ') + (pending.length > 2 ? ` e mais ${pending.length - 2}` : ''),
-      });
-    }
-    const receitasPendentes = monthTransactions.filter(t => t.status === 'pendente' && t.val > 0);
-    if (receitasPendentes.length > 0) {
-      const total = receitasPendentes.reduce((s, t) => s + t.val, 0);
-      items.push({
-        id: 'receitas',
-        type: 'info',
-        icon: '💰',
-        title: `${receitasPendentes.length} receita${receitasPendentes.length > 1 ? 's' : ''} a receber`,
-        lede: `R$ ${total.toLocaleString('pt-BR', { minimumFractionDigits: 2 })} previstos para este mês`,
-      });
-    }
-    if (items.length === 0) {
-      items.push({ id: 'ok', type: 'ok', icon: '✅', title: 'Tudo em dia', lede: 'Nenhuma pendência neste mês.' });
-    }
-    return items;
-  }, [monthTransactions]);
 
   // Próximo mês (avançar)
   const nextOf = (ym) => {
@@ -518,42 +471,7 @@ function StudioMasthead({ onAdd, onGear, active, onOpenSearch }) {
         <button className="fds-icon-btn" title="Conversar com o Fides" onClick={openAssistant}>
           <Icon.Sparkles size={16}/>
         </button>
-        <div style={{ position: 'relative' }}>
-          <button className="fds-icon-btn"
-                  title={pendingCount > 0 ? `${pendingCount} pendente${pendingCount > 1 ? 's' : ''}` : 'Notificações'}
-                  onClick={() => setBellOpen(v => !v)}>
-            <Icon.Bell size={16}/>
-            {pendingCount > 0
-              ? <span className="fds-sb-slim-badge">{pendingCount}</span>
-              : <span className="fds-dot"/>}
-          </button>
-          {bellOpen && (
-            <>
-              <div className="fds-notif-backdrop"
-                   onMouseDown={() => setBellOpen(false)}
-                   onTouchStart={() => setBellOpen(false)} />
-              <div className="fds-notif-panel" ref={bellRef} onClick={e => e.stopPropagation()}>
-                <div className="fds-notif-header">
-                  <span className="fds-notif-title">Avisos</span>
-                  <button className="fds-notif-close" onClick={() => setBellOpen(false)}>
-                    <Icon.X size={14}/>
-                  </button>
-                </div>
-                <div className="fds-notif-list">
-                  {notifications.map(n => (
-                    <div key={n.id} className={`fds-notif-item fds-notif-${n.type}`}>
-                      <span className="fds-notif-icon">{n.icon}</span>
-                      <div className="fds-notif-body">
-                        <p className="fds-notif-item-title">{n.title}</p>
-                        <p className="fds-notif-item-lede">{n.lede}</p>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              </div>
-            </>
-          )}
-        </div>
+        <AvisosBell onNav={onNav}/>
         <button className="stu-mast-add" onClick={onAdd}>
           <Icon.Plus size={14}/> Lançar
         </button>
