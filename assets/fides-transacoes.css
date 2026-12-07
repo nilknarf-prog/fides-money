@@ -42,6 +42,22 @@
   flex-shrink: 0;
 }
 
+.fds-tx-v2-year { padding: 4px 4px; gap: 2px; }
+.fds-tx-v2-year-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: transparent;
+  color: var(--ink-3);
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.fds-tx-v2-year-btn:hover { background: var(--card); color: var(--ink); }
+
 .fds-tx-v2-months {
   display: flex;
   gap: 4px;

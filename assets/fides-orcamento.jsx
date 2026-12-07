@@ -351,6 +351,22 @@
   }
 
   // ─── Limit edit sheet (bottom sheet) ───────────────────────
+  // Seletor de ano (‹ 2026 ›) das grades de meses: deixa escolher meses de
+  // outro ano (virada de ano: em janeiro, copiar de dezembro do ano anterior).
+  function YearStepper(props) {
+    return React.createElement('div', { className: 'pln-year-step', role: 'group', 'aria-label': 'Ano' },
+      React.createElement('button', {
+        type: 'button', 'aria-label': 'Ano anterior',
+        onClick: function () { props.onChange(props.year - 1); }
+      }, React.createElement(window.Icon.Left, { size: 14 })),
+      React.createElement('span', null, props.year),
+      React.createElement('button', {
+        type: 'button', 'aria-label': 'Próximo ano',
+        onClick: function () { props.onChange(props.year + 1); }
+      }, React.createElement(window.Icon.Right, { size: 14 }))
+    );
+  }
+
   function LimitSheet(props) {
     var cat = props.cat;
     var lbl = props.lbl;
@@ -372,17 +388,23 @@
       return null;
     })() : null;
 
+    // Meses escolhidos como 'AAAA-MM' (podem ser de anos diferentes).
+    var selYear = parseInt(String(props.selectedMonth || '').slice(0, 4), 10) || new Date().getFullYear();
+    var stGridYear = React.useState(selYear);
+    var gridYear = stGridYear[0]; var setGridYear = stGridYear[1];
+    var ymOf = function (ano, i) { return ano + '-' + String(i + 1).padStart(2, '0'); };
     var stPicked = React.useState(function () {
       var s = new Set();
-      if (selectedIdx != null) s.add(selectedIdx);
+      if (selectedIdx != null) s.add(ymOf(selYear, selectedIdx));
       return s;
     });
     var picked = stPicked[0]; var setPicked = stPicked[1];
 
     function togglePick(i) {
+      var ym = ymOf(gridYear, i);
       setPicked(function (p) {
         var n = new Set(p);
-        if (n.has(i)) n.delete(i); else n.add(i);
+        if (n.has(ym)) n.delete(ym); else n.add(ym);
         return n;
       });
     }
@@ -452,11 +474,14 @@
               })
             ),
             mode === 'specific'
+              ? React.createElement(YearStepper, { year: gridYear, onChange: setGridYear })
+              : null,
+            mode === 'specific'
               ? React.createElement('div', { className: 'pln-months-grid' },
                   PLN_MONTHS.map(function (m, i) {
                     return React.createElement('button', {
                       key: m,
-                      className: 'pln-month-cell' + (picked.has(i) ? ' on' : ''),
+                      className: 'pln-month-cell' + (picked.has(ymOf(gridYear, i)) ? ' on' : ''),
                       onClick: function () { togglePick(i); }
                     }, m);
                   })
@@ -584,6 +609,8 @@
   function CopySheet(props) {
     var stPicking = React.useState(false);
     var picking = stPicking[0]; var setPicking = stPicking[1];
+    var stYear = React.useState(parseInt(String(props.selectedMonth || '').slice(0, 4), 10) || new Date().getFullYear());
+    var pickYear = stYear[0]; var setPickYear = stYear[1];
 
     return React.createElement('div', {
       className: 'pln-sheet-backdrop', onClick: props.onClose
@@ -639,11 +666,14 @@
             })
           ),
           picking
+            ? React.createElement(YearStepper, { year: pickYear, onChange: setPickYear })
+            : null,
+          picking
             ? React.createElement('div', { className: 'pln-months-grid', style: { marginTop: 0 } },
                 PLN_MONTHS.map(function (m, idx) {
                   return React.createElement('button', {
                     key: m, className: 'pln-month-cell',
-                    onClick: function () { props.onCopySpecificMonth(idx); }
+                    onClick: function () { props.onCopySpecificMonth(idx, pickYear); }
                   }, m);
                 })
               )
@@ -1333,10 +1363,8 @@
                 : 'this';
       var months = null;
       if (scope === 'custom') {
-        var year = String(selectedMonth).split('-')[0];
-        months = Array.from(picked || []).map(function (i) {
-          return year + '-' + String(i + 1).padStart(2, '0');
-        });
+        // picked já vem como 'AAAA-MM' (o seletor de ano permite outro ano).
+        months = Array.from(picked || []).sort();
       }
 
       // Se vamos salvar um novo padrao (scope='default') e o mes atual ja
@@ -1576,6 +1604,7 @@
             currentLimit: sheetCurrentLimit,
             initialMode: limitSheet.mode,
             lbl: lbl,
+            selectedMonth: selectedMonth,
             onClose: function () { setLimitSheet(null); },
             onSave: onSaveLimit,
             onRemove: onRemoveLimit
@@ -1584,10 +1613,11 @@
       copySheet
         ? React.createElement(CopySheet, {
             lbl: lbl,
+            selectedMonth: selectedMonth,
             onClose: function () { setCopySheet(false); },
             onCopyPrevMonth: function () { handleCopyFromMonth(store.prevMonth(selectedMonth)); },
-            onCopySpecificMonth: function (idx) {
-              var year = String(selectedMonth).split('-')[0];
+            onCopySpecificMonth: function (idx, ano) {
+              var year = ano || String(selectedMonth).split('-')[0];
               var month = year + '-' + String(idx + 1).padStart(2, '0');
               handleCopyFromMonth(month);
             },

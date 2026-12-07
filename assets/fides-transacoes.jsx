@@ -27,11 +27,41 @@ function makeTapHandler(onTap) {
 // ─── Helpers locais ─────────────────────────────────────────────
 var TX_MONTHS_LBL = ['Jan','Fev','Mar','Abr','Mai','Jun','Jul','Ago','Set','Out','Nov','Dez'];
 
-function txDateToNum(d) {
-  var parts = String(d || '').split('/');
-  var day = parseInt(parts[0], 10) || 0;
-  var month = parseInt(parts[1], 10) || 0;
-  return month * 100 + day;
+// Chave de ordenação AAAA-MM-DD. Usa a data real (t.date, com ano); só cai
+// no DD/MM + ano do mês de competência para lançamentos locais sem date.
+// Antes ordenava por mês*100+dia, sem ano: na fatura de janeiro as compras
+// de 28/12 subiam acima das de 05/01.
+function txSortKey(t) {
+  var iso = String((t && t.date) || '');
+  if (/^\d{4}-\d{2}-\d{2}/.test(iso)) return iso.slice(0, 10);
+  var parts = String((t && t.d) || '').split('/');
+  var mes = String((t && t.mes) || '');
+  var ano = parseInt(mes.slice(0, 4), 10) || 0;
+  // Compra de cartão: mes é o da fatura; dezembro numa fatura de janeiro é do ano anterior.
+  if (ano && (parseInt(parts[1], 10) || 0) > (parseInt(mes.slice(5, 7), 10) || 13)) ano -= 1;
+  return String(ano).padStart(4, '0') + '-' + String(parts[1] || '00').padStart(2, '0') + '-' + String(parts[0] || '00').padStart(2, '0');
+}
+
+// Ano para uma data digitada só com dia e mês (DD/MM).
+// modo 'passado' (import de extrato): o ano atual, ou o anterior se a data
+//   cairia mais de 31 dias no futuro. Extrato de dezembro importado em
+//   janeiro vai para dezembro do ano anterior.
+// modo 'proximo' (formulário/transferência): o ano que deixa a data mais
+//   perto de hoje. Em janeiro, 28/12 é o dezembro que passou; em dezembro,
+//   10/01 é o janeiro que vem (agendamento).
+function inferirAnoDDMM(dd, mm, modo) {
+  var hoje = new Date();
+  var base = new Date(hoje.getFullYear(), hoje.getMonth(), hoje.getDate()).getTime();
+  var y = hoje.getFullYear();
+  var dist = function (ano) { return new Date(ano, mm - 1, dd).getTime() - base; };
+  if (modo === 'passado') {
+    return dist(y) > 31 * 86400000 ? y - 1 : y;
+  }
+  var melhor = y;
+  [y - 1, y + 1].forEach(function (ano) {
+    if (Math.abs(dist(ano)) < Math.abs(dist(melhor))) melhor = ano;
+  });
+  return melhor;
 }
 
 function acctNameOf(id, accounts, cards) {
@@ -217,7 +247,12 @@ function parseCsvRows(text, categories) {
     var parts = String(d || '').split('/');
     var dd = String(parts[0] || new Date().getDate()).padStart(2, '0');
     var mm = String(parts[1] || (new Date().getMonth() + 1)).padStart(2, '0');
-    var ano = parseInt(parts[2], 10) || nowY;
+    // Sem ano no CSV: infere (extrato é passado). Ano com 2 dígitos vira 20xx.
+    var anoCsv = parseInt(parts[2], 10);
+    if (anoCsv > 0 && anoCsv < 100) anoCsv += 2000;
+    var ano = anoCsv || (parts[0] && parts[1]
+      ? inferirAnoDDMM(parseInt(dd, 10), parseInt(mm, 10), 'passado')
+      : nowY);
     rows.push({
       _key: i,
       desc: desc,
@@ -623,7 +658,8 @@ function Transacoes({ variant, onAdd }) {
 
     if (sortBy === 'data') {
       copy.sort(function(a, b) {
-        var diff = txDateToNum(a.d) - txDateToNum(b.d);
+        var ka = txSortKey(a), kb = txSortKey(b);
+        var diff = ka < kb ? -1 : ka > kb ? 1 : 0;
         if (diff === 0) {
           var ca = a.createdAt || '';
           var cb = b.createdAt || '';
@@ -977,9 +1013,23 @@ function Transacoes({ variant, onAdd }) {
       {/* ─── Header: ano + meses + acoes ─── */}
       <section className="fds-card fds-tx-v2-header" data-od-id="tx-cabecalho">
         <div className="fds-tx-v2-monthrow">
-          <div className="fds-tx-v2-year" aria-label="Ano selecionado">
+          {/* Ano navegável: em janeiro dá para voltar a dezembro do ano anterior. */}
+          <div className="fds-tx-v2-year" role="group" aria-label="Ano selecionado">
+            <button type="button" className="fds-tx-v2-year-btn" aria-label="Ano anterior"
+                    onClick={function() {
+                      var p = selectedMonth.split('-');
+                      setSelectedMonth((parseInt(p[0], 10) - 1) + '-' + p[1]);
+                    }}>
+              <Icon.Left size={13}/>
+            </button>
             <span>{selectedMonth.split('-')[0]}</span>
-            <Icon.Down size={13}/>
+            <button type="button" className="fds-tx-v2-year-btn" aria-label="Próximo ano"
+                    onClick={function() {
+                      var p = selectedMonth.split('-');
+                      setSelectedMonth((parseInt(p[0], 10) + 1) + '-' + p[1]);
+                    }}>
+              <Icon.Right size={13}/>
+            </button>
           </div>
           <div className="fds-tx-v2-months" role="tablist" aria-label="Meses">
             {TX_MONTHS_LBL.map(function(m, i) {
@@ -2016,7 +2066,9 @@ function NovaTransacaoModal({ open, onClose, onSave, variant }) {
     const parts = String(date).split('/').map(s => parseInt(s, 10));
     const baseDay = parts[0] || today.getDate();
     const baseMonth = (parts[1] || (today.getMonth() + 1)) - 1; // 0-indexed
-    const baseYear = parts[2] || today.getFullYear();
+    const baseYear = parts[2]
+      ? (parts[2] < 100 ? 2000 + parts[2] : parts[2])
+      : (parts[0] && parts[1] ? inferirAnoDDMM(parts[0], parts[1], 'proximo') : today.getFullYear());
     return Array.from({ length: N }, (_, i) => {
       const dt = new Date(baseYear, baseMonth + i, 1);
       const last = new Date(baseYear, baseMonth + i + 1, 0).getDate();
@@ -2067,7 +2119,7 @@ function NovaTransacaoModal({ open, onClose, onSave, variant }) {
       }
       const p = String(date).split('/');
       const iso = (p[0] && p[1])
-        ? `${p[2] || new Date().getFullYear()}-${p[1].padStart(2,'0')}-${p[0].padStart(2,'0')}`
+        ? `${p[2] ? (p[2].length === 2 ? '20' + p[2] : p[2]) : inferirAnoDDMM(parseInt(p[0], 10), parseInt(p[1], 10), 'proximo')}-${p[1].padStart(2,'0')}-${p[0].padStart(2,'0')}`
         : null;
       const ok = await transferFunds({ from: acct, to: toAcct, val: parseVal(val), date: iso, desc: desc.trim() });
       if (ok) {

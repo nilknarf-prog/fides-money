@@ -23,3 +23,7 @@ schedule: "Data de hoje: antes de 01/01/2027. 'Hoje' sem ano: antes de 19/05/202
 2. Comparar `t.date === hojeISO`.
 
 **Caminho sensível (`api/`)** → security review obrigatório antes do commit (CLAUDE.md). Verificação: com relógio em 02/01/2027 (ou data mockada), "lancei 50 no mercado ontem" → `data=2027-01-01`.
+
+## Feito (2026-12-07)
+
+Branch `claude/project-thread-2bob8b` (PR aguardando aval do dono). Ver a descrição do PR para as regras de ano adotadas.

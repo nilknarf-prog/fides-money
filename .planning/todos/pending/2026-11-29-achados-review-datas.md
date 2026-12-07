@@ -17,3 +17,7 @@ schedule: "Backlog — editar_transacao (falso sucesso) é o mais relevante; can
 2. `editar_transacao` do assistente: converter a data para `patch.date` (YYYY-MM-DD com ano) antes de `updateTransaction`; hoje a edição de data é silenciosamente perdida.
 3. Mock: recalcular `mes` ao mudar a data (paridade com live).
 4. Mover tx de cartão → conta não volta `month` ao mês civil (complemento do fix de 2026-11-29).
+
+## Andamento
+
+- 2026-12-07: item 2 (editar_transacao grava `patch.date`) feito junto da E3, branch `claude/project-thread-2bob8b`.

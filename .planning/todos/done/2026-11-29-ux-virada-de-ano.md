@@ -26,3 +26,7 @@ schedule: "Antes de 01/01/2027 (ordenação, navegação, import, Orçamento). l
 ## Solution
 
 Ordenar por `t.date`; tornar o ano clicável (como o picker do Studio); no import, inferir ano anterior quando mês > mês atual (ou avisar); seletor de ano no Orçamento; `lastByAcct` limitado a `t.date <= hoje` e exibir ano quando ≠ ano corrente; legenda com intervalo de anos. Verificação: fatura 2027-01 lista 05/01 acima de 28/12; em jan/2027 navega até dez/2026; CSV de dezembro importado em janeiro grava 2026.
+
+## Feito (2026-12-07)
+
+Branch `claude/project-thread-2bob8b` (PR aguardando aval do dono). Ver a descrição do PR para as regras de ano adotadas.
