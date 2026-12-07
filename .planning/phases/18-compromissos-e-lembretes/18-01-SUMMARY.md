@@ -2,7 +2,7 @@
 phase: 18
 plan: 01
 title: "Fatia 1 — sininho que olha para a frente + aba Compromissos (sem banco)"
-status: in-review
+status: merged (PR #19, 07/12); UAT do dono pendente
 date: 2026-12-07
 ---
 
