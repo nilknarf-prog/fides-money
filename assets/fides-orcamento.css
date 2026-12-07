@@ -423,6 +423,30 @@
 .pln-radio-sub { font-size: 11.5px; color: var(--muted); margin-top: 1px; display: block; }
 
 /* Specific months grid */
+.pln-year-step {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  margin-top: 10px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink);
+}
+.pln-year-step button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--ink-3);
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
 .pln-months-grid {
   display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px;
   margin-top: 10px;

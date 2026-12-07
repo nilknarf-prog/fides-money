@@ -32,6 +32,17 @@ const WRITE_OUTCOME_SUCCESS_NO_PARTS = 'Pronto, feito! ✓';
 // Tools que requerem confirmação visual antes de executar
 const TOOLS_REQUIRING_CONFIRMATION = ['lancar_transacao', 'recategorizar_transacao', 'editar_transacao', 'criar_categoria'];
 
+// Data de hoje (AAAA-MM-DD) no relógio do aparelho, que está no fuso do usuário.
+function hojeISO() {
+  const t = new Date();
+  return `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, '0')}-${String(t.getDate()).padStart(2, '0')}`;
+}
+// AAAA-MM-DD -> DD/MM/AAAA para os cards de confirmação (mostra o ano).
+function dataBR(iso) {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(iso || ''));
+  return m ? `${m[3]}/${m[2]}/${m[1]}` : String(iso || '—');
+}
+
 function FidesAssistant() {
   const fs = useFides();
   const {
@@ -162,7 +173,9 @@ function FidesAssistant() {
       .join(', ');
     return [
       userName ? `Usuário: ${userName}.` : '',
-      `Hoje: ${new Date().toLocaleDateString('sv-SE')}.`,
+      // E3: âncora de data para "ontem", "dia 30", "sexta passada" — com ano,
+      // no relógio do aparelho (fuso do usuário), para não errar na virada de ano.
+      `Hoje: ${hojeISO()} (${new Date().toLocaleDateString('pt-BR', { weekday: 'long' })}).`,
       `Mês em foco: ${lbl.long}.`,
       (() => {
         const b = baseEss();
@@ -281,9 +294,10 @@ function FidesAssistant() {
         // Mês de competência (cartão = mês da fatura), igual às telas.
         pool = transactions.filter(t => txMonth(t) === mesArg);
       } else if (periodo === 'hoje') {
-        const today = new Date();
-        const todayKey = `${String(today.getDate()).padStart(2,'0')}/${String(today.getMonth()+1).padStart(2,'0')}`;
-        pool = transactions.filter(t => t.d === todayKey);
+        // E3: compara a data completa (com ano). Só DD/MM misturava o mesmo
+        // dia de anos diferentes.
+        const todayKey = hojeISO();
+        pool = transactions.filter(t => String(t.date || '').slice(0, 10) === todayKey);
       } else if (periodo === 'semana') {
         const seven = new Date(); seven.setDate(seven.getDate() - 7);
         pool = transactions.filter(t => {
@@ -526,6 +540,10 @@ function FidesAssistant() {
     if (name === 'editar_transacao') {
       const tx = transactions.find(t => (t._id || t.id) === args.transacao_id);
       if (!tx) return { error: `Transação ${args.transacao_id} não encontrada.` };
+      const novaData = args.patch && args.patch.data;
+      if (novaData !== undefined && !/^\d{4}-\d{2}-\d{2}$/.test(String(novaData))) {
+        return { error: 'Data inválida: use AAAA-MM-DD, com o ano.' };
+      }
       return {
         resolved: {
           tx,
@@ -600,7 +618,12 @@ function FidesAssistant() {
           patch.val = sign * Math.abs(Number(resolved.patch.valor));
         }
         if (resolved.patch.descricao !== undefined) patch.desc = String(resolved.patch.descricao);
-        if (resolved.patch.data !== undefined) patch.d = String(resolved.patch.data);
+        // A store só grava a data a partir de patch.date (YYYY-MM-DD); patch.d
+        // era ignorado e a edição de data pelo assistente não salvava.
+        if (resolved.patch.data !== undefined && /^\d{4}-\d{2}-\d{2}$/.test(String(resolved.patch.data))) {
+          patch.date = String(resolved.patch.data);
+          patch.d = patch.date.slice(8, 10) + '/' + patch.date.slice(5, 7);
+        }
         if (resolved.patch.status !== undefined) patch.status = String(resolved.patch.status);
         await updateTransaction(resolved.tx._id || resolved.tx.id, patch);
         return { success: true, message: `Transação atualizada.` };
@@ -987,7 +1010,7 @@ function FidesAssistant() {
         { label: 'Valor', value: fmtBRL(Math.abs(resolved.val)) },
         { label: resolved.target.type === 'account' ? 'Conta' : 'Cartão', value: (resolved.target.reserva && resolved.val < 0) ? `${resolved.target.name} ⚠️ reserva de emergência` : resolved.target.name },
         { label: 'Categoria', value: resolved.catLabel },
-        { label: 'Data', value: resolved.dateStr },
+        { label: 'Data', value: dataBR(resolved.isoDate) },
         { label: 'Status', value: resolved.status === 'pago' ? 'Pago' : 'Pendente' }
       );
     } else if (toolCall.name === 'recategorizar_transacao') {
@@ -1002,7 +1025,7 @@ function FidesAssistant() {
       const changes = [];
       if (resolved.patch.valor !== undefined) changes.push({ label: 'Novo valor', value: fmtBRL(Math.abs(Number(resolved.patch.valor))) });
       if (resolved.patch.descricao !== undefined) changes.push({ label: 'Nova descrição', value: resolved.patch.descricao });
-      if (resolved.patch.data !== undefined) changes.push({ label: 'Nova data', value: resolved.patch.data });
+      if (resolved.patch.data !== undefined) changes.push({ label: 'Nova data', value: dataBR(resolved.patch.data) });
       if (resolved.patch.status !== undefined) changes.push({ label: 'Novo status', value: resolved.patch.status === 'pago' ? 'Pago' : 'Pendente' });
       details = [
         { label: 'Transação', value: resolved.tx.desc || '—' },

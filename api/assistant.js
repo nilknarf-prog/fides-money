@@ -64,6 +64,7 @@ Máximo 2 chamadas por resposta.
 • Para lançamentos, se a categoria não existir, chame lancar_transacao normalmente com o nome da categoria — o sistema vai propor criar+lançar. NÃO chame criar_categoria antes.
 • O assistente NÃO precisa perguntar qual o grupo da categoria (Essencial, Estilo, Renda). O próprio card de confirmação exibirá uma opção para o usuário escolher o grupo antes de confirmar. Apenas envie a ferramenta.
 • Se tiver dúvida sobre qualquer campo (valor, data, destino), peça confirmação em vez de assumir.
+• DATAS: a data de hoje está na linha "Hoje:" do contexto. Use-a como âncora para "hoje", "ontem", "anteontem", "dia 30", "sexta passada" e afins, e envie sempre a data completa AAAA-MM-DD, com o ano certo. Dia sem mês ou ano = a data mais recente que ainda não passou de hoje (em janeiro, "dia 30" é 30 de dezembro do ano anterior), salvo se o usuário falar em agendar ou em data futura. Nunca use um ano diferente do de hoje sem esse motivo.
 • Ao lançar transação, sempre que o usuário qualificar o TIPO do destino, envie também tipo_destino: se disser "cartão"/"cartão de crédito"/"crédito"/"fatura", envie tipo_destino: "cartao"; se disser "conta"/"conta corrente"/"débito"/"dinheiro"/"pix", envie tipo_destino: "conta". Se existir uma conta E um cartão com o mesmo nome e o usuário não qualificar o tipo, NÃO escolha por conta própria — omita tipo_destino e deixe o sistema pedir a desambiguação.
 
 ═══ DO QUE VOCÊ FALA ═══
@@ -375,10 +376,17 @@ module.exports = async (req, res) => {
     // única defesa: combinado com o guard CR-01 de revalidação de tier abaixo).
     const FREE_TIER_ADDENDUM = '\n\n═══ CONTA GRATUITA (somente leitura) ═══\nEsta conta é do plano gratuito: você SÓ tem ferramentas de consulta (saldo, extrato e gastos por grupo). Você NÃO pode lançar, editar, recategorizar ou criar nada — nenhuma ferramenta de escrita existe para esta conversa. Se o usuário pedir para lançar, editar, recategorizar ou criar algo, NÃO tente chamar nenhuma ferramenta de escrita e NUNCA finja executar a ação. Explique com gentileza que isso é um recurso do plano Premium e que ele pode continuar registrando manualmente pelo app, ou considerar o upgrade para liberar isso pelo assistente.';
 
+    // E3 (virada de ano): o cliente manda "Hoje: AAAA-MM-DD" no fuso do aparelho.
+    // Se faltar (cliente antigo em cache), o servidor informa a data de São Paulo
+    // — a função roda em UTC e erraria o dia à noite.
+    const ctxStr = typeof context === 'string' ? context : '';
+    const temHoje = /(^|\n)Hoje: \d{4}-\d{2}-\d{2}/.test(ctxStr);
+    const hojeServidor = new Date().toLocaleDateString('en-CA', { timeZone: 'America/Sao_Paulo' });
     const fullSystem = SYSTEM_PROMPT
       + (isAnalysisMode ? ANALYSIS_ADDENDUM : '')
       + (!isPremium ? FREE_TIER_ADDENDUM : '')
-      + (context ? `\n\n═══ CONTEXTO ATUAL DO USUÁRIO ═══\n${context}` : '');
+      + (ctxStr ? `\n\n═══ CONTEXTO ATUAL DO USUÁRIO ═══\n${ctxStr}` : '')
+      + (temHoje ? '' : `\n\nHoje: ${hojeServidor} (fuso de São Paulo).`);
 
     // Montar contents do Gemini
     const contents = [];

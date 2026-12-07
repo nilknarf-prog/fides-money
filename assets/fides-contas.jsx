@@ -929,7 +929,21 @@ function ContasStudio({ onAdd }) {
   const proximaFatura       = cards.reduce((m, c) =>
     (!m || c.due < m.due) ? c : m, null);
 
-  const lastByAcct = id => transactions.find(t => t.acct === id);
+  // Último lançamento já ocorrido (data <= hoje): ignora agendados futuros e
+  // compara a data completa, com ano.
+  const lastByAcct = id => {
+    const hoje = hojeSP();
+    let best = null;
+    for (const t of transactions) {
+      if (t.acct !== id) continue;
+      const dt = String(t.date || '').slice(0, 10);
+      if (!dt || dt > hoje) continue;
+      if (!best || dt > best._dt || (dt === best._dt && String(t.createdAt || '') > String(best.t.createdAt || ''))) {
+        best = { t, _dt: dt };
+      }
+    }
+    return best ? best.t : null;
+  };
   // Fatia 3b: cofre (parent_account_id) aparece dentro do card da carteira.
   // Cofre cuja carteira não existe mais (excluída → set null, ou fora da lista) vira card solto.
   const acctIds           = new Set(accounts.map(a => a.id));
@@ -1340,7 +1354,9 @@ function ContasStudio({ onAdd }) {
                   <div className="ctn-account-last-row">
                     <CategoryAvatar cat={last.cat} size={28}/>
                     <span className="ctn-account-last-desc">{last.desc}</span>
-                    <span className="fds-muted" style={{ fontSize: 11 }}>{last.d}</span>
+                    <span className="fds-muted" style={{ fontSize: 11 }}>
+                      {last.d}{String(last.date || '').slice(0, 4) !== hojeSP().slice(0, 4) ? '/' + String(last.date || '').slice(2, 4) : ''}
+                    </span>
                     <span className={`ctn-account-last-val ${last.val < 0 ? 'neg' : 'pos'}`}>
                       {last.val < 0 ? '−' : '+'}R$ {Math.abs(last.val).toLocaleString('pt-BR',{minimumFractionDigits:2})}
                     </span>

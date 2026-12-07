@@ -5,6 +5,15 @@
 //   • Serif italic section headings ("Capítulo I · Fluxo")
 //   • Monthly masthead at top instead of "Olá, [name]"
 
+
+// Legenda "últimos 7 meses": mostra "2026–2027" quando a janela cruza o ano.
+function anosDaSerie7(selectedMonth) {
+  const [y, m] = String(selectedMonth || '').split('-').map(n => parseInt(n, 10));
+  if (!y || !m) return '';
+  const yIni = m - 6 < 1 ? y - 1 : y;
+  return yIni === y ? String(y) : `${yIni}–${y}`;
+}
+
 function FidesStudio({ page = 'dashboard' }) {
   return (
     <FidesProvider>
@@ -1124,7 +1133,7 @@ function DashboardStudio({ onAdd, onNav }) {
       />
 
       {/* ─── Capítulo I · Fluxo do mês ─── */}
-      <ChapterMark roman="I" title="Fluxo do mês" caption={`Receitas vs. despesas · últimos 7 meses · ${selectedMonth.split('-')[0]}`}/>
+      <ChapterMark roman="I" title="Fluxo do mês" caption={`Receitas vs. despesas · últimos 7 meses · ${anosDaSerie7(selectedMonth)}`}/>
       <div className="stu-card stu-flow">
         <div className="stu-flow-head">
           <div className="fds-legend">
