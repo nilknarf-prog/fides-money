@@ -142,7 +142,12 @@ function AvisosBell({ onNav }) {
     .map(g => ({ ...g, itens: avisos.filter(i => i.grupo === g.id) }))
     .filter(g => g.itens.length > 0);
   const irPara = () => { setOpen(false); onNav && onNav('compromissos'); };
-  const titulo = n === 0 ? 'Avisos: tudo em dia' : `Avisos: ${n} compromisso${n > 1 ? 's' : ''} pedindo atenção`;
+  // Sem aviso mas com contas mais à frente: dizer que há valor em aberto, em vez
+  // de "tudo em dia" (soava contraditório com a fatura em aberto no dashboard).
+  const ultimoVenc = resto.reduce((m, i) => (i.vencISO && (!m || i.vencISO > m) ? i.vencISO : m), '');
+  const titulo = n > 0 ? `Avisos: ${n} compromisso${n > 1 ? 's' : ''} pedindo atenção`
+    : resto.length > 0 ? `Avisos: nada vencendo nos próximos 7 dias · ${fmtBRL(restoTotal)} em aberto até ${cmpDataCurta(ultimoVenc)}`
+    : 'Avisos: tudo em dia';
 
   return (
     <div style={{ position: 'relative' }}>
@@ -169,8 +174,12 @@ function AvisosBell({ onNav }) {
               <div className="cmp-vazio">
                 <span className="cmp-vazio-ic"><Icon.Check size={16}/></span>
                 <div>
-                  <p className="cmp-vazio-t">Tudo em dia</p>
-                  <p className="cmp-vazio-l">Nada atrasado e nada vencendo nos próximos 7 dias.</p>
+                  <p className="cmp-vazio-t">{resto.length > 0 ? 'Nada vencendo nos próximos 7 dias' : 'Tudo em dia'}</p>
+                  <p className="cmp-vazio-l">
+                    {resto.length > 0
+                      ? <>Nada atrasado. {fmtBRL(restoTotal)} em aberto até {cmpDataCurta(ultimoVenc)}.</>
+                      : 'Nada atrasado e nada vencendo nos próximos 7 dias.'}
+                  </p>
                 </div>
               </div>
             ) : (

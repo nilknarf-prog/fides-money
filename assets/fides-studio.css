@@ -879,3 +879,25 @@
   width: 100%;
   margin-top: 0.5rem;
 }
+
+/* ─── Menu com rótulos em tela larga (relatório 07/12) ───
+   Em monitores largos (≥ 1440px) o menu mostra o nome de cada aba sem precisar
+   passar o mouse. Abaixo disso continua só com ícones (e no celular vira a barra
+   inferior de fides-responsive.css, que não é afetada: max-width 768px). */
+@media (min-width: 1440px) {
+  .fds-sb-slim { width: 208px; align-items: stretch; padding: 14px 12px; }
+  .fds-sb-slim-head { padding-left: 6px; }
+  .fds-sb-slim-item {
+    width: 100%; justify-content: flex-start; gap: 10px; padding: 0 10px;
+  }
+  .fds-sb-slim-item.on::before { left: -12px; }
+  .fds-sb-slim-tip {
+    position: static; opacity: 1; transform: none;
+    background: none; color: inherit; padding: 0;
+    font-size: 13px; font-weight: 500; pointer-events: none;
+  }
+  .fds-sb-slim-tip::before { display: none; }
+  .fds-sb-slim-badge { position: static; margin-left: auto; order: 2; }
+  .fds-sb-slim-foot { align-items: stretch; }
+  .fds-sb-slim-avatar { margin-left: 6px; }
+}

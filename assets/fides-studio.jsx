@@ -909,7 +909,13 @@ function DashboardStudio({ onAdd, onNav }) {
   const despesas  = flow.filter(t => t.val < 0 && t.status === 'pago').reduce((s,t) => s + Math.abs(t.val), 0);
   const pendentes = flow.filter(t => t.val < 0 && t.status === 'pendente').reduce((s,t) => s + Math.abs(t.val), 0);
   const fluxoMensal = receitaTotal - despesas - pendentes;
-  const pendCount = monthTransactions.filter(t => t.status === 'pendente').length;
+  const pendTxs = flow.filter(t => t.val < 0 && t.status === 'pendente');
+  const pendCount = pendTxs.length;
+  // Quantos dos itens em aberto são compras no cartão (fatura) — o Compromissos
+  // conta a fatura inteira como 1 compromisso; aqui contamos as compras.
+  const cardIds = new Set(cards.map(c => c.id));
+  const pendCardCount = pendTxs.filter(t => cardIds.has(t.acct)).length;
+  const pendOutros = pendCount - pendCardCount;
 
   // Saldo projetado = dinheiro LIVRE + pendentes a receber − pendentes a pagar.
   // Contas com finalidade 'reserva'/'investimento' (cofres) ficam fora, e os
@@ -950,7 +956,7 @@ function DashboardStudio({ onAdd, onNav }) {
       const monthTxs = transactions.filter(t => t.mes === ym);
       const rec = monthTxs.filter(t => t.val > 0 && !t.isTransfer).reduce((s, t) => s + t.val, 0);
       const des = monthTxs.filter(t => t.val < 0 && !t.isTransfer).reduce((s, t) => s + Math.abs(t.val), 0);
-      return { m: MONTH_LABELS[mm - 1], rec, des };
+      return { m: MONTH_LABELS[mm - 1], label: `${MONTH_LABELS[mm - 1]}/${yy}`, rec, des };
     });
   })();
 
@@ -1001,8 +1007,8 @@ function DashboardStudio({ onAdd, onNav }) {
           Chegam <strong className="stu-num">{fmtBRL(receitaTotal, { compact: true })}</strong> em receitas. {salarioInfo}
           {' '}Saem <strong className="stu-num">{fmtBRL(despesas + pendentes, { compact: true })}</strong> em despesas previstas, sendo{' '}
           <em>{fmtBRL(pendentes)} ainda em aberto</em>.
+          {' '}O valor do topo é o seu dinheiro livre hoje (<strong className="stu-num">{fmtBRL(saldoContas)}</strong>){receitasPendentes > 0 && <> mais <strong className="stu-num">{fmtBRL(receitasPendentes)}</strong> a receber</>} menos <strong className="stu-num">{fmtBRL(despesasPendentes)}</strong> ainda a pagar. O resultado do mês (receitas − despesas) é <strong className="stu-num" style={{ color: fluxoMensal < 0 ? 'var(--bad)' : undefined }}>{fluxoMensal < 0 ? '−' : ''}{fmtBRL(Math.abs(fluxoMensal))}</strong>.
           {(saldoReserva > 0 || saldoInvestido > 0) && <>{' '}{saldoReserva > 0 && <>Sua reserva de <strong className="stu-num">{fmtBRL(saldoReserva)}</strong></>}{saldoReserva > 0 && saldoInvestido > 0 && ' e '}{saldoInvestido > 0 && <>{saldoReserva > 0 ? '' : 'Seus '}<strong className="stu-num">{fmtBRL(saldoInvestido)}</strong> investidos</>} {saldoReserva > 0 && saldoInvestido === 0 ? 'fica' : 'ficam'} fora desta conta.</>}
-          {fluxoMensal < 0 && saldoProjetado >= 0 && <>{' '}Apesar do saldo positivo, o fluxo do mês é negativo (<strong className="stu-num" style={{ color: 'var(--bad)' }}>−{fmtBRL(Math.abs(fluxoMensal))}</strong>).</>}
           {prevReceitas > 0 && <> {prevLbl.long.split(' de ')[0]} fechou em <strong className="stu-num">{fmtBRL(prevSaldo, { compact: true })}</strong> — você está{' '}
             <span className="stu-pos">{deltaSaldo >= 0 ? '+' : '−'}{fmtBRL(Math.abs(deltaSaldo), { compact: true })}</span> em relação ao mês passado.</>}
         </>}
@@ -1040,7 +1046,12 @@ function DashboardStudio({ onAdd, onNav }) {
             label: 'Em aberto',
             value: `−${fmtBRL(pendentes)}`,
             warn: true,
-            sub: <div className="stu-metric-tag"><Icon.Clock size={11}/> {pendCount} {pendCount === 1 ? 'item' : 'itens'}</div>,
+            sub: <div className="stu-metric-tag" title="Compras no cartão contam uma a uma aqui; em Compromissos a fatura inteira conta como 1 compromisso.">
+              <Icon.Clock size={11}/>{' '}
+              {pendCardCount > 0
+                ? <>{pendCardCount} {pendCardCount === 1 ? 'compra' : 'compras'} na fatura{pendOutros > 0 ? ` + ${pendOutros} ${pendOutros === 1 ? 'outro' : 'outros'}` : ''}</>
+                : <>{pendCount} {pendCount === 1 ? 'item' : 'itens'}</>}
+            </div>,
           },
           ...(temMetas ? [{
             label: 'Meta poupança',
@@ -1056,7 +1067,7 @@ function DashboardStudio({ onAdd, onNav }) {
         <div className="stu-flow-head">
           <div className="fds-legend">
             <span className="lg"><span className="dot" style={{ background: 'var(--accent)' }}/>Receitas <span className="lg-v">{fmtBRL(receitas)}</span></span>
-            <span className="lg"><span className="dot" style={{ background: '#0F172A', opacity: 0.55 }}/>Despesas <span className="lg-v">{fmtBRL(despesas)}</span></span>
+            <span className="lg"><span className="dot" style={{ background: '#0F172A', opacity: 0.55 }}/>Despesas <span className="lg-v">{fmtBRL(despesas + pendentes)}</span></span>
             <span className="lg lg-future"><span className="dot"/>Projeção</span>
           </div>
           <div className="fds-tabs">
@@ -1087,7 +1098,7 @@ function DashboardStudio({ onAdd, onNav }) {
 
       {/* ─── Capítulo II · Para onde foi ─── */}
       <ChapterMark roman="II" title="Para onde foi"
-                   caption={`${fmtBRL(totalSpend)} distribuídos em maio`}
+                   caption={`${fmtBRL(totalSpend)} distribuídos em ${lbl.long.split(' de ')[0].toLowerCase()}`}
                    action={<button className="stu-link" onClick={openCategoryModal}><Icon.Settings size={12}/> Categorias</button>}/>
       <div className="stu-2col">
         <div className="stu-card stu-cats">
@@ -1136,9 +1147,10 @@ function DashboardStudio({ onAdd, onNav }) {
                   <div className="stu-budget-row-h">
                     <span className="fds-cat-dot" style={{ background: tint }}/>
                     <span className="stu-budget-lbl">{g.label}</span>
-                    <span className="stu-budget-target">{Math.round(g.target*100)}%</span>
-                    <span className={`fds-budget-pct ${hasLimit ? (over ? 'over' : pct > 0.85 ? 'near' : 'ok') : ''}`}>
-                      {hasLimit ? `${Math.round(pct*100)}%` : 'Sem limite'}
+                    <span className="stu-budget-target" title={`Meta da regra 50/30/20: ${Math.round(g.target*100)}% da renda para este grupo`}>meta {Math.round(g.target*100)}%</span>
+                    <span className={`fds-budget-pct ${hasLimit ? (over ? 'over' : pct > 0.85 ? 'near' : 'ok') : ''}`}
+                          title={hasLimit ? `Gasto do grupo ÷ soma dos limites das categorias (${fmtBRL(g.spent)} de ${fmtBRL(g.limit)})` : undefined}>
+                      {hasLimit ? `${Math.round(pct*100)}% do limite` : 'Sem limite'}
                     </span>
                   </div>
                   <ProgressBar value={pct != null ? pct : 0} tint={tint} glow/>

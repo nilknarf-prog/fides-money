@@ -15,9 +15,18 @@ function smoothPath(points) {
 }
 
 // ─── AreaChart — Balanço mensal ───────────────────────────────
+// Valor curto para eixo/tooltip: R$ 3,6 mil · R$ 850
+function chartBRL(v, compact) {
+  const n = Math.abs(Number(v) || 0);
+  if (compact && n >= 1000) return 'R$ ' + (n / 1000).toLocaleString('pt-BR', { maximumFractionDigits: 1 }) + ' mil';
+  return 'R$ ' + n.toLocaleString('pt-BR', { minimumFractionDigits: compact ? 0 : 2, maximumFractionDigits: compact ? 0 : 2 });
+}
+
 function AreaChart({ data, height = 220, accent = '#B45309', glow = false }) {
   const W = 1000, H = height, padX = 24, padTop = 24, padBot = 36;
-  const max = Math.max(...data.flatMap(d => [d.rec, d.des])) * 1.1;
+  const [hoverIdx, setHoverIdx] = React.useState(null);
+  // max nunca 0 (mês sem lançamentos dividia por zero e sumia com as linhas)
+  const max = (Math.max(...data.flatMap(d => [d.rec, d.des])) * 1.1) || 1;
   const xs = data.map((_, i) => padX + i * (W - padX * 2) / (data.length - 1));
   const yRec = data.map(d => padTop + (1 - d.rec / max) * (H - padTop - padBot));
   const yDes = data.map(d => padTop + (1 - d.des / max) * (H - padTop - padBot));
@@ -69,6 +78,46 @@ function AreaChart({ data, height = 220, accent = '#B45309', glow = false }) {
           {d.m}
         </text>
       ))}
+      {/* y axis: 3 linhas de referência com valor */}
+      {[0.5, 1].map(f => {
+        const v = (max / 1.1) * f;
+        const y = padTop + (1 - v / max) * (H - padTop - padBot);
+        return (
+          <g key={f}>
+            <line x1={padX} x2={W - padX} y1={y} y2={y} stroke="currentColor" strokeOpacity="0.08" strokeDasharray="2 4"/>
+            <text x={padX + 4} y={y - 4} fontSize="10" fill="currentColor" fillOpacity="0.45" fontFamily="var(--font-sans)">{chartBRL(v, true)}</text>
+          </g>
+        );
+      })}
+      {/* hover / toque: coluna por mês com receitas e despesas */}
+      {hoverIdx != null && (() => {
+        const d = data[hoverIdx];
+        const x = xs[hoverIdx];
+        const bw = 190, bh = 54;
+        const bx = Math.min(Math.max(x - bw / 2, padX), W - padX - bw);
+        return (
+          <g pointerEvents="none">
+            <line x1={x} x2={x} y1={padTop} y2={H - padBot} stroke="currentColor" strokeOpacity="0.25"/>
+            <circle cx={x} cy={yRec[hoverIdx]} r="4" fill={accent}/>
+            <circle cx={x} cy={yDes[hoverIdx]} r="4" fill="#0F172A" fillOpacity="0.6"/>
+            <rect x={bx} y={2} width={bw} height={bh} rx="8" fill="var(--surface, #fff)" stroke="currentColor" strokeOpacity="0.15"/>
+            <text x={bx + 10} y={18} fontSize="11" fontWeight="600" fill="currentColor" fontFamily="var(--font-sans)">{d.label || d.m}</text>
+            <text x={bx + 10} y={34} fontSize="11" fill={accent} fontFamily="var(--font-sans)">Receitas {chartBRL(d.rec)}</text>
+            <text x={bx + 10} y={49} fontSize="11" fill="currentColor" fillOpacity="0.75" fontFamily="var(--font-sans)">Despesas {chartBRL(d.des)}</text>
+          </g>
+        );
+      })()}
+      {data.map((d, i) => {
+        const colW = (W - padX * 2) / Math.max(data.length - 1, 1);
+        return (
+          <rect key={'hit' + i} x={xs[i] - colW / 2} y={0} width={colW} height={H}
+                fill="transparent" style={{ cursor: 'pointer' }}
+                onMouseEnter={() => setHoverIdx(i)} onMouseLeave={() => setHoverIdx(null)}
+                onClick={() => setHoverIdx(hoverIdx === i ? null : i)}>
+            <title>{`${d.label || d.m}: receitas ${chartBRL(d.rec)} · despesas ${chartBRL(d.des)}`}</title>
+          </rect>
+        );
+      })}
       {/* future zone */}
       {data.some(d => d.future) && (() => {
         const firstFuture = data.findIndex(d => d.future);

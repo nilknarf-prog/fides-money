@@ -2001,6 +2001,18 @@ function FidesProvider({ children }) {
     return map;
   }, [transactions, cards, mode]);
 
+  // Usado do cartão = soma das compras ainda não quitadas (todas as faturas,
+  // parcelas futuras incluídas). A coluna cards.used é um contador que só o app
+  // atualiza; compras lançadas por SQL ou apagadas deixavam o número defasado
+  // (ex.: R$ 1.429,45 contra R$ 2.376,77 reais). Live: deriva das transações.
+  const cardsEff = React.useMemo(() => {
+    if (mode !== 'live') return cards;
+    return cards.map(c => {
+      const aberta = faturaAbertaPorCartao[c.id];
+      return { ...c, usedDb: c.used, used: aberta ? Math.round(aberta.total * 100) / 100 : 0 };
+    });
+  }, [cards, faturaAbertaPorCartao, mode]);
+
   const faturasDoCartao = React.useCallback((cardId) => {
     const cardList = mode === 'live' ? cards : CARDS;
     const card = cardList.find(c => c.id === cardId);
@@ -2159,8 +2171,8 @@ function FidesProvider({ children }) {
     // Saldos por finalidade: saldoLivre, saldoReserva, saldoInvestido, saldoTotal
     ...balances,
     accountsPicker,
-    // Cards
-    cards, addCard, updateCard, deleteCard,
+    // Cards (used derivado das compras não quitadas — ver cardsEff)
+    cards: cardsEff, addCard, updateCard, deleteCard,
     // Categories
     categories, addCategory, updateCategory, deleteCategory, moveCategory,
     plannedOverrides, setPlanned,

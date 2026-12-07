@@ -1182,8 +1182,8 @@ function ContasStudio({ onAdd }) {
           distribuídos.
         </h2>
         <p className="stu-hero-lede">
-          <strong className="stu-num">{accounts.length} contas</strong> ativas e{' '}
-          <strong className="stu-num">{cards.length} cartões</strong> abertos. Você comprometeu{' '}
+          <strong className="stu-num">{accounts.length} {accounts.length === 1 ? 'conta' : 'contas'}</strong> {accounts.length === 1 ? 'ativa' : 'ativas'} e{' '}
+          <strong className="stu-num">{cards.length} {cards.length === 1 ? 'cartão' : 'cartões'}</strong> {cards.length === 1 ? 'aberto' : 'abertos'}. Você comprometeu{' '}
           <strong className="stu-num">{fmtBRL(totalUsadoCartoes)}</strong> de{' '}
           <strong className="stu-num">{fmtBRL(totalLimiteCartoes)}</strong> em limite — {totalLimiteCartoes ? ((totalUsadoCartoes/totalLimiteCartoes)*100).toFixed(0) : 0}%.
           {proximaFatura && <> Próxima fatura: <strong className="stu-num">{proximaFatura.name}</strong> vence em <em>{proximaFatura.due}</em>.</>}
@@ -1210,9 +1210,10 @@ function ContasStudio({ onAdd }) {
           </>}
           <div className="stu-metric-sep"/>
           <div className="stu-metric">
-            <div className="stu-metric-lbl">Usado em crédito</div>
+            <div className="stu-metric-lbl" title="Soma das compras no cartão ainda não pagas: a fatura atual e as parcelas das próximas faturas.">Usado do limite</div>
             <div className="stu-metric-val">−{fmtBRL(totalUsadoCartoes)}</div>
             <ProgressBar value={totalLimiteCartoes ? totalUsadoCartoes/totalLimiteCartoes : 0} tint="var(--accent)" glow/>
+            <div className="stu-metric-tag" style={{ color: 'var(--muted)' }}>fatura atual + parcelas futuras</div>
           </div>
           <div className="stu-metric-sep"/>
           <div className="stu-metric">
@@ -1370,7 +1371,7 @@ function ContasStudio({ onAdd }) {
 
       {/* ─── Capítulo II · Cartões ─── */}
       <ChapterMark roman="II" title="Cartões de crédito"
-                   caption={`${cards.length} cartões · ${fmtBRL(totalUsadoCartoes)} de fatura aberta`}
+                   caption={`${cards.length} ${cards.length === 1 ? 'cartão' : 'cartões'} · ${fmtBRL(totalUsadoCartoes)} usados do limite (fatura atual + parcelas futuras)`}
                    action={<button className="stu-link" onClick={openAddCartaoModal}><Icon.Plus size={12}/> Adicionar cartão</button>}/>
       <div className="ctn-cards" data-od-id="ctn-lista-cartoes">
         {cards.length === 0 ? (

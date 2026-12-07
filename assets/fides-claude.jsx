@@ -1146,7 +1146,10 @@ function FidesAssistant() {
               <button
                 key={p}
                 className="cla-suggestion"
-                onClick={() => send(p)}
+                // Sugestão de LANÇAMENTO só preenche o campo (o usuário revisa e envia);
+                // perguntas de leitura enviam direto. A gravação em si ainda passa
+                // pelo card Confirmar/Cancelar.
+                onClick={() => (/^lan[cç]a/i.test(p) ? setInput(p) : send(p))}
                 disabled={cooldown > 0}
                 style={{ touchAction: 'manipulation', WebkitTapHighlightColor: 'transparent', opacity: cooldown > 0 ? 0.5 : 1 }}>
                 {p}

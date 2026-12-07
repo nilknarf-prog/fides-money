@@ -619,6 +619,8 @@ function Transacoes({ variant, onAdd }) {
       result = result.filter(function(t) { return !t.isTransfer && t.val < 0; });
     } else if (filterType === 'pendentes') {
       result = result.filter(function(t) { return !t.isTransfer && t.status === 'pendente'; });
+    } else if (filterType === 'transferencias') {
+      result = result.filter(function(t) { return !!t.isTransfer; });
     }
 
     if (search) {
@@ -888,6 +890,7 @@ function Transacoes({ variant, onAdd }) {
       receitas: nt.filter(function(t) { return t.val > 0; }).length,
       despesas: nt.filter(function(t) { return t.val < 0; }).length,
       pendentes: nt.filter(function(t) { return t.status === 'pendente'; }).length,
+      transferencias: baseList.length - nt.length,
     };
   }, [baseList]);
 
@@ -1222,11 +1225,14 @@ function Transacoes({ variant, onAdd }) {
             { k: 'receitas',  l: 'Receitas',  c: chipCounts.receitas },
             { k: 'despesas',  l: 'Despesas',  c: chipCounts.despesas },
             { k: 'pendentes', l: 'Pendentes', c: chipCounts.pendentes },
-          ].map(function(f) {
+            { k: 'transferencias', l: 'Transferências', c: chipCounts.transferencias,
+              t: 'Movimentações entre suas contas e pagamentos de fatura. Não contam como receita nem despesa.' },
+          ].filter(function(f) { return f.k !== 'transferencias' || f.c > 0; }).map(function(f) {
             var on = filterType === f.k;
             return (
               <button key={f.k} type="button"
                       className={'fds-chip' + (on ? ' on' : '')}
+                      title={f.t}
                       onClick={function() { setFilterType(f.k); }}>
                 {f.l}
                 <span className="fds-chip-count">{f.c}</span>
@@ -1331,7 +1337,7 @@ function Transacoes({ variant, onAdd }) {
               )}
             </div>
             <div className="fds-tx-v2-list-head-right">
-              Saldo:&nbsp;
+              <span title="Receitas menos despesas dos lançamentos listados. Transferências entre contas não entram. Não é o saldo das contas.">Resultado (receitas − despesas):</span>&nbsp;
               <strong style={{ color: totals.saldo >= 0 ? 'var(--ok)' : 'var(--bad)' }}>
                 {fmtBRL(totals.saldo)}
               </strong>
@@ -2236,7 +2242,7 @@ function NovaTransacaoModal({ open, onClose, onSave, variant }) {
                 </button>
               </span>
               <div className="fds-input-select">
-                <CategoryAvatar cat={cat} size={20}/>
+                {/* Sem CategoryAvatar aqui: a opção já traz o emoji ("🛒 🛒 Mercado"). */}
                 <select className="fds-select" value={cat} onChange={(e) => setCat(e.target.value)}>
                   {kind === 'receita' ? (
                     <optgroup label="Receitas">

@@ -133,7 +133,7 @@
           React.createElement('span', { className: 'pln-resumo-kpi-val' }, fmtVal(totals.planned || 0))
         ),
         React.createElement('div', { className: 'pln-resumo-kpi' },
-          React.createElement('span', { className: 'pln-resumo-kpi-lbl' }, 'Sobra'),
+          React.createElement('span', { className: 'pln-resumo-kpi-lbl' }, sobra >= 0 ? 'Sobra' : 'Acima do planejado'),
           React.createElement('span', {
             className: 'pln-resumo-kpi-val' + (sobra >= 0 ? ' pln-resumo-pos' : ' pln-resumo-neg')
           }, fmtVal(Math.abs(sobra)))
@@ -288,7 +288,7 @@
     var ctx = props.ctx;
     var collapsed = props.collapsed;
     var gm = GROUP_META[g.id] || { label: g.label, tint: 'var(--ink)', target: 0 };
-    var gSpent = (g.spentLimited != null ? g.spentLimited : g.spent);
+    var gSpent = g.spent; // soma TODAS as categorias do grupo, com ou sem limite
     var pct = g.limit ? gSpent / g.limit : 0;
     var pctColor = pct >= 1 ? 'var(--bad)'
                  : pct >= 0.8 ? 'var(--warn)'
@@ -945,7 +945,7 @@
     var worstOver = 0;
     groups.forEach(function(g) {
       if (g.limit > 0) {
-        var gSpent = (g.spentLimited != null ? g.spentLimited : g.spent);
+        var gSpent = g.spent; // soma TODAS as categorias do grupo, com ou sem limite
         var pct = gSpent / g.limit;
         if (pct > worstPct) { worstPct = pct; worstGroup = g; worstOver = gSpent - g.limit; }
       }
