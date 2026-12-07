@@ -1,0 +1,7 @@
+# Relatórios de trabalho
+
+Um arquivo por pedido do dono, no formato `AAAA-MM-DD-<tema>.md`, seguindo o [padrão de equipe](../processo/PADRAO-EQUIPE.md): quem trabalhou, o que cada um fez, notas do manager, decisões e fases. Sem valores financeiros do dono (o repositório é público).
+
+| Data | Tema | Status |
+|---|---|---|
+| 2026-12-07 | [Correções do relatório do Muse](2026-12-07-relatorio-muse.md) | Plano aprovado pelo manager (9,55); aguarda o dono |
