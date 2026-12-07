@@ -1000,16 +1000,13 @@ function EmBreveModal({ open, onClose }) {
 
 // ─── SaldoInlineEditor — quick "Atualizar saldo" inline no vcard (D6) ──
 // ─── Fatia 5: meta ligada a cofres ─────────────────────────────
-// "Cobre N meses" em meses e dias (2,86 → "2 meses e 26 dias"), mês = 30 dias.
+// "Cobre N meses" só em meses inteiros completos (2,86 → "2 meses"):
+// arredonda para baixo, porque a reserva não cobre o 3º mês inteiro.
 function fmtCobertura(x) {
   if (x == null || !isFinite(x)) return '—';
-  let meses = Math.floor(x);
-  let dias = Math.round((x - meses) * 30);
-  if (dias >= 30) { meses += 1; dias = 0; }
-  const m = meses === 1 ? '1 mês' : `${meses} meses`;
-  const d = dias === 1 ? '1 dia' : `${dias} dias`;
-  if (meses === 0) return dias === 0 ? 'menos de 1 dia' : d;
-  return dias === 0 ? m : `${m} e ${d}`;
+  const meses = Math.floor(x + 1e-9);
+  if (meses < 1) return 'menos de 1 mês';
+  return meses === 1 ? '1 mês' : `${meses} meses`;
 }
 
 // Dica "Otimizar": maior categoria do grupo Estilo de vida (supérfluos),
