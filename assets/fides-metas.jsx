@@ -1000,6 +1000,40 @@ function EmBreveModal({ open, onClose }) {
 
 // ─── SaldoInlineEditor — quick "Atualizar saldo" inline no vcard (D6) ──
 // ─── Fatia 5: meta ligada a cofres ─────────────────────────────
+// "Cobre N meses" em meses e dias (2,86 → "2 meses e 26 dias"), mês = 30 dias.
+function fmtCobertura(x) {
+  if (x == null || !isFinite(x)) return '—';
+  let meses = Math.floor(x);
+  let dias = Math.round((x - meses) * 30);
+  if (dias >= 30) { meses += 1; dias = 0; }
+  const m = meses === 1 ? '1 mês' : `${meses} meses`;
+  const d = dias === 1 ? '1 dia' : `${dias} dias`;
+  if (meses === 0) return dias === 0 ? 'menos de 1 dia' : d;
+  return dias === 0 ? m : `${m} e ${d}`;
+}
+
+// Dica "Otimizar": maior categoria do grupo Estilo de vida (supérfluos),
+// pela média mensal nos mesmos meses fechados da base de essenciais.
+// Lançamentos de fatura/cartão não são consumo real e ficam fora.
+const CATS_NAO_CONSUMO = new Set(['cartao_de_credito', 'restante_cartao']);
+function maiorSuperfluo(transactions, categories, meses) {
+  if (!meses || !meses.length) return null;
+  const alvo = new Set(meses);
+  const soma = {};
+  for (const t of transactions || []) {
+    if (!t || t.isTransfer || !(Number(t.val) < 0)) continue;
+    if (CATS_NAO_CONSUMO.has(t.cat)) continue;
+    const c = (categories || {})[t.cat];
+    if (!c || c.group !== 'estilo') continue;
+    if (!alvo.has(txMonth(t))) continue;
+    soma[t.cat] = (soma[t.cat] || 0) + Math.abs(Number(t.val));
+  }
+  const top = Object.entries(soma).sort((a, b) => b[1] - a[1])[0];
+  if (!top) return null;
+  const [cat, total] = top;
+  return { cat, label: categories[cat].label || cat, media: total / meses.length, meses };
+}
+
 // Base de "despesas essenciais por mês" (alvo sugerido 6× e "cobre N meses").
 // A regra vive em window.FidesCalc.essenciaisBase (fides-data.jsx), a mesma
 // usada pelo assistente. O valor que o usuário digita vem do store
@@ -1291,9 +1325,9 @@ function MetasStudio({ onAdd, onNav }) {
   const receitas         = txResultado.filter(t => t.val > 0).reduce((s,t) => s + t.val, 0);
   const despesas         = txResultado.filter(t => t.val < 0).reduce((s,t) => s + Math.abs(t.val), 0);
   const sobra            = receitas - despesas - totalAporte;
-  const gastosCat        = {};
-  txResultado.forEach(t => { if (t.val < 0) gastosCat[t.cat] = (gastosCat[t.cat] || 0) + Math.abs(t.val); });
-  const topCat           = Object.entries(gastosCat).sort((a,b) => b[1] - a[1])[0];
+  const mesesSuperfluo   = (baseEss.meses_da_media && baseEss.meses_da_media.length)
+    ? baseEss.meses_da_media : window.FidesCalc.mesesFechados(today, 3).reverse();
+  const superfluo        = maiorSuperfluo(transactions, categories, mesesSuperfluo);
 
   return (
     <div className="fds-page stu-page" data-od-id="metas">
@@ -1479,7 +1513,7 @@ function MetasStudio({ onAdd, onNav }) {
               const mesesCobertos = m.vinculada && mediaEssencial ? m.atual / mediaEssencial : null;
               const statsPair = m.vinculada
                 ? [
-                    { lbl: 'Cobre', val: mesesCobertos != null ? `${mesesCobertos.toLocaleString('pt-BR', { maximumFractionDigits: 1 })} meses` : '—', sub: mesesCobertos != null ? 'de despesas essenciais' : null },
+                    { lbl: 'Cobre', val: fmtCobertura(mesesCobertos), sub: mesesCobertos != null ? 'de despesas essenciais' : null },
                     { lbl: 'Vem de', val: `${(m.contasVinculadas || []).length} ${(m.contasVinculadas || []).length > 1 ? 'cofres' : 'cofre'}` },
                   ]
                 : m.completed
@@ -1643,13 +1677,13 @@ function MetasStudio({ onAdd, onNav }) {
                 });
               }
 
-              if (topCat && tips.length < 3) {
-                const [catId, val] = topCat;
+              if (superfluo && tips.length < 3) {
+                const corte = superfluo.media * 0.2;
                 tips.push({
                   id: 'cat', icon: 'Goal', color: '#7C3AED', bg: '#7C3AED22',
-                  title: `Otimizar ${catId === 'divida' ? 'dívidas' : catId === 'mercado' ? 'mercado' : catId}`,
-                  desc: <>Sua maior categoria este mês é <strong>{catId}</strong> com <strong>{fmtBRL(val)}</strong>. Reduzir 10% liberaria <strong>{fmtBRL(val * 0.1)}/mês</strong> para as metas.</>,
-                  amt: `+${fmtBRL(val * 0.1)}/mês`,
+                  title: `Otimizar ${superfluo.label}`,
+                  desc: <>Entre os gastos de estilo de vida, <strong>{superfluo.label}</strong> é o que mais pesa: média de <strong>{fmtBRL(superfluo.media)}/mês</strong> em {window.FidesCalc.listaMeses(superfluo.meses)}. Cortar 20% libera <strong>{fmtBRL(corte)}/mês</strong> para as metas.</>,
+                  amt: `+${fmtBRL(corte)}/mês`,
                   cta: 'Estudar',
                   onClick: () => onNav?.('orcamento'),
                 });
