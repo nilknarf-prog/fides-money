@@ -46,7 +46,7 @@ const NAV = [
   { id: 'orcamento',   label: 'Planejamento', icon: Icon.Pie },
   { id: 'contas',      label: 'Contas & cartões', icon: Icon.Wallet },
   { id: 'metas',       label: 'Metas',        icon: Icon.Goal },
-  { id: 'dividas',     label: 'Dívidas',      icon: Icon.TrendDown },
+  { id: 'compromissos', label: 'Compromissos', icon: Icon.Calendar },
   { id: 'familia',     label: 'Família',      icon: Icon.Users },
 ];
 

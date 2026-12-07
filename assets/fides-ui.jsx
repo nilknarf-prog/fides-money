@@ -16,7 +16,8 @@
     };
   }
 
-  function pushToast(message, kind, durationMs) {
+  // action opcional: { label, onClick } — ex.: "Desfazer" (Compromissos).
+  function pushToast(message, kind, durationMs, action) {
     var id = ++toastSeq;
     emitToast({
       type: 'add',
@@ -24,7 +25,8 @@
         id: id,
         message: String(message || ''),
         kind: kind || 'info',
-        duration: typeof durationMs === 'number' ? durationMs : 3000
+        duration: typeof durationMs === 'number' ? durationMs : 3000,
+        action: action && typeof action.onClick === 'function' ? action : null
       }
     });
     return id;
@@ -36,10 +38,10 @@
 
   // API publica
   var toast = {
-    success: function (msg, dur) { return pushToast(msg, 'success', dur); },
-    error:   function (msg, dur) { return pushToast(msg, 'error', dur); },
-    warn:    function (msg, dur) { return pushToast(msg, 'warn', dur); },
-    info:    function (msg, dur) { return pushToast(msg, 'info', dur); },
+    success: function (msg, dur, action) { return pushToast(msg, 'success', dur, action); },
+    error:   function (msg, dur, action) { return pushToast(msg, 'error', dur, action); },
+    warn:    function (msg, dur, action) { return pushToast(msg, 'warn', dur, action); },
+    info:    function (msg, dur, action) { return pushToast(msg, 'info', dur, action); },
     dismiss: dismissToast
   };
 
@@ -87,6 +89,15 @@
           'div',
           { key: t.id, className: 'fui-toast fui-toast-' + t.kind, role: 'status' },
           React.createElement('span', { className: 'fui-toast-msg' }, t.message),
+          t.action ? React.createElement(
+            'button',
+            {
+              type: 'button',
+              className: 'fui-toast-action',
+              onClick: function () { close(t.id); t.action.onClick(); }
+            },
+            t.action.label || 'Desfazer'
+          ) : null,
           React.createElement(
             'button',
             {

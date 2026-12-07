@@ -14,6 +14,7 @@
 
 <link rel="stylesheet" href="assets/fides.css"/>
 <link rel="stylesheet" href="assets/fides-studio.css"/>
+<link rel="stylesheet" href="assets/fides-compromissos.css"/>
 <link rel="stylesheet" href="assets/fides-store.css"/>
 <link rel="stylesheet" href="assets/fides-orcamento.css"/>
 <link rel="stylesheet" href="assets/fides-contas.css"/>
@@ -117,6 +118,7 @@
 <script type="text/babel" src="assets/fides-orcamento.jsx"></script>
 <script type="text/babel" src="assets/fides-contas.jsx"></script>
 <script type="text/babel" src="assets/fides-metas.jsx"></script>
+<script type="text/babel" src="assets/fides-compromissos.jsx"></script>
 <script type="text/babel" src="assets/fides-claude.jsx"></script>
 
 <script type="text/babel" data-presets="react">
@@ -126,8 +128,8 @@
     const hash = (location.hash || '').replace('#','').trim();
     const params = new URLSearchParams(location.search);
     const p = hash || params.get('page') || 'dashboard';
-    const valid = ['dashboard','transacoes','orcamento','planejamento','contas','metas','dividas','familia'];
-    const alias = { planejamento: 'orcamento' };
+    const valid = ['dashboard','transacoes','orcamento','planejamento','contas','metas','compromissos','dividas','familia'];
+    const alias = { planejamento: 'orcamento', dividas: 'compromissos' };
     const out = alias[p] || p;
     return valid.includes(p) ? out : 'dashboard';
   }

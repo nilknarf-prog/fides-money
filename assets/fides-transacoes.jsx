@@ -920,13 +920,19 @@ function Transacoes({ variant, onAdd }) {
     return out;
   }
 
-  const bulkMarkPaid = function() {
+  const bulkMarkPaid = async function() {
     var txs = selTxs();
     var n = txs.length;
     if (n === 0) return;
-    txs.forEach(function(t) { updateTransaction(t._id, { status: 'pago' }); });
     clearSel();
-    window.FidesUI.toast.success(n > 1 ? (n + ' transações marcadas como pagas') : '1 transação marcada como paga');
+    // H5: updateTransaction devolve true/false — o toast diz o que de fato salvou.
+    var res = await Promise.all(txs.map(function(t) { return updateTransaction(t._id, { status: 'pago' }); }));
+    var ok = res.filter(function(r) { return r !== false; }).length;
+    if (ok === n) {
+      window.FidesUI.toast.success(n > 1 ? (n + ' transações marcadas como pagas') : '1 transação marcada como paga');
+    } else if (ok > 0) {
+      window.FidesUI.toast.warn(ok + ' de ' + n + ' marcadas como pagas. As outras não foram salvas.');
+    }
   };
 
   const bulkDelete = async function() {

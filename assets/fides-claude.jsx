@@ -607,7 +607,8 @@ function FidesAssistant() {
         return { success: true, message: `Lancei ${fmtBRL(Math.abs(r.val))} (${r.desc}) em ${r.target.name}.` };
       }
       if (name === 'recategorizar_transacao') {
-        await updateTransaction(resolved.tx._id || resolved.tx.id, { cat: resolved.newCatId });
+        const okCat = await updateTransaction(resolved.tx._id || resolved.tx.id, { cat: resolved.newCatId });
+        if (okCat === false) return { error: 'EXECUTION_ERROR', message: 'Não consegui salvar a nova categoria.' };
         return { success: true, message: `Categoria atualizada para "${resolved.newCatLabel}".` };
       }
       if (name === 'editar_transacao') {
@@ -625,7 +626,8 @@ function FidesAssistant() {
           patch.d = patch.date.slice(8, 10) + '/' + patch.date.slice(5, 7);
         }
         if (resolved.patch.status !== undefined) patch.status = String(resolved.patch.status);
-        await updateTransaction(resolved.tx._id || resolved.tx.id, patch);
+        const okEd = await updateTransaction(resolved.tx._id || resolved.tx.id, patch);
+        if (okEd === false) return { error: 'EXECUTION_ERROR', message: 'Não consegui salvar a alteração.' };
         return { success: true, message: `Transação atualizada.` };
       }
       if (name === 'criar_categoria') {

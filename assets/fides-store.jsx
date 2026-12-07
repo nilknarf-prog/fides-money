@@ -55,7 +55,212 @@ function normalizeTx(row) {
     settled: !!row.settled,
     paidAt: row.paid_at || null,
     isTransfer: !!row.is_transfer,
+    transferGroup: row.transfer_group || null,
+    // Compromissos (Fatia 2): competência paga por esta transação.
+    commitmentId: row.commitment_id || null,
+    commitmentMonth: row.commitment_month || null,
     createdAt: row.created_at || new Date().toISOString(),
+  };
+}
+
+// commitments row → UI (Fatia 2). kind: despesa | reposicao | receita.
+function normalizeCommitment(row) {
+  return {
+    id: row.id,
+    kind: row.kind,
+    title: row.title || '',
+    amount: Number(row.amount) || 0,
+    category: row.category || null,
+    accountId: row.account_id || null,
+    toAccountId: row.to_account_id || null,
+    dueDay: Number(row.due_day) || 1,
+    startMonth: row.start_month,
+    endMonth: row.end_month || null,
+    remindDays: row.remind_days == null ? 7 : Number(row.remind_days),
+    paused: !!row.paused,
+    previousId: row.previous_id || null,
+    createdAt: row.created_at || '',
+  };
+}
+
+// ─── Compromissos: helpers puros (datas em YYYY-MM-DD, fuso do aparelho) ──
+// Fatia 1 do plano analises/compromissos-lembretes: junta, de QUALQUER mês,
+// as despesas pendentes/agendadas (fora do cartão) e as faturas em aberto,
+// com o prazo em dias até o vencimento. Compras e parcelas de cartão nunca
+// entram sozinhas: já estão na fatura. Receitas não entram.
+const COMPROMISSOS_HORIZONTE = 30;   // dias à frente (decisão 7 do casal)
+const COMPROMISSOS_LEMBRAR   = 7;    // contas e faturas avisam 7 dias antes (D5, 06/12)
+function isoDeData(dt) {
+  return `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}-${String(dt.getDate()).padStart(2, '0')}`;
+}
+function hojeLocalISO() { return isoDeData(new Date()); }
+function diasEntreISO(de, ate) {
+  const [y1, m1, d1] = de.split('-').map(Number);
+  const [y2, m2, d2] = ate.split('-').map(Number);
+  return Math.round((Date.UTC(y2, m2 - 1, d2) - Date.UTC(y1, m1 - 1, d1)) / 86400000);
+}
+function somarDiasISO(iso, n) {
+  const [y, m, d] = iso.split('-').map(Number);
+  return isoDeData(new Date(y, m - 1, d + n));
+}
+// 'YYYY-MM' + n meses
+function somarMeses(ym, n) {
+  const [y, m] = ym.split('-').map(Number);
+  const d = new Date(y, m - 1 + n, 1);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+}
+function mesesEntre(de, ate) {
+  const [y1, m1] = de.split('-').map(Number);
+  const [y2, m2] = ate.split('-').map(Number);
+  return (y2 - y1) * 12 + (m2 - m1);
+}
+// vencimento da competência: dia limitado ao último dia do mês (igual ao SQL)
+function vencimentoDoMes(ym, dia) {
+  const [y, m] = ym.split('-').map(Number);
+  const ultimo = new Date(y, m, 0).getDate();
+  return `${ym}-${String(Math.min(dia, ultimo)).padStart(2, '0')}`;
+}
+// Soma do que já foi pago/reposto por (compromisso, competência).
+function pagosPorCompetencia(transactions) {
+  const map = {};
+  (transactions || []).forEach(t => {
+    if (!t.commitmentId || !t.commitmentMonth) return;
+    const k = t.commitmentId + '|' + t.commitmentMonth;
+    const e = map[k] || (map[k] = { n: 0, soma: 0, txs: [] });
+    e.n += 1; e.soma += Math.abs(Number(t.val) || 0); e.txs.push(t);
+  });
+  return map;
+}
+function competenciaFeita(c, pago) {
+  if (!pago) return false;
+  return c.kind === 'reposicao' ? pago.soma >= c.amount - 0.005 : pago.n > 0;
+}
+// Início da cadeia "Editar a partir de agora" (previous_id) e fim declarado.
+function inicioDaCadeia(c, porId) {
+  let cur = c, guard = 0;
+  while (cur.previousId && porId[cur.previousId] && guard++ < 50) cur = porId[cur.previousId];
+  return cur.startMonth;
+}
+// Resumo de uma série (para a lista "Seus compromissos").
+function resumoSerie(c, { commitments, pagos, hojeISO }) {
+  const porId = {}; (commitments || []).forEach(x => { porId[x.id] = x; });
+  const cadeia = [c]; let cur = c, guard = 0;
+  while (cur.previousId && porId[cur.previousId] && guard++ < 50) { cur = porId[cur.previousId]; cadeia.push(cur); }
+  const inicio = cur.startMonth;
+  const nParcelas = c.endMonth ? mesesEntre(inicio, c.endMonth) + 1 : null;
+  let feitas = 0, somaPaga = 0, totalPrevisto = 0;
+  cadeia.forEach(s => {
+    const fim = s.endMonth || hojeISO.slice(0, 7);
+    for (let m = s.startMonth, i = 0; m <= fim && i < 600; m = somarMeses(m, 1), i++) {
+      const p = pagos[s.id + '|' + m];
+      if (p) somaPaga += p.soma;
+      if (competenciaFeita(s, p)) feitas += 1;
+      if (s.endMonth) totalPrevisto += s.amount;
+    }
+  });
+  // próxima ocorrência em aberto (a partir do início, sem limite de horizonte)
+  let proxima = null;
+  for (let m = c.startMonth, i = 0; i < 600; m = somarMeses(m, 1), i++) {
+    if (c.endMonth && m > c.endMonth) break;
+    if (!competenciaFeita(c, pagos[c.id + '|' + m])) { proxima = m; break; }
+  }
+  const temPagamento = cadeia.some(s => Object.keys(pagos).some(k => k.startsWith(s.id + '|')));
+  return { inicio, nParcelas, feitas, somaPaga, totalPrevisto, proxima,
+           proximaVenc: proxima ? vencimentoDoMes(proxima, c.dueDay) : null,
+           concluida: !proxima, temPagamento };
+}
+
+function vencimentoDaTx(t) {
+  if (t.date && /^\d{4}-\d{2}-\d{2}/.test(t.date)) return t.date.slice(0, 10);
+  // Mock: sem date; usa o ano/mês de t.mes e o DD/MM de t.d.
+  if (t.mes && /^\d{4}-\d{2}$/.test(t.mes) && /^\d{2}\/\d{2}$/.test(t.d || '')) {
+    return `${t.mes.slice(0, 4)}-${t.d.slice(3, 5)}-${t.d.slice(0, 2)}`;
+  }
+  return null;
+}
+function grupoDoPrazo(dias) {
+  if (dias < 0) return 'atrasado';
+  if (dias === 0) return 'hoje';
+  if (dias <= 7) return 'semana';
+  return 'adiante';
+}
+function computeCompromissos({ transactions, cardList, faturasDoCartao, hojeISO, horizonte = COMPROMISSOS_HORIZONTE, lembrar = COMPROMISSOS_LEMBRAR, commitments = [] }) {
+  const itens = [];
+  const cardIds = new Set((cardList || []).map(c => c.id));
+  (transactions || []).forEach(t => {
+    if (t.isTransfer || !(t.val < 0)) return;
+    if (t.commitmentId) return;  // já é pagamento de um compromisso (r3)
+    if (t.status !== 'pendente' && t.status !== 'agendado') return;
+    if (cardIds.has(t.acct)) return;
+    const venc = vencimentoDaTx(t);
+    if (!venc) return;
+    const dias = diasEntreISO(hojeISO, venc);
+    if (dias > horizonte) return;
+    itens.push({
+      key: 'tx:' + t._id, kind: 'tx', txId: t._id, tx: t,
+      titulo: t.desc || 'Conta', cat: t.cat, acct: t.acct, recorrente: !!t.recur,
+      valor: Math.abs(t.val), vencISO: venc, dias, grupo: grupoDoPrazo(dias), lembrar,
+    });
+  });
+  (cardList || []).forEach(card => {
+    let faturas = [];
+    try { faturas = faturasDoCartao(card.id) || []; } catch (_) { faturas = []; }
+    faturas.forEach(f => {
+      if (f.recibo || !(f.total > 0) || !f.dtVencimento) return;
+      const venc = isoDeData(f.dtVencimento);
+      const dias = diasEntreISO(hojeISO, venc);
+      if (dias > horizonte) return;
+      itens.push({
+        key: `fatura:${card.id}|${f.mesFatura}`, kind: 'fatura', cardId: card.id, mesFatura: f.mesFatura,
+        titulo: `Fatura ${card.name || 'do cartão'}`, nCompras: (f.txs || []).length,
+        fechISO: f.dtFechamento ? isoDeData(f.dtFechamento) : null, status: f.status,
+        valor: f.total, vencISO: venc, dias, grupo: grupoDoPrazo(dias), lembrar,
+      });
+    });
+  });
+  // Fatia 2: ocorrências virtuais dos compromissos (contas fixas e reposições).
+  const ateISO = somarDiasISO(hojeISO, horizonte);
+  const mesAte = ateISO.slice(0, 7);
+  const pagos = pagosPorCompetencia(transactions);
+  const porId = {}; (commitments || []).forEach(c => { porId[c.id] = c; });
+  (commitments || []).forEach(c => {
+    if (c.paused || (c.kind !== 'despesa' && c.kind !== 'reposicao') || !c.startMonth) return;
+    const fim = c.endMonth && c.endMonth < mesAte ? c.endMonth : mesAte;
+    const inicioCadeia = inicioDaCadeia(c, porId);
+    const nParcelas = c.endMonth ? mesesEntre(inicioCadeia, c.endMonth) + 1 : null;
+    for (let m = c.startMonth, i = 0; m <= fim && i < 600; m = somarMeses(m, 1), i++) {
+      const venc = vencimentoDoMes(m, c.dueDay);
+      const dias = diasEntreISO(hojeISO, venc);
+      if (dias > horizonte) continue;
+      const pago = pagos[c.id + '|' + m];
+      if (competenciaFeita(c, pago)) continue;
+      const soma = pago ? pago.soma : 0;
+      const repor = c.kind === 'reposicao';
+      itens.push({
+        key: `cmt:${c.id}|${m}`, kind: repor ? 'reposicao' : 'conta',
+        commitment: c, commitmentId: c.id, month: m,
+        titulo: c.title, cat: repor ? 'transferencia' : (c.category || 'outros'),
+        acct: c.accountId, toAcct: c.toAccountId,
+        valor: repor ? Math.max(0, c.amount - soma) : c.amount, valorCheio: c.amount,
+        soma, parcial: repor && soma > 0,
+        parcela: nParcelas ? mesesEntre(inicioCadeia, m) + 1 : null, nParcelas,
+        vencISO: venc, dias, grupo: grupoDoPrazo(dias), lembrar: c.remindDays,
+      });
+    }
+  });
+
+  itens.sort((a, b) => a.vencISO.localeCompare(b.vencISO) || b.valor - a.valor);
+  const avisos = itens.filter(i => i.dias <= i.lembrar);
+  const soma = (arr) => arr.reduce((s, i) => s + i.valor, 0);
+  return {
+    hojeISO, ateISO,
+    itens, avisos, nAvisos: avisos.length, pagos,
+    totalSai: soma(itens.filter(i => i.kind !== 'reposicao')),
+    totalCofre: soma(itens.filter(i => i.kind === 'reposicao')),
+    nAtrasados: itens.filter(i => i.grupo === 'atrasado').length,
+    totalAtrasado: soma(itens.filter(i => i.grupo === 'atrasado')),
+    totalSemana: soma(itens.filter(i => i.dias >= 0 && i.dias <= 7)),
+    total: soma(itens),
   };
 }
 
@@ -268,6 +473,10 @@ function FidesProvider({ children }) {
   // de pagamento cai no fluxo antigo (selecionar compras).
   const [cardInvoices, setCardInvoices] = React.useState({});
   const [cardInvoicesReady, setCardInvoicesReady] = React.useState(false);
+  // Compromissos (Fatia 2). commitmentsReady=false enquanto a tabela não
+  // existir no banco: a aba mostra só pendentes e faturas (Fatia 1).
+  const [commitments, setCommitments] = React.useState([]);
+  const [commitmentsReady, setCommitmentsReady] = React.useState(false);
 
   const [categories, setCategories]           = React.useState(() => ({ ...CATEGORIES, ...SYSTEM_CATEGORIES }));
   const [plannedOverrides, setPlannedOverrides] = React.useState({});
@@ -401,6 +610,12 @@ function FidesProvider({ children }) {
           console.warn('[Fides] card_invoices indisponível:', invRes.error.message);
         }
       } catch (e) { setCardInvoicesReady(false); console.warn('[Fides] card_invoices:', e && e.message); }
+      // commitments isolado: sem a tabela (SQL da Fatia 2 não aplicado), segue a Fatia 1.
+      try {
+        const cmtRes = await window.fidesDb.from('commitments').select('*').eq('user_id', uid).order('created_at');
+        if (!cmtRes.error) { setCommitments((cmtRes.data || []).map(normalizeCommitment)); setCommitmentsReady(true); }
+        else { setCommitmentsReady(false); console.warn('[Fides] commitments indisponível:', cmtRes.error.message); }
+      } catch (e) { setCommitmentsReady(false); console.warn('[Fides] commitments:', e && e.message); }
       if (txRes.error)   console.error('[Fides] Erro transações:',  txRes.error.message);
       if (acctRes.error) console.error('[Fides] Erro contas:',      acctRes.error.message);
       if (cardRes.error) console.error('[Fides] Erro cartões:',     cardRes.error.message);
@@ -449,7 +664,7 @@ function FidesProvider({ children }) {
     setTransactions(TRANSACTIONS.slice().map((t, i) => ({ ...t, _id: t._id ?? `tx-${i}` })));
     setAccounts(ACCOUNTS.slice());
     setCards(CARDS.slice());
-    setGoals(METAS.slice()); setGoalLinks([]); setCardInvoices({}); setCardInvoicesReady(false);
+    setGoals(METAS.slice()); setGoalLinks([]); setCardInvoices({}); setCardInvoicesReady(false); setCommitments([]); setCommitmentsReady(false);
     setUserName('');
     setUserEmail('');
     setUserPlan('free');
@@ -471,7 +686,7 @@ function FidesProvider({ children }) {
         loadedUidRef.current = user.id;
         setMode('live');
         setUserEmail(user.email || '');
-        setTransactions([]); setAccounts([]); setCards([]); setGoals([]); setGoalLinks([]); setCardInvoices({}); setCardInvoicesReady(false);
+        setTransactions([]); setAccounts([]); setCards([]); setGoals([]); setGoalLinks([]); setCardInvoices({}); setCardInvoicesReady(false); setCommitments([]); setCommitmentsReady(false);
         refreshData(user.id);
         try {
           const { data: profile } = await window.fidesDb.from('profiles').select('name, group_targets, plan').eq('id', user.id).single();
@@ -507,7 +722,7 @@ function FidesProvider({ children }) {
           loadedUidRef.current = user.id;
           setMode('live');
           setUserEmail(user.email || '');
-          setTransactions([]); setAccounts([]); setCards([]); setGoals([]); setGoalLinks([]); setCardInvoices({}); setCardInvoicesReady(false);
+          setTransactions([]); setAccounts([]); setCards([]); setGoals([]); setGoalLinks([]); setCardInvoices({}); setCardInvoicesReady(false); setCommitments([]); setCommitmentsReady(false);
           refreshData(user.id);
           (async () => {
             try {
@@ -550,7 +765,7 @@ function FidesProvider({ children }) {
     loadedUidRef.current = user.id;
     setMode('live');
     setUserEmail(user.email || '');
-    setTransactions([]); setAccounts([]); setCards([]); setGoals([]); setGoalLinks([]); setCardInvoices({}); setCardInvoicesReady(false);
+    setTransactions([]); setAccounts([]); setCards([]); setGoals([]); setGoalLinks([]); setCardInvoices({}); setCardInvoicesReady(false); setCommitments([]); setCommitmentsReady(false);
     refreshData(user.id);
     try {
       const { data: profile } = await window.fidesDb.from('profiles').select('name, group_targets, plan').eq('id', user.id).single();
@@ -681,10 +896,12 @@ function FidesProvider({ children }) {
       } catch (err) {
         console.error('[Fides] updateTransaction:', err.message);
         avisarErroFatura(err, 'Não foi possível salvar o lançamento.');
+        return false;
       }
-      return;
+      return true;
     }
     setTransactions(prev => prev.map(t => t._id === id ? { ...t, ...patch } : t));
+    return true;
   }, [mode, userId, refreshData, cards]);
 
   // Erros da fatura paga pelo valor pago (trigger/RPC) viram Toast legível.
@@ -796,6 +1013,168 @@ function FidesProvider({ children }) {
       console.error('[Fides] incluirComprasTardias:', err && err.message);
       return { ok: false, code: 'ERRO' };
     }
+  }, [mode, userId, refreshData]);
+
+  // ─── Compromissos (Fatia 2) ───────────────────────────────────
+  // Escrita do vínculo só pelas RPCs (pay/link/unlink/edit_commitment_from).
+  // Criar, encerrar e excluir vão direto na tabela (RLS do próprio usuário).
+  // Todas devolvem { ok, data } ou { ok:false, code } — a tela traduz o code.
+  function codigoErro(err) {
+    const msg = String((err && (err.message || err.details)) || '');
+    const m = msg.match(/[A-Z][A-Z_]{3,}/);
+    if (err && (err.code === '42P01' || err.code === 'PGRST202' || err.code === 'PGRST205' || /does not exist|schema cache/i.test(msg))) return 'SEM_SQL';
+    return m ? m[0] : (msg || 'ERRO');
+  }
+  function commitmentToRow(c) {
+    return {
+      kind: c.kind, title: String(c.title || '').trim(), amount: Number(c.amount),
+      category: c.kind === 'reposicao' ? null : (c.category || null),
+      account_id: c.accountId || null, to_account_id: c.kind === 'reposicao' ? (c.toAccountId || null) : null,
+      due_day: Number(c.dueDay), start_month: c.startMonth, end_month: c.endMonth || null,
+      remind_days: Number(c.remindDays),
+    };
+  }
+  const mockTxPagamento = (c, month, valor, acct) => {
+    const repor = c.kind === 'reposicao';
+    const data = repor ? hojeLocalISO() : vencimentoDoMes(month, c.dueDay);
+    const base = { d: data.slice(8, 10) + '/' + data.slice(5, 7), date: data, mes: repor ? data.slice(0, 7) : month, status: 'pago' };
+    if (!repor) return [{ ...base, _id: 'cp' + Date.now() + Math.random().toString(36).slice(2, 7), desc: c.title, cat: c.category || 'outros', acct, val: -valor, commitmentId: c.id, commitmentMonth: month }];
+    const g = 'cg' + Date.now() + Math.random().toString(36).slice(2, 7);
+    return [
+      { ...base, _id: g + 'a', desc: c.title, cat: 'transferencia', acct, val: -valor, isTransfer: true, transferGroup: g, commitmentId: c.id, commitmentMonth: month },
+      { ...base, _id: g + 'b', desc: c.title, cat: 'transferencia', acct: c.toAccountId, val: valor, isTransfer: true, transferGroup: g },
+    ];
+  };
+
+  const addCommitment = React.useCallback(async (c) => {
+    if (mode === 'live' && userId) {
+      try {
+        const { data, error } = await window.fidesDb.from('commitments')
+          .insert({ ...commitmentToRow(c), user_id: userId }).select('*').single();
+        if (error) throw error;
+        await refreshData(userId);
+        return { ok: true, data: normalizeCommitment(data) };
+      } catch (err) { console.error('[Fides] addCommitment:', err.message); return { ok: false, code: codigoErro(err) }; }
+    }
+    const novo = { ...c, id: 'cm' + Date.now() + Math.random().toString(36).slice(2, 7), previousId: null, paused: false };
+    setCommitments(prev => [...prev, novo]);
+    return { ok: true, data: novo };
+  }, [mode, userId, refreshData]);
+
+  // Só campos que não mexem em pagamentos (ex.: Encerrar = end_month).
+  const updateCommitment = React.useCallback(async (id, patch) => {
+    if (mode === 'live' && userId) {
+      try {
+        const row = {};
+        if ('endMonth' in patch) row.end_month = patch.endMonth || null;
+        if ('paused' in patch) row.paused = !!patch.paused;
+        row.updated_at = new Date().toISOString();
+        const { error } = await window.fidesDb.from('commitments').update(row).eq('id', id).eq('user_id', userId);
+        if (error) throw error;
+        await refreshData(userId);
+        return { ok: true };
+      } catch (err) { console.error('[Fides] updateCommitment:', err.message); return { ok: false, code: codigoErro(err) }; }
+    }
+    setCommitments(prev => prev.map(c => c.id === id ? { ...c, ...patch } : c));
+    return { ok: true };
+  }, [mode, userId, refreshData]);
+
+  const deleteCommitment = React.useCallback(async (id) => {
+    if (mode === 'live' && userId) {
+      try {
+        const { error } = await window.fidesDb.from('commitments').delete().eq('id', id).eq('user_id', userId);
+        if (error) throw error;
+        await refreshData(userId);
+        return { ok: true };
+      } catch (err) { console.error('[Fides] deleteCommitment:', err.message); return { ok: false, code: codigoErro(err) }; }
+    }
+    setCommitments(prev => prev.filter(c => c.id !== id));
+    return { ok: true };
+  }, [mode, userId, refreshData]);
+
+  const payCommitment = React.useCallback(async ({ id, month, valor, accountId, complemento } = {}) => {
+    if (mode === 'live' && userId) {
+      try {
+        const { data, error } = await window.fidesDb.rpc('pay_commitment', {
+          p_commitment_id: id, p_month: month,
+          p_value: valor != null ? Number(valor) : null,
+          p_account_id: accountId || null, p_complemento: !!complemento,
+        });
+        if (error) throw error;
+        await refreshData(userId);
+        return { ok: true, data };
+      } catch (err) { console.error('[Fides] payCommitment:', err.message); return { ok: false, code: codigoErro(err) }; }
+    }
+    const c = commitments.find(x => x.id === id);
+    if (!c) return { ok: false, code: 'COMPROMISSO' };
+    const txs = mockTxPagamento(c, month, Number(valor) || c.amount, accountId || c.accountId);
+    setTransactions(prev => [...txs, ...prev]);
+    return { ok: true, data: { tx: txs[0]._id } };
+  }, [mode, userId, refreshData, commitments]);
+
+  // Desfazer um pagamento = apagar a transação (o par da transferência vai junto).
+  const undoCommitmentPayment = React.useCallback(async (txId) => {
+    if (mode === 'live' && userId) {
+      try {
+        const { error } = await window.fidesDb.rpc('delete_transaction', { p_tx_id: txId });
+        if (error) throw error;
+        await refreshData(userId);
+        return { ok: true };
+      } catch (err) { console.error('[Fides] undoCommitmentPayment:', err.message); return { ok: false, code: codigoErro(err) }; }
+    }
+    setTransactions(prev => {
+      const t = prev.find(x => x._id === txId);
+      return prev.filter(x => x._id !== txId && !(t && t.transferGroup && x.transferGroup === t.transferGroup));
+    });
+    return { ok: true };
+  }, [mode, userId, refreshData]);
+
+  const linkCommitmentPayment = React.useCallback(async ({ txId, id, month, complemento } = {}) => {
+    if (mode === 'live' && userId) {
+      try {
+        const { data, error } = await window.fidesDb.rpc('link_commitment_payment', {
+          p_tx_id: txId, p_commitment_id: id, p_month: month, p_complemento: !!complemento,
+        });
+        if (error) throw error;
+        await refreshData(userId);
+        return { ok: true, data };
+      } catch (err) { console.error('[Fides] linkCommitmentPayment:', err.message); return { ok: false, code: codigoErro(err) }; }
+    }
+    setTransactions(prev => prev.map(t => t._id === txId ? { ...t, commitmentId: id, commitmentMonth: month } : t));
+    return { ok: true };
+  }, [mode, userId, refreshData]);
+
+  const unlinkCommitmentPayment = React.useCallback(async (txId) => {
+    if (mode === 'live' && userId) {
+      try {
+        const { error } = await window.fidesDb.rpc('unlink_commitment_payment', { p_tx_id: txId });
+        if (error) throw error;
+        await refreshData(userId);
+        return { ok: true };
+      } catch (err) { console.error('[Fides] unlinkCommitmentPayment:', err.message); return { ok: false, code: codigoErro(err) }; }
+    }
+    setTransactions(prev => prev.map(t => t._id === txId ? { ...t, commitmentId: null, commitmentMonth: null } : t));
+    return { ok: true };
+  }, [mode, userId, refreshData]);
+
+  const editCommitmentFrom = React.useCallback(async (id, c, incluirAtrasadas) => {
+    if (mode === 'live' && userId) {
+      try {
+        const row = commitmentToRow(c);
+        const { data, error } = await window.fidesDb.rpc('edit_commitment_from', {
+          p_commitment_id: id, p_title: row.title, p_amount: row.amount, p_due_day: row.due_day,
+          p_account_id: row.account_id, p_to_account_id: row.to_account_id, p_category: row.category,
+          p_remind_days: row.remind_days, p_end_month: row.end_month,
+          p_incluir_atrasadas: !!incluirAtrasadas,
+        });
+        if (error) throw error;
+        await refreshData(userId);
+        return { ok: true, data };
+      } catch (err) { console.error('[Fides] editCommitmentFrom:', err.message); return { ok: false, code: codigoErro(err) }; }
+    }
+    // demo: edita no lugar
+    setCommitments(prev => prev.map(x => x.id === id ? { ...x, ...c, kind: x.kind, startMonth: x.startMonth } : x));
+    return { ok: true, data: { id, nova_serie: false } };
   }, [mode, userId, refreshData]);
 
   // transferFunds: movimentação entre contas (sem trava de saldo — permite negativo)
@@ -1441,7 +1820,7 @@ function FidesProvider({ children }) {
   const virtualRecurringRevenue = React.useMemo(() => {
     const recurTemplates = {};
     transactions.forEach(t => {
-      if (t.recur === 'mensal' && t.val > 0 && !t.isTransfer && !t._isVirtual) {
+      if (t.recur === 'mensal' && t.val > 0 && !t.isTransfer && !t._isVirtual && !t.commitmentId) {
         const key = (t.desc || '').toLowerCase().trim();
         if (!key) return;
         if (!recurTemplates[key] || t.mes > recurTemplates[key].mes) {
@@ -1742,6 +2121,24 @@ function FidesProvider({ children }) {
     && accounts.length === 0
     && cards.length === 0;
 
+  // ─── Compromissos (Fatia 1): pendentes + faturas de qualquer mês ──
+  // "Hoje" no fuso do aparelho; atualiza na virada do dia (intervalo de 1 min
+  // e ao voltar para a aba), para "vence hoje" não ficar errado após 0h.
+  const [diaHoje, setDiaHoje] = React.useState(() => hojeLocalISO());
+  React.useEffect(() => {
+    const tick = () => { const h = hojeLocalISO(); setDiaHoje(p => (p === h ? p : h)); };
+    const iv = setInterval(tick, 60000);
+    document.addEventListener('visibilitychange', tick);
+    return () => { clearInterval(iv); document.removeEventListener('visibilitychange', tick); };
+  }, []);
+  const compromissos = React.useMemo(() => computeCompromissos({
+    transactions,
+    cardList: mode === 'live' ? cards : CARDS,
+    faturasDoCartao,
+    hojeISO: diaHoje,
+    commitments,
+  }), [transactions, cards, mode, faturasDoCartao, diaHoje, commitments]);
+
   // ─── Context value ────────────────────────────────────────────
 
   const value = {
@@ -1782,6 +2179,9 @@ function FidesProvider({ children }) {
     monthTransactions, prevMonthTransactions, virtualRecurringRevenue,
     spendByCategory, budgetGroups, faturasPorCartao, faturaAbertaPorCartao, faturasDoCartao, faturasDoCartaoCompleto,
     cardInvoices, cardInvoicesReady, payCartaoFaturaReal, undoCartaoFatura, incluirComprasTardias,
+    compromissos, commitments, commitmentsReady: mode === 'live' ? commitmentsReady : true,
+    addCommitment, updateCommitment, deleteCommitment, payCommitment, undoCommitmentPayment,
+    linkCommitmentPayment, unlinkCommitmentPayment, editCommitmentFrom,
     // Range analytics (TX-03/TX-04 foundation)
     spendByCategoryRange, rangeTransactions,
     // UI toggles
@@ -1840,6 +2240,12 @@ function useFides() {
     payCartaoFaturaReal: async () => ({ ok: false }), undoCartaoFatura: async () => ({ ok: false }),
     incluirComprasTardias: async () => ({ ok: false }),
     virtualRecurringRevenue: [],
+    compromissos: computeCompromissos({ transactions: TRANSACTIONS, cardList: CARDS, faturasDoCartao: () => [], hojeISO: hojeLocalISO() }),
+    commitments: [], commitmentsReady: false,
+    addCommitment: async () => ({ ok: false }), updateCommitment: async () => ({ ok: false }), deleteCommitment: async () => ({ ok: false }),
+    payCommitment: async () => ({ ok: false }), undoCommitmentPayment: async () => ({ ok: false }),
+    linkCommitmentPayment: async () => ({ ok: false }), unlinkCommitmentPayment: async () => ({ ok: false }),
+    editCommitmentFrom: async () => ({ ok: false }),
     spendByCategoryRange: () => [],
     rangeTransactions: () => [],
     openCategoryModal: () => {}, closeCategoryModal: () => {},
@@ -2110,4 +2516,6 @@ Object.assign(window, {
   CategoryAvatar, CategoriaModal, CATEGORY_TINTS,
   MoveCatDropdown,
   acctTypeLabel, acctTypeSummary, acctPurpose, isReserva, isLivre, computeBalances, sortLivresPrimeiro,
+  computeCompromissos, hojeLocalISO, diasEntreISO,
+  somarMeses, mesesEntre, vencimentoDoMes, resumoSerie, somarDiasISO,
 });

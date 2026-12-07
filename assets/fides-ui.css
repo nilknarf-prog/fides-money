@@ -61,6 +61,19 @@
 }
 
 .fui-toast-close:active { background: rgba(0, 0, 0, 0.06); }
+.fui-toast-action {
+  flex: 0 0 auto;
+  min-height: 36px;
+  padding: 0 12px;
+  border: 1px solid currentColor;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+.fui-toast-action:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 
 /* ===== Confirm Dialog ===== */
 .fui-dialog-backdrop {
