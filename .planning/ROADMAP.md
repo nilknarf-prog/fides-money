@@ -525,6 +525,17 @@ Plans:
 | 14 - IA-4 Bot WhatsApp | 3/7 | In Progress|  |
 | 15 - UI Polish (Favicon) | 0/? | Not started | - |
 | 16 - Painel admin/backoffice | 4/4 | Complete    | 2026-07-17 |
+| 18 - Compromissos e lembretes | 0/3 | In Progress (18-01 em PR) |  |
+
+### Phase 18: Compromissos e lembretes
+
+**Goal:** Lista única de "Compromissos" (contas a pagar e reposições ao cofre, fixas ou por N meses, mais faturas e pendentes existentes) na aba que era "Dívidas", com avisos no app (sininho que olha para a frente, Dashboard, cofre/meta). Plano aprovado 9,53 em 2026-12-07 (`/mnt/project-files/analises/compromissos-lembretes/`); absorve a trilha "A pagar" (A1/A3) da análise do casal.
+**Depends on:** E3 + E4 (virada de ano) têm prioridade (D12); 18-02 exige database-reviewer + security-reviewer.
+**Plans:** 3 plans
+
+- [~] 18-01 — Fatia 1: H5 + seletor + `AvisosBell` + aba Compromissos (sem banco) — em revisão (PR)
+- [ ] 18-02 — Fatia 2: tabela `commitments` + RPCs + criação/repor/Já fiz (banco)
+- [ ] 18-03 — Fatia 3: bloco no Dashboard + card no cofre/meta
 
 ### Phase 15: UI Polish (Favicon)
 

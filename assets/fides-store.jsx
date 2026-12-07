@@ -59,6 +59,86 @@ function normalizeTx(row) {
   };
 }
 
+// ─── Compromissos: helpers puros (datas em YYYY-MM-DD, fuso do aparelho) ──
+// Fatia 1 do plano analises/compromissos-lembretes: junta, de QUALQUER mês,
+// as despesas pendentes/agendadas (fora do cartão) e as faturas em aberto,
+// com o prazo em dias até o vencimento. Compras e parcelas de cartão nunca
+// entram sozinhas: já estão na fatura. Receitas não entram.
+const COMPROMISSOS_HORIZONTE = 30;   // dias à frente (decisão 7 do casal)
+const COMPROMISSOS_LEMBRAR   = 7;    // contas e faturas avisam 7 dias antes (D5, 06/12)
+function isoDeData(dt) {
+  return `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}-${String(dt.getDate()).padStart(2, '0')}`;
+}
+function hojeLocalISO() { return isoDeData(new Date()); }
+function diasEntreISO(de, ate) {
+  const [y1, m1, d1] = de.split('-').map(Number);
+  const [y2, m2, d2] = ate.split('-').map(Number);
+  return Math.round((Date.UTC(y2, m2 - 1, d2) - Date.UTC(y1, m1 - 1, d1)) / 86400000);
+}
+function somarDiasISO(iso, n) {
+  const [y, m, d] = iso.split('-').map(Number);
+  return isoDeData(new Date(y, m - 1, d + n));
+}
+function vencimentoDaTx(t) {
+  if (t.date && /^\d{4}-\d{2}-\d{2}/.test(t.date)) return t.date.slice(0, 10);
+  // Mock: sem date; usa o ano/mês de t.mes e o DD/MM de t.d.
+  if (t.mes && /^\d{4}-\d{2}$/.test(t.mes) && /^\d{2}\/\d{2}$/.test(t.d || '')) {
+    return `${t.mes.slice(0, 4)}-${t.d.slice(3, 5)}-${t.d.slice(0, 2)}`;
+  }
+  return null;
+}
+function grupoDoPrazo(dias) {
+  if (dias < 0) return 'atrasado';
+  if (dias === 0) return 'hoje';
+  if (dias <= 7) return 'semana';
+  return 'adiante';
+}
+function computeCompromissos({ transactions, cardList, faturasDoCartao, hojeISO, horizonte = COMPROMISSOS_HORIZONTE, lembrar = COMPROMISSOS_LEMBRAR }) {
+  const itens = [];
+  const cardIds = new Set((cardList || []).map(c => c.id));
+  (transactions || []).forEach(t => {
+    if (t.isTransfer || !(t.val < 0)) return;
+    if (t.status !== 'pendente' && t.status !== 'agendado') return;
+    if (cardIds.has(t.acct)) return;
+    const venc = vencimentoDaTx(t);
+    if (!venc) return;
+    const dias = diasEntreISO(hojeISO, venc);
+    if (dias > horizonte) return;
+    itens.push({
+      key: 'tx:' + t._id, kind: 'tx', txId: t._id, tx: t,
+      titulo: t.desc || 'Conta', cat: t.cat, acct: t.acct, recorrente: !!t.recur,
+      valor: Math.abs(t.val), vencISO: venc, dias, grupo: grupoDoPrazo(dias), lembrar,
+    });
+  });
+  (cardList || []).forEach(card => {
+    let faturas = [];
+    try { faturas = faturasDoCartao(card.id) || []; } catch (_) { faturas = []; }
+    faturas.forEach(f => {
+      if (f.recibo || !(f.total > 0) || !f.dtVencimento) return;
+      const venc = isoDeData(f.dtVencimento);
+      const dias = diasEntreISO(hojeISO, venc);
+      if (dias > horizonte) return;
+      itens.push({
+        key: `fatura:${card.id}|${f.mesFatura}`, kind: 'fatura', cardId: card.id, mesFatura: f.mesFatura,
+        titulo: `Fatura ${card.name || 'do cartão'}`, nCompras: (f.txs || []).length,
+        fechISO: f.dtFechamento ? isoDeData(f.dtFechamento) : null, status: f.status,
+        valor: f.total, vencISO: venc, dias, grupo: grupoDoPrazo(dias), lembrar,
+      });
+    });
+  });
+  itens.sort((a, b) => a.vencISO.localeCompare(b.vencISO) || b.valor - a.valor);
+  const avisos = itens.filter(i => i.dias <= i.lembrar);
+  const soma = (arr) => arr.reduce((s, i) => s + i.valor, 0);
+  return {
+    hojeISO, ateISO: somarDiasISO(hojeISO, horizonte),
+    itens, avisos, nAvisos: avisos.length,
+    nAtrasados: itens.filter(i => i.grupo === 'atrasado').length,
+    totalAtrasado: soma(itens.filter(i => i.grupo === 'atrasado')),
+    totalSemana: soma(itens.filter(i => i.dias >= 0 && i.dias <= 7)),
+    total: soma(itens),
+  };
+}
+
 // Valor manual de essenciais guardado só neste aparelho (PR #10). Usado no
 // modo mock e enquanto a coluna profiles.essenciais_mes não existir.
 const ESS_LOCAL_KEY = 'fides:essenciais-mes';
@@ -681,10 +761,12 @@ function FidesProvider({ children }) {
       } catch (err) {
         console.error('[Fides] updateTransaction:', err.message);
         avisarErroFatura(err, 'Não foi possível salvar o lançamento.');
+        return false;
       }
-      return;
+      return true;
     }
     setTransactions(prev => prev.map(t => t._id === id ? { ...t, ...patch } : t));
+    return true;
   }, [mode, userId, refreshData, cards]);
 
   // Erros da fatura paga pelo valor pago (trigger/RPC) viram Toast legível.
@@ -1742,6 +1824,23 @@ function FidesProvider({ children }) {
     && accounts.length === 0
     && cards.length === 0;
 
+  // ─── Compromissos (Fatia 1): pendentes + faturas de qualquer mês ──
+  // "Hoje" no fuso do aparelho; atualiza na virada do dia (intervalo de 1 min
+  // e ao voltar para a aba), para "vence hoje" não ficar errado após 0h.
+  const [diaHoje, setDiaHoje] = React.useState(() => hojeLocalISO());
+  React.useEffect(() => {
+    const tick = () => { const h = hojeLocalISO(); setDiaHoje(p => (p === h ? p : h)); };
+    const iv = setInterval(tick, 60000);
+    document.addEventListener('visibilitychange', tick);
+    return () => { clearInterval(iv); document.removeEventListener('visibilitychange', tick); };
+  }, []);
+  const compromissos = React.useMemo(() => computeCompromissos({
+    transactions,
+    cardList: mode === 'live' ? cards : CARDS,
+    faturasDoCartao,
+    hojeISO: diaHoje,
+  }), [transactions, cards, mode, faturasDoCartao, diaHoje]);
+
   // ─── Context value ────────────────────────────────────────────
 
   const value = {
@@ -1782,6 +1881,7 @@ function FidesProvider({ children }) {
     monthTransactions, prevMonthTransactions, virtualRecurringRevenue,
     spendByCategory, budgetGroups, faturasPorCartao, faturaAbertaPorCartao, faturasDoCartao, faturasDoCartaoCompleto,
     cardInvoices, cardInvoicesReady, payCartaoFaturaReal, undoCartaoFatura, incluirComprasTardias,
+    compromissos,
     // Range analytics (TX-03/TX-04 foundation)
     spendByCategoryRange, rangeTransactions,
     // UI toggles
@@ -1840,6 +1940,7 @@ function useFides() {
     payCartaoFaturaReal: async () => ({ ok: false }), undoCartaoFatura: async () => ({ ok: false }),
     incluirComprasTardias: async () => ({ ok: false }),
     virtualRecurringRevenue: [],
+    compromissos: computeCompromissos({ transactions: TRANSACTIONS, cardList: CARDS, faturasDoCartao: () => [], hojeISO: hojeLocalISO() }),
     spendByCategoryRange: () => [],
     rangeTransactions: () => [],
     openCategoryModal: () => {}, closeCategoryModal: () => {},
@@ -2110,4 +2211,5 @@ Object.assign(window, {
   CategoryAvatar, CategoriaModal, CATEGORY_TINTS,
   MoveCatDropdown,
   acctTypeLabel, acctTypeSummary, acctPurpose, isReserva, isLivre, computeBalances, sortLivresPrimeiro,
+  computeCompromissos, hojeLocalISO, diasEntreISO,
 });
