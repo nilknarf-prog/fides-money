@@ -9,7 +9,10 @@
 .cmp-ver-todos:focus-visible,
 .cmp-acao:focus-visible,
 .cmp-sec-btn:focus-visible,
-.cmp-antigos:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.cmp-antigos:focus-visible,
+.cmp-mais-btn:focus-visible,
+.cmp-menu-item:focus-visible,
+.cmp-cand:focus-within { outline: 2px solid var(--accent); outline-offset: 2px; }
 @media (max-width: 768px) {
   .fds-studio .cmp-bell-btn { width: 44px; height: 44px; }
 }
@@ -129,4 +132,73 @@
   .cmp-row-body { grid-area: body; }
   .cmp-row-r    { grid-area: r; }
   .cmp-acao     { grid-area: acao; justify-self: end; }
+  .cmp-row-acoes { grid-area: acao; justify-self: end; }
+  .cmp-row-acoes .cmp-acao { grid-area: auto; }
+  .cmp-topo { justify-content: stretch; }
+  .cmp-novo { flex: 1; }
+}
+
+/* ─── Fatia 2: compromissos com banco ─────────────────────────────── */
+.cmp-av-cofre { background: var(--warn-soft, #FFF4E0); color: var(--warn); }
+.cmp-row-acoes { display: flex; align-items: center; gap: 4px; flex: none; }
+.cmp-acao-cofre { background: var(--warn); }
+.cmp-acao-cofre:hover { background: var(--warn); filter: brightness(.95); }
+.cmp-mais-btn {
+  width: 44px; height: 44px; flex: none; border: 0; border-radius: 50%;
+  background: transparent; color: var(--ink-3); cursor: pointer;
+  display: inline-flex; align-items: center; justify-content: center;
+}
+.cmp-mais-btn:hover { background: var(--card-soft); color: var(--ink); }
+
+.cmp-topo { display: flex; justify-content: flex-end; margin: 14px 0 10px; }
+.cmp-novo { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 44px; }
+.cmp-series { margin-top: 14px; }
+
+.cmp-modal .fds-modal-body { gap: 12px; }
+.cmp-seg-4 { grid-template-columns: repeat(4, 1fr); }
+.cmp-previa {
+  padding: 9px 12px; border-radius: 10px; background: var(--card-soft);
+  font-family: var(--font-mono); font-size: 12px; color: var(--ink-2);
+}
+.cmp-sheet-sub { margin: 0; font-size: 13px; color: var(--ink-3); line-height: 1.5; }
+.cmp-sheet-sub strong { color: var(--ink); }
+.cmp-nota-form { font-size: 12.5px; color: var(--ink-3); line-height: 1.45; }
+.cmp-nota-form.cmp-tone-warn { color: var(--warn); }
+.cmp-erro { font-size: 12.5px; color: var(--bad); }
+.cmp-foot { display: flex; justify-content: flex-end; gap: 8px; padding: 0; }
+.cmp-foot button { min-height: 44px; }
+.cmp-check { display: flex; align-items: center; gap: 8px; margin-top: 8px; min-height: 44px; color: var(--ink-2); }
+.cmp-check input { width: 18px; height: 18px; }
+
+.cmp-cands { display: flex; flex-direction: column; max-height: min(46vh, 360px); overflow-y: auto;
+  border: 1px solid var(--border); border-radius: 12px; }
+.cmp-cand { display: flex; align-items: center; gap: 10px; min-height: 52px; padding: 8px 12px; cursor: pointer; }
+.cmp-cand + .cmp-cand { border-top: 1px solid var(--border); }
+.cmp-cand.on { background: var(--card-soft); }
+.cmp-cand input { width: 18px; height: 18px; flex: none; }
+.cmp-cand-body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+.cmp-cand-t { font-size: 13.5px; font-weight: 600; color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cmp-cand-s { font-size: 12px; color: var(--ink-3); }
+
+.cmp-menu { gap: 6px; }
+.cmp-menu-item {
+  display: flex; align-items: flex-start; gap: 12px; width: 100%; min-height: 52px;
+  padding: 10px 12px; border: 1px solid var(--border); border-radius: 12px;
+  background: var(--card); color: var(--ink); font: inherit; text-align: left; cursor: pointer;
+}
+.cmp-menu-item:hover { background: var(--card-soft); }
+.cmp-menu-item:disabled { opacity: .5; cursor: default; }
+.cmp-menu-item svg { flex: none; margin-top: 2px; color: var(--ink-3); }
+.cmp-menu-item span { display: flex; flex-direction: column; gap: 2px; }
+.cmp-menu-item b { font-size: 13.5px; }
+.cmp-menu-item small { font-size: 12px; color: var(--ink-3); }
+.cmp-menu-bad b, .cmp-menu-bad svg { color: var(--bad); }
+.cmp-btn-bad { background: var(--bad) !important; }
+@media (max-width: 560px) {
+  .cmp-series .cmp-row {
+    grid-template-columns: auto minmax(0, 1fr) auto auto;
+    grid-template-areas: "av body r acao";
+    align-items: start;
+  }
+  .cmp-series .cmp-row-acoes { align-self: center; }
 }
