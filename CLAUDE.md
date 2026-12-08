@@ -21,6 +21,18 @@ Instruções para o Claude Code neste repositório. Estas regras têm precedênc
 
 Se tiver que escolher UM orquestrador: **GSD** (o projeto inteiro já está modelado nele).
 
+## Padrão de trabalho em equipe — OBRIGATÓRIO em todo pedido
+
+Regra do dono (07/12/2026), detalhada em `docs/processo/PADRAO-EQUIPE.md`. Seguir quase à risca:
+
+1. Especialistas de cada área necessária (ex.: Números, Frontend/UX, Produto, Banco) analisam **separadamente**, cada um com seu parecer.
+2. O orquestrador consolida um plano (divergências resolvidas, fases, decisões do dono com recomendação).
+3. Um **manager** avalia cada especialista e o plano (critérios C1–C6). **Aprovado só com média ≥ 9,5 e nenhum critério < 9**; senão, nova rodada.
+4. **Mockups visuais** das telas que mudam.
+5. Só então o plano vai ao dono, que dá a palavra final. **Nada de código, commit, PR ou escrita no banco antes do ok dele.**
+6. Cada trabalho ganha um relatório em `docs/relatorios/` (quem fez o quê, notas, decisões) e um `equipe-e-contribuicoes.md` na pasta privada da análise.
+7. **Repositório público:** nenhum valor financeiro real do dono em código, commits, PRs, capturas, `.planning/` ou relatórios.
+
 ## Segurança — caminhos sensíveis
 
 Ao tocar em `api/` ou `supabase/`, rode revisão de segurança antes de commitar (auth, RLS, RPCs `pay_card_invoice`/`transfer_funds`, chaves/env, superfície do assistente IA). Um hook em `.claude/settings.json` injeta lembrete automático nesses paths.
