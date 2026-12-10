@@ -883,3 +883,13 @@
 @media (prefers-reduced-motion: reduce) {
   .pln-mi-spin { animation: none; border-top-color: var(--border-strong); }
 }
+
+/* Phase 19 (P0-4): legenda do Planejado, "Acima do planejado" e decomposição visível */
+.pln-resumo-kpi-sub { display: block; font-size: 12px; color: var(--muted-strong, #5F6B61); margin-top: 2px; }
+.pln-resumo-kpi--acima { background: var(--bad-soft); border-radius: 10px; }
+.pln-resumo-kpi--acima .pln-resumo-kpi-lbl { color: var(--bad); }
+.pln-resumo-decomp { font-size: 13px; line-height: 1.5; color: var(--ink-2, #333); margin: 10px 0 0; }
+.pln-resumo-sugerir {
+  display: inline-flex; align-items: center; min-height: 44px; margin-left: 4px;
+  background: none; border: 0; padding: 0 4px; color: var(--accent); font-weight: 600; cursor: pointer;
+}

@@ -8,14 +8,14 @@
 
   var PLN_MONTHS = ['Jan','Fev','Mar','Abr','Mai','Jun','Jul','Ago','Set','Out','Nov','Dez'];
   var PLN_MONTHS_LONG = [
-    'Janeiro','Fevereiro','Marco','Abril','Maio','Junho',
+    'Janeiro','Fevereiro','Março','Abril','Maio','Junho',
     'Julho','Agosto','Setembro','Outubro','Novembro','Dezembro'
   ];
 
   var GROUP_META = {
     essencial: { label: 'Essencial',                tint: 'var(--g-essencial)', target: 50 },
     estilo:    { label: 'Estilo de vida',           tint: 'var(--g-estilo)',    target: 30 },
-    divida:    { label: 'Dividas & investimentos',  tint: 'var(--g-divida)',    target: 20 }
+    divida:    { label: 'Dívidas & investimentos',  tint: 'var(--g-divida)',    target: 20 }
   };
 
   // Cooldown do botao "Analise da IA" (WR-01) — mesmos nomes/valores do chat (fides-claude.jsx:9-10)
@@ -114,10 +114,19 @@
     var overCats = allCats.filter(function(c) { return c.spent > c.limit; });
 
     var sobra = (totals.planned || 0) - (totals.realized || 0);
+    // P0-4: rótulo pelo sinal + decomposição sempre visível.
+    var acima = sobra < 0;
+    var gastoComLimite = (groups || []).reduce(function (s, g) { return s + (g.spentLimited || 0); }, 0);
+    var gastoSemLimite = Math.max(0, (totals.realized || 0) - gastoComLimite);
+    var nComLimite = totals.catsWithLimit || 0;
+    // Categorias que contam: com limite ou com gasto no mês.
+    var nCats = (groups || []).reduce(function (s, g) {
+      return s + (g.cats || []).filter(function (c) { return c.limit > 0 || c.spent > 0; }).length;
+    }, 0);
 
     return React.createElement('div', { className: 'pln-resumo' },
       React.createElement('div', { className: 'pln-resumo-head' },
-        React.createElement('span', { className: 'pln-resumo-title' }, '📊 Resumo do mes'),
+        React.createElement('span', { className: 'pln-resumo-title' }, '📊 Resumo do mês'),
         isCurrentMonth
           ? React.createElement('span', { className: 'pln-resumo-badge' },
               'dia ' + dayElapsed + ' de ' + daysInMonth)
@@ -130,14 +139,26 @@
         ),
         React.createElement('div', { className: 'pln-resumo-kpi' },
           React.createElement('span', { className: 'pln-resumo-kpi-lbl' }, 'Planejado'),
-          React.createElement('span', { className: 'pln-resumo-kpi-val' }, fmtVal(totals.planned || 0))
+          React.createElement('span', { className: 'pln-resumo-kpi-val' }, fmtVal(totals.planned || 0)),
+          React.createElement('span', { className: 'pln-resumo-kpi-sub' },
+            'limites de ' + nComLimite + ' de ' + nCats + ' categorias')
         ),
-        React.createElement('div', { className: 'pln-resumo-kpi' },
-          React.createElement('span', { className: 'pln-resumo-kpi-lbl' }, 'Sobra'),
+        React.createElement('div', { className: 'pln-resumo-kpi' + (acima ? ' pln-resumo-kpi--acima' : '') },
+          React.createElement('span', { className: 'pln-resumo-kpi-lbl' }, acima ? '⚠ Acima do planejado' : 'Sobra'),
           React.createElement('span', {
-            className: 'pln-resumo-kpi-val' + (sobra >= 0 ? ' pln-resumo-pos' : ' pln-resumo-neg')
+            className: 'pln-resumo-kpi-val' + (acima ? ' pln-resumo-neg' : ' pln-resumo-pos')
           }, fmtVal(Math.abs(sobra)))
         )
+      ),
+      React.createElement('p', { className: 'pln-resumo-decomp' },
+        nComLimite > 0
+          ? 'Nas ' + nComLimite + (nComLimite === 1 ? ' categoria' : ' categorias') + ' com limite você gastou '
+            + fmtVal(gastoComLimite) + ' de ' + fmtVal(totals.planned || 0) + '. '
+          : 'Nenhuma categoria tem limite neste mês. ',
+        'As categorias sem limite somam ' + fmtVal(gastoSemLimite) + '.',
+        props.onSuggest
+          ? React.createElement('button', { type: 'button', className: 'pln-resumo-sugerir', onClick: props.onSuggest }, 'Sugerir limites ›')
+          : null
       ),
       overCats.length > 0
         ? React.createElement('div', { className: 'pln-resumo-alert pln-resumo-alert--danger' },
@@ -288,8 +309,12 @@
     var ctx = props.ctx;
     var collapsed = props.collapsed;
     var gm = GROUP_META[g.id] || { label: g.label, tint: 'var(--ink)', target: 0 };
-    var gSpent = (g.spentLimited != null ? g.spentLimited : g.spent);
-    var pct = g.limit ? gSpent / g.limit : 0;
+    // P0-4: o total do grupo soma todas as categorias; o % do limite usa só as
+    // categorias com limite (D3) e o "sem limite" fica visível ao lado.
+    var gSpent = g.spent;
+    var gLimited = (g.spentLimited != null ? g.spentLimited : g.spent);
+    var gUnlimited = Math.max(0, gSpent - gLimited);
+    var pct = g.limit ? gLimited / g.limit : 0;
     var pctColor = pct >= 1 ? 'var(--bad)'
                  : pct >= 0.8 ? 'var(--warn)'
                  : gm.tint;
@@ -311,24 +336,29 @@
             gm.label,
             React.createElement('span', { className: 'pln-group-target' },
               'meta ',
-              React.createElement('b', { style: { fontWeight: 700 } }, gm.target),
+              React.createElement('b', { style: { fontWeight: 700 } }, g.target != null ? g.target : gm.target),
               '%'
             )
           ),
           React.createElement('div', { className: 'pln-group-sub' },
             React.createElement('span', { className: 'pln-num' }, fmtVal(gSpent)),
-            ' de ',
-            React.createElement('span', { className: 'pln-num' }, fmtVal(g.limit)),
-            ' · ',
-            React.createElement('span', { className: pct > 1 ? 'over' : '' },
-              Math.round(pct * 100) + '% usado'
-            )
+            ' gastos',
+            g.limit > 0 ? React.createElement(React.Fragment, null,
+              ' · ',
+              React.createElement('span', { className: 'pln-num' }, fmtVal(gLimited)),
+              ' de ',
+              React.createElement('span', { className: 'pln-num' }, fmtVal(g.limit)),
+              ' nas categorias com limite (',
+              React.createElement('span', { className: pct > 1 ? 'over' : '' }, Math.round(pct * 100) + '%'),
+              ')'
+            ) : ' · sem limite definido',
+            g.limit > 0 && gUnlimited > 0.005 ? ' · ' + fmtVal(gUnlimited) + ' sem limite' : null
           )
         ),
         React.createElement('span', {
           className: 'pln-group-pct',
           style: { color: pctColor }
-        }, Math.round(pct * 100) + '%')
+        }, g.limit > 0 ? Math.round(pct * 100) + '%' : '')
       ),
       React.createElement('div', { className: 'pln-group-cats' },
         g.withLimit.map(function (c) {
@@ -946,7 +976,7 @@
     groups.forEach(function(g) {
       if (g.limit > 0) {
         var gSpent = (g.spentLimited != null ? g.spentLimited : g.spent);
-        var pct = gSpent / g.limit;
+        var pct = gSpent / g.limit;  // base: só categorias com limite (D3)
         if (pct > worstPct) { worstPct = pct; worstGroup = g; worstOver = gSpent - g.limit; }
       }
     });
@@ -957,10 +987,10 @@
     if (worstGroup) {
       cards.push({
         tone: 'bad', ico: '🥧',
-        title: 'Aderência 50/30/20',
+        title: 'Limite do grupo',
         amt: worstOver,
         text: worstGroup.label + ' está em ' + Math.round(worstPct * 100)
-          + '% da meta — ' + fmtVal(worstOver)
+          + '% do limite nas categorias com limite: ' + fmtVal(worstOver)
           + ' acima do planejado.'
       });
     }
@@ -1305,11 +1335,12 @@
         return {
           id: id,
           label: (GROUP_META[id] || {}).label || id,
+          target: Math.round(((groupTargets || {})[id] || 0) * 100),
           cats: cats, withLimit: withLimit, noLimit: noLimit,
           limit: limit, spent: spent, spentLimited: spentLimited
         };
       });
-    }, [adjustedUsage]);
+    }, [adjustedUsage, groupTargets]);
 
     var totals = React.useMemo(function () {
       var planned = 0, realized = 0, withLim = 0, inLim = 0;
@@ -1480,7 +1511,7 @@
     function handleSuggestAverage() {
       var list = store.computeSuggestions();
       if (!list.length) {
-        toast.info('Nenhuma sugestao disponivel agora');
+        toast.info('Nenhuma sugestão disponível agora');
         setCopySheet(false);
         return;
       }
@@ -1504,7 +1535,7 @@
           }
           setSuggestPreview(null);
         })
-        .catch(function () { toast.error('Erro ao aplicar sugestoes'); });
+        .catch(function () { toast.error('Erro ao aplicar sugestões'); });
     }
 
     function handleSaveTargets(next) {
@@ -1569,7 +1600,7 @@
       isEmpty
         ? React.createElement(PlnEmptyState, {
             onCopy: function () { setCopySheet(true); },
-            onApplyRule: function () { toast.info('Em breve — proxima versao'); }
+            onApplyRule: function () { toast.info('Em breve — próxima versão'); }
           })
         : React.createElement('div', { className: 'pln-body' },
             React.createElement('div', { className: 'pln-rail' },
@@ -1578,7 +1609,8 @@
                 totals: totals,
                 dayElapsed: dayElapsed,
                 daysInMonth: daysInMonth,
-                isCurrentMonth: isCurrentMonth
+                isCurrentMonth: isCurrentMonth,
+                onSuggest: handleSuggestAverage
               }),
               React.createElement(PlnMesInsights, {
                 groups: groups,

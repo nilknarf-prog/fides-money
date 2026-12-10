@@ -294,8 +294,81 @@
     return { rendered: rendered, closing: closing, requestClose: requestClose };
   }
 
+  // ===== Dica (ⓘ) =====
+  // Botão de 44×44 que abre uma explicação curta. Celular (< 640 px): folha
+  // na parte de baixo. Desktop: balão perto do botão. Fecha com Esc, toque
+  // fora ou "Entendi". Hooks sempre no topo (Rules of Hooks).
+  // Uso: <FidesUI.Dica titulo="Saldo previsto">texto</FidesUI.Dica>
+  function Dica(props) {
+    var _o = React.useState(false), open = _o[0], setOpen = _o[1];
+    var _p = React.useState(null), pos = _p[0], setPos = _p[1];
+    var btnRef = React.useRef(null);
+    var boxRef = React.useRef(null);
+
+    React.useEffect(function () {
+      if (!open) return undefined;
+      function onKey(e) { if (e.key === 'Escape') setOpen(false); }
+      function onDown(e) {
+        if (boxRef.current && boxRef.current.contains(e.target)) return;
+        if (btnRef.current && btnRef.current.contains(e.target)) return;
+        setOpen(false);
+      }
+      document.addEventListener('keydown', onKey);
+      document.addEventListener('pointerdown', onDown);
+      return function () {
+        document.removeEventListener('keydown', onKey);
+        document.removeEventListener('pointerdown', onDown);
+      };
+    }, [open]);
+
+    function toggle(e) {
+      e.stopPropagation();
+      if (open) { setOpen(false); return; }
+      var mobile = window.innerWidth < 640;
+      if (!mobile && btnRef.current) {
+        var r = btnRef.current.getBoundingClientRect();
+        var w = 300;
+        var left = Math.max(12, Math.min(r.left + r.width / 2 - w / 2, window.innerWidth - w - 12));
+        var below = r.bottom + 8 + 180 < window.innerHeight;
+        setPos(below ? { left: left, top: r.bottom + 6 } : { left: left, bottom: window.innerHeight - r.top + 6 });
+      } else {
+        setPos(null);
+      }
+      setOpen(true);
+    }
+
+    var label = props.label || ('Explicar: ' + (props.titulo || 'este número'));
+    var box = !open ? null : React.createElement(React.Fragment, null,
+      pos ? null : React.createElement('div', { className: 'fds-dica-scrim', 'aria-hidden': true }),
+      React.createElement('div', {
+        ref: boxRef,
+        role: 'dialog',
+        'aria-label': props.titulo || 'Explicação',
+        className: 'fds-dica-box' + (pos ? ' is-pop' : ' is-sheet'),
+        style: pos || undefined,
+        onClick: function (e) { e.stopPropagation(); }
+      },
+        props.titulo ? React.createElement('div', { className: 'fds-dica-tit' }, props.titulo) : null,
+        React.createElement('div', { className: 'fds-dica-txt' }, props.children),
+        React.createElement('button', {
+          type: 'button', className: 'fds-dica-ok',
+          onClick: function () { setOpen(false); if (btnRef.current) btnRef.current.focus(); }
+        }, 'Entendi')
+      )
+    );
+
+    return React.createElement('span', { className: 'fds-dica' },
+      React.createElement('button', {
+        ref: btnRef, type: 'button', className: 'fds-dica-btn',
+        'aria-label': label, 'aria-expanded': open, onClick: toggle
+      }, React.createElement('span', { 'aria-hidden': true, className: 'fds-dica-i' }, 'i')),
+      box ? ReactDOM.createPortal(box, document.body) : null
+    );
+  }
+
   // ===== Expor no window =====
   window.FidesUI = {
+    Dica: Dica,
     ToastViewport: ToastViewport,
     ConfirmDialog: ConfirmDialog,
     useToast: useToast,

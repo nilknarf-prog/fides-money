@@ -437,6 +437,79 @@ const FidesCalc = (function () {
     };
   }
 
+  // ─── resumoMes: os números do mês, de uma fonte só ──────────────────
+  // Glossário (Phase 19 / F0a-1). Dashboard, Transações, Planejamento e,
+  // depois, assistente e Relatórios leem daqui.
+  //  - despesas      = val < 0, sem movimentação, qualquer status
+  //  - despesasPagas = despesas com status pago
+  //  - emAberto      = despesas pendentes OU agendadas (valor e contagem)
+  //  - aReceber      = receitas pendentes ou agendadas
+  //  - resultado     = receitas − despesas
+  //  - saldoPrevisto = só para mês ≥ mês atual: dinheiro livre hoje
+  //                    + a receber com mês ≤ M − em aberto com mês ≤ M
+  //                    (lançamentos em cofres ficam fora). Mês passado: null.
+  // Mês de compra no cartão = mês da fatura (txMonth).
+  const ABERTO = { pendente: 1, agendado: 1 };
+  function resumoMes({ transactions, mes, mesAtual, saldoLivre = 0, foraDoLivre = [], cartoes = [], receitaVirtual = 0 } = {}) {
+    const fora = new Set(foraDoLivre || []);
+    const cards = new Set(cartoes || []);
+    const atual = mesAtual || ym(new Date());
+    const tempo = mes < atual ? 'passado' : (mes === atual ? 'atual' : 'futuro');
+    const o = {
+      mes, tempo, lancamentos: 0, qtdReceitas: 0, qtdDespesas: 0, qtdMovimentacoes: 0,
+      receitas: 0, despesas: 0, despesasPagas: 0, emAberto: 0, qtdEmAberto: 0, qtdEmAbertoCartao: 0, aReceber: 0,
+    };
+    const abertoPorMes = {};   // despesas em aberto (contas livres e cartões), mês ≤ M
+    let aReceberAteM = 0;
+    for (const t of transactions || []) {
+      if (!t) continue;
+      const m = txMonth(t);
+      const v = Number(t.val) || 0;
+      const aberto = !!ABERTO[t.status];
+      if (m === mes) {
+        o.lancamentos += 1;
+        if (t.isTransfer) o.qtdMovimentacoes += 1;
+        else if (v > 0) { o.qtdReceitas += 1; o.receitas += v; if (aberto) o.aReceber += v; }
+        else if (v < 0) {
+          o.qtdDespesas += 1; o.despesas += -v;
+          if (t.status === 'pago') o.despesasPagas += -v;
+          if (aberto) { o.emAberto += -v; o.qtdEmAberto += 1; if (cards.has(t.acct)) o.qtdEmAbertoCartao += 1; }
+        }
+      }
+      if (tempo !== 'passado' && m && m <= mes && !t.isTransfer && aberto && !fora.has(t.acct)) {
+        if (v > 0) aReceberAteM += v;
+        else if (v < 0) abertoPorMes[m] = (abertoPorMes[m] || 0) - v;
+      }
+    }
+    o.receitas += Number(receitaVirtual) || 0;
+    o.resultado = o.receitas - o.despesas;
+    if (tempo === 'passado') {
+      o.saldoPrevisto = null;
+      o.composicao = null;
+    } else {
+      const meses = Object.keys(abertoPorMes).sort();
+      const emAbertoAteM = meses.reduce((s, k) => s + abertoPorMes[k], 0);
+      o.saldoPrevisto = r2(saldoLivre + aReceberAteM - emAbertoAteM);
+      o.composicao = {
+        livreHoje: r2(saldoLivre),
+        aReceber: r2(aReceberAteM),
+        emAberto: meses.map(k => ({ mes: k, valor: r2(abertoPorMes[k]) })),
+      };
+    }
+    for (const k of ['receitas', 'despesas', 'despesasPagas', 'emAberto', 'aReceber', 'resultado']) o[k] = r2(o[k]);
+    return o;
+  }
+
+  const MESES_LONGOS = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
+  // "dezembro" (ano atual) ou "janeiro de 2027" (outro ano).
+  const nomeMesLongo = (m, hoje) => {
+    const [y, mm] = String(m).split('-').map(Number);
+    const anoAtual = (hoje || new Date()).getFullYear();
+    const n = MESES_LONGOS[mm - 1] || m;
+    return y === anoAtual ? n : `${n} de ${y}`;
+  };
+  const maiuscula = (s) => s ? s.charAt(0).toUpperCase() + s.slice(1) : s;
+
   const MESES_PT = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
   const nomeMes = (m) => MESES_PT[Number(String(m).slice(5, 7)) - 1] || m;
   // "jul, set e out"
@@ -445,7 +518,7 @@ const FidesCalc = (function () {
     return n.length <= 1 ? (n[0] || '') : n.slice(0, -1).join(', ') + ' e ' + n[n.length - 1];
   };
 
-  return { mesesFechados, gastosPorGrupoMensal, essenciaisBase, nomeMes, listaMeses };
+  return { mesesFechados, gastosPorGrupoMensal, essenciaisBase, nomeMes, listaMeses, resumoMes, nomeMesLongo, maiuscula, ym };
 })();
 
 Object.assign(window, {

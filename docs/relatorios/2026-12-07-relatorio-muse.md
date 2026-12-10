@@ -45,8 +45,26 @@ Principais correções da r1: privacidade (repositório público), assistente IA
 - **F1** limites automáticos · **F2** renda base e extras · **F3** Relatórios · **F4** Configurações · **F5** Relatórios v2.
 - Registro no GSD proposto: F0 = Phase 19; F1 = Phase 20; F2 = plano 18-04; F3 = Phase 21; F4 = Phase 22; F5 = Phase 23.
 
-## Decisões pendentes do dono (D1–D17, resumo)
-Saldo previsto cumulativo; mês em que a fatura sai do saldo; base do % do grupo; conferência da fatura de 01/01; correção única do contador do cartão; glossário de nomes; Família; Relatórios na navegação e no plano premium; onde e como sugerir limites; marcar limite sugerido no banco; renda base; projeção; ordem das fases; escopo mínimo dos Relatórios; destino do PR #21.
+## Decisões do dono (D1–D17)
+- 08/12: D1, D2 e D6–D17 aprovadas conforme as recomendações da equipe. D4: o dono conferiu em qual fatura cai a parcela que estava em dúvida.
+- 09/12: D3 = o % do limite do grupo usa só as categorias com limite, e o gasto "sem limite" aparece ao lado. D5 = rodar uma vez o SQL que alinha o contador do cartão com as compras não pagas; o dono rodou no SQL Editor e o resultado foi conferido.
+
+## Execução
+| Fase | GSD | PR | Status |
+|---|---|---|---|
+| F0a-1 (ⓘ + resumo do mês + P0 de números) | 19-01 | aberto em 10/12 | aguarda o ok do dono para o merge |
+| F0a-2 (cartão, pós-pagamento, assistente) | 19-02 | — | próxima |
+| F0b (iPhone) | 19-03 | — | — |
+| F0c (P2) | 19-04 | — | — |
+| F0d (SQL do contador) | tarefa do dono | — | feito em 09/12 |
+
+### F0a-1 — o que entrou
+- Componente `Dica` (ⓘ) em `fides-ui.jsx`: folha embaixo no celular, balão no desktop, fecha com Esc, toque fora ou "Entendi"; alvo de 44 px; hooks só no topo.
+- `FidesCalc.resumoMes` (`fides-data.jsx`), exposto pelo store como `resumoMes`/`resumoDoMes`: receitas, despesas, despesas pagas, em aberto (pendente + agendado, só despesas), a receber, resultado, contagens e saldo previsto cumulativo (só mês atual ou futuro).
+- Dashboard: manchete pelo saldo previsto (mês passado mostra o resultado), frase narrativa mantida, equação visível + ⓘ, resultado do mês + ⓘ, comparação com o mês anterior com cor pelo sinal, "Despesas pagas … de X no mês", "Em aberto" com contagem de compras na fatura, legenda do gráfico com despesas pagas + em aberto, sem legenda "Projeção", "distribuídos em {mês}" com o ano só quando é outro ano, grupos em % da renda com meta e o limite em segunda linha.
+- Transações: chip "Em aberto" (só despesas, pendente + agendado), chip "Movimentações" + ⓘ, linha "N lançamentos = receitas + despesas + movimentações", "Resultado de {mês}" sem filtro e "Soma da seleção" com filtro.
+- Planejamento: "Acima do planejado" quando passa do limite, legenda "limites de N de M categorias", decomposição visível com botão "Sugerir limites", total do grupo com todas as categorias e o % do limite só sobre as categorias com limite (D3), metas do grupo vindas do perfil, card "Limite do grupo" (antes dizia "da meta"), acentos.
+- Teste: Playwright com dados locais (fora do repositório), relógio fixo em dezembro/2026; conferidos dezembro, janeiro e fevereiro (futuros), novembro (passado), 428 px e 1920 px, sem erros de console. Os números de aceite do plano bateram.
 
 ## Status
-Plano aprovado pelo manager (9,55). Aguardando a palavra final do dono.
+Plano aprovado pelo manager (9,55) e decisões do dono registradas. Execução fase a fase, cada uma num PR, merge só com o ok do dono.

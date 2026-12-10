@@ -534,8 +534,26 @@ Plans:
 **Plans:** 3 plans
 
 - [x] 18-01 — Fatia 1: H5 + seletor + `AvisosBell` + aba Compromissos (sem banco) — PR #19 mergeado
-- [~] 18-02 — Fatia 2: tabela `commitments` + RPCs + criação/repor/Já fiz (banco) — em PR; SQL `supabase/commitments.sql` aplicado pelo dono no SQL Editor
+- [x] 18-02 — Fatia 2: tabela `commitments` + RPCs + criação/repor/Já fiz (banco) — PR #20 mergeado; SQL `supabase/commitments.sql` aplicado pelo dono no SQL Editor
 - [ ] 18-03 — Fatia 3: bloco no Dashboard + card no cofre/meta
+- [ ] 18-04 — Renda base e extras previstos (= F2 do relatório do Muse; extras sempre criados pelo usuário)
+
+### Phase 19: Números que fecham (relatório do Muse, F0)
+
+**Goal:** Cada número do mês com um nome e uma fórmula só (glossário), vindos de `FidesCalc.resumoMes`, iguais em Dashboard, Transações, Planejamento, Contas e assistente; explicações visíveis com o componente ⓘ (`Dica`). Plano em equipe aprovado 9,55 (relatório em `docs/relatorios/2026-12-07-relatorio-muse.md`); decisões D1–D17 do dono em 08–09/12.
+**Depends on:** —
+**Plans:** 4 plans
+
+- [~] 19-01 — F0a-1: `Dica` + `resumoMes` + P0 1, 2, 4, 5, 6 (legenda), 7 + bugs A, B, C, D, H, L — em PR
+- [ ] 19-02 — F0a-2: cartão derivado, regras pós-pagamento, assistente (`fides-claude.jsx` + `api/assistant.js`, security-reviewer obrigatório)
+- [ ] 19-03 — F0b: gráfico legível no iPhone, contraste, FAB, bug G
+- [ ] 19-04 — F0c: P2 (menu, Família, ícone, chip do assistente, sininho)
+
+### Phase 20: Limites automáticos (relatório do Muse, F1)
+- [ ] TBD — botão próprio, sugestão editável, padrão daqui em diante
+
+### Phase 21: Relatórios (F3) · Phase 22: Configurações (F4) · Phase 23: Relatórios v2 (F5)
+- [ ] TBD — escopo no plano aprovado
 
 ### Phase 15: UI Polish (Favicon)
 

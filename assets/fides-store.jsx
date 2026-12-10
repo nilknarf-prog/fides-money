@@ -1945,8 +1945,11 @@ function FidesProvider({ children }) {
         .map(({ _custom, ...c }) => c);
       const groupLimit = cats.every(c => c.limit == null) ? null : cats.reduce((s, c) => s + (c.limit || 0), 0);
       const spent = cats.reduce((s, c) => s + c.spent, 0);
-      const pct = groupLimit != null ? Math.round((spent / groupLimit) * 100) : null;
-      return { id: groupId, label: def?.label || groupId, target: groupTargets[groupId] || 0, limit: groupLimit, spent, pct, cats };
+      // Base do % do limite (D3): só o gasto das categorias que têm limite.
+      const spentLimited = cats.reduce((s, c) => s + (c.limit != null ? c.spent : 0), 0);
+      const catsWithLimit = cats.filter(c => c.limit != null).length;
+      const pct = groupLimit != null ? Math.round((spentLimited / groupLimit) * 100) : null;
+      return { id: groupId, label: def?.label || groupId, target: groupTargets[groupId] || 0, limit: groupLimit, spent, spentLimited, spentUnlimited: spent - spentLimited, catsWithLimit, pct, cats };
     });
   }, [monthTransactions, categories, categoryLimits, selectedMonth, groupTargets]);
 
@@ -2107,6 +2110,19 @@ function FidesProvider({ children }) {
   // Saldos por finalidade (regra única; ver computeBalances). Hook sempre
   // chamado, sem retorno antecipado no provider (Rules of Hooks).
   const balances = React.useMemo(() => computeBalances(accounts), [accounts]);
+
+  // Phase 19 (F0a-1): números do mês de uma fonte só (FidesCalc.resumoMes).
+  // resumoDoMes(ym) serve outros meses (comparativo, gráfico).
+  const resumoDoMes = React.useCallback((ym, receitaVirtual) => window.FidesCalc.resumoMes({
+    transactions, mes: ym, mesAtual: window.FidesCalc.ym(new Date()),
+    saldoLivre: balances.saldoLivre,
+    foraDoLivre: accounts.filter(a => !isLivre(a)).map(a => a.id),
+    cartoes: cards.map(c => c.id),
+    receitaVirtual: receitaVirtual || 0,
+  }), [transactions, accounts, cards, balances.saldoLivre]);
+  const resumoMes = React.useMemo(() => resumoDoMes(
+    selectedMonth, (virtualRecurringRevenue || []).reduce((s, t) => s + t.val, 0)
+  ), [resumoDoMes, selectedMonth, virtualRecurringRevenue]);
   // Fatia 5: meta ligada a cofres → atual = soma dos saldos ligados (valor manual
   // fica em atualManual). Meta sem vínculo segue manual. Calculado aqui (não em
   // tela) para Dashboard, Metas e assistente usarem o mesmo número.
@@ -2176,7 +2192,7 @@ function FidesProvider({ children }) {
     // Month
     selectedMonth, setSelectedMonth, prevMonth, monthLabel,
     // Derived
-    monthTransactions, prevMonthTransactions, virtualRecurringRevenue,
+    monthTransactions, prevMonthTransactions, virtualRecurringRevenue, resumoMes, resumoDoMes,
     spendByCategory, budgetGroups, faturasPorCartao, faturaAbertaPorCartao, faturasDoCartao, faturasDoCartaoCompleto,
     cardInvoices, cardInvoicesReady, payCartaoFaturaReal, undoCartaoFatura, incluirComprasTardias,
     compromissos, commitments, commitmentsReady: mode === 'live' ? commitmentsReady : true,
@@ -2240,6 +2256,8 @@ function useFides() {
     payCartaoFaturaReal: async () => ({ ok: false }), undoCartaoFatura: async () => ({ ok: false }),
     incluirComprasTardias: async () => ({ ok: false }),
     virtualRecurringRevenue: [],
+    resumoDoMes: (ym) => window.FidesCalc.resumoMes({ transactions: TRANSACTIONS, mes: ym, saldoLivre: computeBalances(ACCOUNTS).saldoLivre, cartoes: CARDS.map(c => c.id) }),
+    resumoMes: window.FidesCalc.resumoMes({ transactions: TRANSACTIONS, mes: new Date().toISOString().slice(0, 7), saldoLivre: computeBalances(ACCOUNTS).saldoLivre, cartoes: CARDS.map(c => c.id) }),
     compromissos: computeCompromissos({ transactions: TRANSACTIONS, cardList: CARDS, faturasDoCartao: () => [], hojeISO: hojeLocalISO() }),
     commitments: [], commitmentsReady: false,
     addCommitment: async () => ({ ok: false }), updateCommitment: async () => ({ ok: false }), deleteCommitment: async () => ({ ok: false }),

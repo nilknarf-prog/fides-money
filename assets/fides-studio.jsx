@@ -861,7 +861,7 @@ function UpgradeModal({ open, onClose }) {
 
 // ─── Studio dashboard ─────────────────────────────────────────
 function DashboardStudio({ onAdd, onNav }) {
-  const { transactions, accounts, cards, goals, monthTransactions, prevMonthTransactions, virtualRecurringRevenue, categories, spendByCategory, budgetGroups, openCategoryModal, selectedMonth, monthLabel, prevMonth, isEmpty, saldoLivre, saldoReserva, saldoInvestido } = useFides();
+  const { transactions, accounts, cards, goals, monthTransactions, prevMonthTransactions, virtualRecurringRevenue, resumoMes, resumoDoMes, categories, spendByCategory, budgetGroups, openCategoryModal, selectedMonth, monthLabel, prevMonth, isEmpty, saldoLivre, saldoReserva, saldoInvestido } = useFides();
 
   // Rules of Hooks: todos os hooks ANTES de qualquer retorno antecipado
   // (isEmpty / empty). Antes ficavam depois do `if (isEmpty) return`, e a
@@ -900,35 +900,31 @@ function DashboardStudio({ onAdd, onNav }) {
   const lbl = monthLabel(selectedMonth);
   const prevLbl = monthLabel(prevMonth(selectedMonth));
 
-  // Live totals derived from current monthTransactions — aggregations excluem movimentações (is_transfer).
-  const flow     = monthTransactions.filter(t => !t.isTransfer);
-  const flowPrev = prevMonthTransactions.filter(t => !t.isTransfer);
-  const receitas  = flow.filter(t => t.val > 0).reduce((s,t) => s + t.val, 0);
-  const receitaVirtual = (virtualRecurringRevenue || []).reduce((s, t) => s + t.val, 0);
-  const receitaTotal   = receitas + receitaVirtual;
-  const despesas  = flow.filter(t => t.val < 0 && t.status === 'pago').reduce((s,t) => s + Math.abs(t.val), 0);
-  const pendentes = flow.filter(t => t.val < 0 && t.status === 'pendente').reduce((s,t) => s + Math.abs(t.val), 0);
-  const fluxoMensal = receitaTotal - despesas - pendentes;
-  const pendCount = monthTransactions.filter(t => t.status === 'pendente').length;
-
-  // Saldo projetado = dinheiro LIVRE + pendentes a receber − pendentes a pagar.
-  // Contas com finalidade 'reserva'/'investimento' (cofres) ficam fora, e os
-  // pendentes lançados nelas também: não entram nem saem do dinheiro livre.
-  // (Revisa a decisão R3 da fase 00-03 — quick/20261129-poupanca-reserva.)
-  const contasForaDoLivre = new Set(accounts.filter(a => !isLivre(a)).map(a => a.id));
-  const flowLivre = flow.filter(t => !contasForaDoLivre.has(t.acct));
-  const saldoContas = saldoLivre;
-  const receitasPendentes = flowLivre.filter(t => t.val > 0 && t.status === 'pendente').reduce((s, t) => s + t.val, 0);
-  const despesasPendentes = flowLivre.filter(t => t.val < 0 && t.status === 'pendente').reduce((s, t) => s + Math.abs(t.val), 0);
-  const saldoProjetado = saldoContas + receitasPendentes - despesasPendentes;
-
-  // Comparativo com mês anterior
-  const prevReceitas = flowPrev.filter(t => t.val > 0).reduce((s,t) => s + t.val, 0);
-  const prevDespesas = flowPrev.filter(t => t.val < 0).reduce((s,t) => s + Math.abs(t.val), 0);
-  const prevSaldo = prevReceitas - prevDespesas;
-  const deltaSaldo = fluxoMensal - prevSaldo;
-  const deltaReceitas = receitas - prevReceitas;
-  const deltaDespesas = (despesas + pendentes) - prevDespesas;
+  // Phase 19 (F0a-1): todos os números do mês vêm de resumoMes (glossário único).
+  const R = resumoMes;
+  const Rprev = resumoDoMes(prevMonth(selectedMonth));
+  const C = window.FidesCalc;
+  const Dica = window.FidesUI.Dica;
+  const nomeMes = C.nomeMesLongo(selectedMonth);
+  const NomeMes = C.maiuscula(nomeMes);
+  const nomePrev = C.nomeMesLongo(prevMonth(selectedMonth));
+  const passado = R.tempo === 'passado';
+  const receitas = R.receitas;
+  const receitaTotal = R.receitas;
+  const despesas = R.despesasPagas;
+  const pendentes = R.emAberto;
+  // Mês atual/futuro: saldo previsto. Mês passado: só o resultado.
+  const saldoProjetado = passado ? R.resultado : R.saldoPrevisto;
+  const sgn = (v) => `${v < 0 ? '−' : '+'}${fmtBRL(Math.abs(v))}`;
+  const corSinal = (v) => (v < 0 ? 'var(--bad)' : 'var(--ok)');
+  const temPrev = Rprev.lancamentos > 0;
+  const deltaSaldo = R.resultado - Rprev.resultado;
+  const deltaReceitas = R.receitas - Rprev.receitas;
+  const prevReceitas = Rprev.receitas;
+  const emAbertoOutros = R.qtdEmAberto - R.qtdEmAbertoCartao;
+  const emAbertoTxt = R.qtdEmAbertoCartao > 0
+    ? `${R.qtdEmAbertoCartao} ${R.qtdEmAbertoCartao === 1 ? 'compra' : 'compras'} na fatura${emAbertoOutros > 0 ? ` + ${emAbertoOutros} ${emAbertoOutros === 1 ? 'outra' : 'outras'}` : ''}`
+    : `${R.qtdEmAberto} ${R.qtdEmAberto === 1 ? 'item' : 'itens'}`;
 
   const { int, dec } = splitBRL(Math.abs(saldoProjetado));
   const top5 = spendByCategory.slice(0, 5);
@@ -988,23 +984,62 @@ function DashboardStudio({ onAdd, onNav }) {
       {/* empty === false aqui: o early return acima já tratou o mês vazio */}
       <EditorialHero
         eyebrow={<><span className="fds-pulse-dot"/> {monthTransactions.length} lançamentos · {lbl.long}</>}
-        headline={<>
-          {saldoProjetado >= 0 ? 'Você terminará' : 'Você fechará'} {lbl.long.split(' de ')[0]} com{' '}
-          <span className="stu-hero-amt" style={{ color: saldoProjetado < 0 ? 'var(--bad)' : 'var(--accent)' }}>
-            <span className="cur">{saldoProjetado < 0 ? '−R$' : 'R$'}</span>
+        headline={passado ? <>
+          {NomeMes} fechou com resultado de{' '}
+          <span className={`stu-hero-amt${saldoProjetado < 0 ? ' is-neg' : ''}`} style={{ color: corSinal(saldoProjetado) }}>
+            <span className="cur">{saldoProjetado < 0 ? '−R$' : '+R$'}</span>
+            <span className="int">{int}</span>
+            <span className="dec">,{dec}</span>
+          </span>.
+        </> : <>
+          Você fechará {nomeMes}{saldoProjetado >= 0 ? ' com' : ''}{' '}
+          <span className={`stu-hero-amt${saldoProjetado < 0 ? ' is-neg' : ''}`} style={{ color: saldoProjetado < 0 ? 'var(--bad)' : 'var(--accent)' }}>
+            <span className="cur">R$</span>
             <span className="int">{int}</span>
             <span className="dec">,{dec}</span>
           </span>{' '}
-          {saldoProjetado >= 0 ? 'livre' : 'no vermelho'}.
+          {saldoProjetado >= 0 ? 'livres' : 'no vermelho'}.
         </>}
         lede={<>
-          Chegam <strong className="stu-num">{fmtBRL(receitaTotal, { compact: true })}</strong> em receitas. {salarioInfo}
-          {' '}Saem <strong className="stu-num">{fmtBRL(despesas + pendentes, { compact: true })}</strong> em despesas previstas, sendo{' '}
-          <em>{fmtBRL(pendentes)} ainda em aberto</em>.
-          {(saldoReserva > 0 || saldoInvestido > 0) && <>{' '}{saldoReserva > 0 && <>Sua reserva de <strong className="stu-num">{fmtBRL(saldoReserva)}</strong></>}{saldoReserva > 0 && saldoInvestido > 0 && ' e '}{saldoInvestido > 0 && <>{saldoReserva > 0 ? '' : 'Seus '}<strong className="stu-num">{fmtBRL(saldoInvestido)}</strong> investidos</>} {saldoReserva > 0 && saldoInvestido === 0 ? 'fica' : 'ficam'} fora desta conta.</>}
-          {fluxoMensal < 0 && saldoProjetado >= 0 && <>{' '}Apesar do saldo positivo, o fluxo do mês é negativo (<strong className="stu-num" style={{ color: 'var(--bad)' }}>−{fmtBRL(Math.abs(fluxoMensal))}</strong>).</>}
-          {prevReceitas > 0 && <> {prevLbl.long.split(' de ')[0]} fechou em <strong className="stu-num">{fmtBRL(prevSaldo, { compact: true })}</strong> — você está{' '}
-            <span className="stu-pos">{deltaSaldo >= 0 ? '+' : '−'}{fmtBRL(Math.abs(deltaSaldo), { compact: true })}</span> em relação ao mês passado.</>}
+          {passado
+            ? <>Chegaram <strong className="stu-num">{fmtBRL(R.receitas)}</strong> em receitas e saíram <strong className="stu-num">{fmtBRL(R.despesas)}</strong> em despesas.</>
+            : <>Chegam <strong className="stu-num">{fmtBRL(R.receitas)}</strong> em receitas e saem <strong className="stu-num">{fmtBRL(R.despesas)}</strong> em despesas{R.emAberto > 0 ? <>, <strong className="stu-num">{fmtBRL(R.emAberto)}</strong> delas ainda em aberto</> : null}.</>}
+          {salarioInfo && <> {salarioInfo}</>}
+          {!passado && R.composicao && (
+            <span className="stu-eq">
+              Saldo previsto = {fmtBRL(R.composicao.livreHoje)} livres hoje
+              {R.composicao.aReceber > 0 && <> + {fmtBRL(R.composicao.aReceber)} a receber</>}
+              {R.composicao.emAberto.map(x => (
+                <React.Fragment key={x.mes}> − {fmtBRL(x.valor)} em aberto {x.mes === selectedMonth ? 'em' : 'de'} {C.nomeMesLongo(x.mes)}</React.Fragment>
+              ))}
+              <Dica titulo="Saldo previsto">
+                É o dinheiro livre que você tem hoje nas contas (sem os cofres), mais o que ainda vai receber, menos o que ainda falta pagar até o fim de {nomeMes}, inclusive as faturas do cartão. Compra no cartão conta no mês da fatura.
+              </Dica>
+            </span>
+          )}
+          {!passado && (
+            <span className="stu-eq">
+              Resultado de {nomeMes} (receitas − despesas):{' '}
+              <strong className="stu-num" style={{ color: corSinal(R.resultado) }}>{sgn(R.resultado)}</strong>
+              <Dica titulo={`Resultado de ${nomeMes}`}>
+                O resultado olha só o mês: tudo o que entrou menos tudo o que saiu em {nomeMes}, pago ou em aberto. O saldo previsto olha o seu dinheiro: parte do que você tem hoje nas contas. Por isso os dois podem ser diferentes.
+              </Dica>
+            </span>
+          )}
+          {temPrev && (
+            <span className="stu-eq">
+              {C.maiuscula(nomePrev)} teve resultado de <strong className="stu-num">{sgn(Rprev.resultado)}</strong>.{' '}
+              {Math.abs(deltaSaldo) >= 0.005 && <>{NomeMes} {passado ? 'ficou' : 'está'} <strong className="stu-num" style={{ color: corSinal(deltaSaldo) }}>{fmtBRL(Math.abs(deltaSaldo))} {deltaSaldo < 0 ? 'pior' : 'melhor'}</strong>.</>}
+            </span>
+          )}
+          {!passado && (saldoReserva > 0 || saldoInvestido > 0) && (
+            <span className="stu-eq">
+              {saldoReserva > 0 && <>Reserva de <strong className="stu-num">{fmtBRL(saldoReserva)}</strong></>}
+              {saldoReserva > 0 && saldoInvestido > 0 && ' e '}
+              {saldoInvestido > 0 && <><strong className="stu-num">{fmtBRL(saldoInvestido)}</strong> investidos</>}
+              {' '}{saldoReserva > 0 && saldoInvestido === 0 ? 'fica' : 'ficam'} fora dessa conta.
+            </span>
+          )}
         </>}
         notice={receitaTotal === 0 ? (
           <div className="pln-revenue-hint">
@@ -1029,18 +1064,13 @@ function DashboardStudio({ onAdd, onNav }) {
           {
             label: 'Despesas pagas',
             value: `−${fmtBRL(despesas)}`,
-            sub: prevDespesas > 0 ? (
-              <div className="stu-metric-tag" style={{ color: deltaDespesas <= 0 ? 'var(--ok)' : 'var(--warn)' }}>
-                {deltaDespesas <= 0 ? <Icon.ArrowDown size={11}/> : <Icon.ArrowUp size={11}/>}
-                {fmtBRL(Math.abs(deltaDespesas))} vs. mês passado
-              </div>
-            ) : null,
+            sub: <div className="stu-metric-tag">de {fmtBRL(R.despesas)} no mês</div>,
           },
           {
             label: 'Em aberto',
             value: `−${fmtBRL(pendentes)}`,
             warn: true,
-            sub: <div className="stu-metric-tag"><Icon.Clock size={11}/> {pendCount} {pendCount === 1 ? 'item' : 'itens'}</div>,
+            sub: <div className="stu-metric-tag"><Icon.Clock size={11}/> {emAbertoTxt}</div>,
           },
           ...(temMetas ? [{
             label: 'Meta poupança',
@@ -1051,18 +1081,17 @@ function DashboardStudio({ onAdd, onNav }) {
       />
 
       {/* ─── Capítulo I · Fluxo do mês ─── */}
-      <ChapterMark roman="I" title="Fluxo do mês" caption={`Receitas vs. despesas · últimos 7 meses · ${anosDaSerie7(selectedMonth)}`}/>
+      <ChapterMark roman="I" title="Fluxo do mês" caption={`Receitas e despesas · últimos 7 meses · ${anosDaSerie7(selectedMonth)}`}/>
       <div className="stu-card stu-flow">
         <div className="stu-flow-head">
           <div className="fds-legend">
             <span className="lg"><span className="dot" style={{ background: 'var(--accent)' }}/>Receitas <span className="lg-v">{fmtBRL(receitas)}</span></span>
-            <span className="lg"><span className="dot" style={{ background: '#0F172A', opacity: 0.55 }}/>Despesas <span className="lg-v">{fmtBRL(despesas)}</span></span>
-            <span className="lg lg-future"><span className="dot"/>Projeção</span>
+            <span className="lg"><span className="dot" style={{ background: '#0F172A', opacity: 0.55 }}/>Despesas <span className="lg-v">{fmtBRL(R.despesas)}</span> <span className="fds-muted">(pagas + em aberto)</span></span>
           </div>
           <div className="fds-tabs">
             {[
               { id: 'fluxo',     label: 'Fluxo'          },
-              { id: 'acumulado', label: 'Saldo acumulado' },
+              { id: 'acumulado', label: 'Resultado acumulado' },
               { id: 'categoria', label: 'Por categoria'   },
             ].map(t => (
               <button
@@ -1087,7 +1116,7 @@ function DashboardStudio({ onAdd, onNav }) {
 
       {/* ─── Capítulo II · Para onde foi ─── */}
       <ChapterMark roman="II" title="Para onde foi"
-                   caption={`${fmtBRL(totalSpend)} distribuídos em maio`}
+                   caption={totalSpend > 0 ? `${fmtBRL(totalSpend)} distribuídos em ${nomeMes}` : `Nenhum gasto em ${nomeMes}`}
                    action={<button className="stu-link" onClick={openCategoryModal}><Icon.Settings size={12}/> Categorias</button>}/>
       <div className="stu-2col">
         <div className="stu-card stu-cats">
@@ -1126,25 +1155,38 @@ function DashboardStudio({ onAdd, onNav }) {
             <BudgetBar segments={budgetGroups.map(g => ({ target: g.target, spent: g.spent, limit: g.limit, tint: g.id === 'essencial' ? 'var(--ok)' : g.id === 'estilo' ? 'var(--info)' : 'var(--bad)' }))}/>
           </div>
           <div className="stu-budget-list">
+            {R.receitas <= 0 && (
+              <div className="stu-budget-meta"><span className="fds-muted">Sem receitas em {nomeMes}: não dá para calcular % da renda.</span></div>
+            )}
             {budgetGroups.map(g => {
               const hasLimit = g.limit != null;
-              const pct = hasLimit ? g.spent / g.limit : null;
-              const over = hasLimit && pct > 1;
               const tint = g.id === 'essencial' ? 'var(--ok)' : g.id === 'estilo' ? 'var(--info)' : 'var(--bad)';
+              // Número principal na mesma unidade da meta: % da renda (P0-5).
+              const daRenda = R.receitas > 0 ? g.spent / R.receitas : null;
+              const acima = daRenda != null && daRenda > g.target;
               return (
                 <div className="stu-budget-row" key={g.id}>
                   <div className="stu-budget-row-h">
                     <span className="fds-cat-dot" style={{ background: tint }}/>
                     <span className="stu-budget-lbl">{g.label}</span>
-                    <span className="stu-budget-target">{Math.round(g.target*100)}%</span>
-                    <span className={`fds-budget-pct ${hasLimit ? (over ? 'over' : pct > 0.85 ? 'near' : 'ok') : ''}`}>
-                      {hasLimit ? `${Math.round(pct*100)}%` : 'Sem limite'}
+                    {g.id === 'essencial' && (
+                      <Dica titulo="Metas por grupo">
+                        A regra 50/30/20 sugere gastar até 50% da renda com o essencial, 30% com estilo de vida e 20% com dívidas e investimentos. Você pode mudar essas metas no Planejamento.
+                      </Dica>
+                    )}
+                    <span className={`fds-budget-pct ${daRenda == null ? '' : acima ? 'over' : 'ok'}`}>
+                      {daRenda != null ? <>{Math.round(daRenda * 100)}% da renda {acima ? '▲' : ''}</> : '—'}
                     </span>
+                    <span className="stu-budget-target">(meta {Math.round(g.target * 100)}%)</span>
                   </div>
-                  <ProgressBar value={pct != null ? pct : 0} tint={tint} glow/>
+                  <ProgressBar value={daRenda != null ? Math.min(daRenda, 1) : 0} tint={tint} glow/>
                   <div className="stu-budget-meta">
                     <span><strong>{fmtBRL(g.spent)}</strong></span>
-                    <span className="fds-muted">{hasLimit ? `limite ${fmtBRL(g.limit)}` : 'sem limite definido'}</span>
+                    <span className="fds-muted">
+                      {hasLimit
+                        ? <>{fmtBRL(g.spentLimited)} de {fmtBRL(g.limit)} nas categorias com limite ({Math.round((g.spentLimited / g.limit) * 100)}%){g.spentUnlimited > 0.005 ? <> · {fmtBRL(g.spentUnlimited)} sem limite</> : null}</>
+                        : 'sem limite definido'}
+                    </span>
                   </div>
                 </div>
               );
