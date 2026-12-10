@@ -504,10 +504,11 @@
 .stu-budget-list { display: flex; flex-direction: column; gap: 14px; padding-top: 10px; border-top: 1px solid var(--border); }
 .stu-budget-row { display: flex; flex-direction: column; gap: 4px; }
 .stu-budget-row-h {
-  display: flex; align-items: center; gap: 8px;
+  display: flex; align-items: center; gap: 4px 8px;
+  flex-wrap: wrap; min-width: 0; /* 19-03a: quebra em vez de cortar na borda */
   font-size: 13px;
 }
-.stu-budget-lbl { color: var(--ink); font-weight: 550; flex: 1; }
+.stu-budget-lbl { color: var(--ink); font-weight: 550; flex: 1; min-width: 0; }
 .stu-budget-target {
   font-size: 10.5px; color: var(--muted);
   font-weight: 600;

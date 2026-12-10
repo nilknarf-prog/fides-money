@@ -2,7 +2,7 @@
 phase: 19
 plan: 02
 title: "F0a-2 — cartão derivado das compras, fatura × limite comprometido, assistente com os mesmos nomes"
-status: em PR (aguarda o ok do dono)
+status: mergeado (PR #25)
 date: 2026-12-10
 ---
 
