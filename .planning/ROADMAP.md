@@ -544,7 +544,7 @@ Plans:
 **Depends on:** —
 **Plans:** 4 plans
 
-- [~] 19-01 — F0a-1: `Dica` + `resumoMes` + P0 1, 2, 4, 5, 6 (legenda), 7 + bugs A, B, C, D, H, L — em PR
+- [x] 19-01 — F0a-1: `Dica` + `resumoMes` + P0 1, 2, 4, 5, 6 (legenda), 7 + bugs A, B, C, D, H, L — PR #23 mergeado
 - [ ] 19-02 — F0a-2: cartão derivado, regras pós-pagamento, assistente (`fides-claude.jsx` + `api/assistant.js`, security-reviewer obrigatório)
 - [ ] 19-03 — F0b: gráfico legível no iPhone, contraste, FAB, bug G
 - [ ] 19-04 — F0c: P2 (menu, Família, ícone, chip do assistente, sininho)
