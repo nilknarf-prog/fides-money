@@ -1184,10 +1184,43 @@ function FidesAssistant() {
 
 function FidesAssistantFAB() {
   const { openAssistant, assistantOpen } = useFides();
+  // 19-03a (celular): recolhe ao rolar para baixo, volta ao rolar para cima ou
+  // ao parar; some com o teclado aberto. Hooks SEMPRE antes do return null
+  // (Rules of Hooks). Só age em telas ≤ 768 px (o CSS só posiciona lá).
+  const [tucked, setTucked] = React.useState(false);
+  const [teclado, setTeclado] = React.useState(false);
+  React.useEffect(() => {
+    const mq = window.matchMedia ? window.matchMedia('(max-width: 768px)') : null;
+    let lastY = window.scrollY || 0;
+    let idle = null;
+    const onScroll = () => {
+      if (mq && !mq.matches) return;
+      const y = window.scrollY || 0;
+      if (y > lastY + 8 && y > 120) setTucked(true);
+      else if (y < lastY - 8) setTucked(false);
+      lastY = y;
+      if (idle) clearTimeout(idle);
+      idle = setTimeout(() => setTucked(false), 600);
+    };
+    // Só campos que abrem teclado (checkbox, rádio, botão etc. não abrem).
+    const SEM_TECLADO = { checkbox: 1, radio: 1, button: 1, submit: 1, reset: 1, range: 1, color: 1, file: 1, image: 1, hidden: 1 };
+    const ehCampo = (el) => !!el && ((el.tagName === 'INPUT' && !SEM_TECLADO[(el.type || '').toLowerCase()]) || el.tagName === 'TEXTAREA' || el.isContentEditable);
+    const onFocusIn = (e) => { if (mq && mq.matches && ehCampo(e.target)) setTeclado(true); };
+    const onFocusOut = (e) => { if (ehCampo(e.target)) setTeclado(false); };
+    window.addEventListener('scroll', onScroll, { passive: true });
+    document.addEventListener('focusin', onFocusIn);
+    document.addEventListener('focusout', onFocusOut);
+    return () => {
+      window.removeEventListener('scroll', onScroll);
+      document.removeEventListener('focusin', onFocusIn);
+      document.removeEventListener('focusout', onFocusOut);
+      if (idle) clearTimeout(idle);
+    };
+  }, []);
   if (assistantOpen) return null;
   return (
     <button
-      className="cla-fab"
+      className={'cla-fab' + (tucked ? ' is-tucked' : '') + (teclado ? ' is-hidden' : '')}
       onClick={openAssistant}
       title="Conversar com o Assistente Fides"
       style={{ touchAction: 'manipulation', WebkitTapHighlightColor: 'transparent' }}>

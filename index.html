@@ -22,16 +22,16 @@
 
 <link rel="stylesheet" href="assets/tokens.css">
 <link rel="stylesheet" href="assets/fides.css?v=7"/>
-<link rel="stylesheet" href="assets/fides-studio.css?v=20261210a"/>
+<link rel="stylesheet" href="assets/fides-studio.css?v=20261210d"/>
 <link rel="stylesheet" href="assets/fides-store.css"/>
 <link rel="stylesheet" href="assets/fides-contas.css"/>
-<link rel="stylesheet" href="assets/fides-metas.css"/>
-<link rel="stylesheet" href="assets/fides-claude.css"/>
-<link rel="stylesheet" href="assets/fides-ui.css?v=20261210a"/>
+<link rel="stylesheet" href="assets/fides-metas.css?v=20261210d"/>
+<link rel="stylesheet" href="assets/fides-claude.css?v=20261210d"/>
+<link rel="stylesheet" href="assets/fides-ui.css?v=20261210d"/>
 <link rel="stylesheet" href="assets/fides-compromissos.css?v=20261207b"/>
 <link rel="stylesheet" href="assets/fides-transacoes-bulk.css"/>
 <link rel="stylesheet" href="assets/fides-transacoes.css?v=20261210a"/>
-<link rel="stylesheet" href="assets/fides-responsive.css?v=7"/>
+<link rel="stylesheet" href="assets/fides-responsive.css?v=20261210d"/>
 <link rel="stylesheet" href="assets/fides-orcamento.css?v=20261210a"/>
 <link rel="stylesheet" href="assets/fides-auth.css?v=2"/>
 
@@ -96,7 +96,7 @@
   /* Mobile: remove backdrop-filter from masthead to avoid creating a containing block
      for position:fixed children (picker, notif panel) */
   @media (max-width: 768px) {
-    .fds-studio .stu-mast { backdrop-filter: none; -webkit-backdrop-filter: none; }
+    .fds-studio .stu-mast { backdrop-filter: none; -webkit-backdrop-filter: none; background: var(--bg, #F4F5F1); }
   }
 
   /* Wider page padding on big screens */
@@ -121,7 +121,7 @@
 <script src="https://unpkg.com/react-dom@18.3.1/umd/react-dom.development.js" integrity="sha384-u6aeetuaXnQ38mYT8rp6sbXaQe3NL9t+IBXmnYxwkUI2Hw4bsp2Wvmx4yRQF1uAm" crossorigin="anonymous"></script>
 <script src="https://unpkg.com/@babel/standalone@7.29.0/babel.min.js" integrity="sha384-m08KidiNqLdpJqLq95G/LEi8Qvjl/xUYll3QILypMoQ65QorJ9Lvtp2RXYGBFj1y" crossorigin="anonymous"></script>
 
-<script type="text/babel" src="assets/fides-ui.jsx?v=20261210a"></script>
+<script type="text/babel" src="assets/fides-ui.jsx?v=20261210d"></script>
 <script type="text/babel" src="assets/fides-data.jsx?v=20261210a"></script>
 <script type="text/babel" src="assets/fides-store.jsx?v=20261210a"></script>
 <script type="text/babel" src="assets/fides-auth.jsx?v=2"></script>
@@ -129,12 +129,12 @@
 <script type="text/babel" src="assets/fides-shell.jsx?v=20261207"></script>
 <script type="text/babel" src="assets/fides-dashboard.jsx?v=20261204"></script>
 <script type="text/babel" src="assets/fides-transacoes.jsx?v=20261210b"></script>
-<script type="text/babel" src="assets/fides-studio.jsx?v=20261210b"></script>
+<script type="text/babel" src="assets/fides-studio.jsx?v=20261210d"></script>
 <script type="text/babel" src="assets/fides-orcamento.jsx?v=20261210a"></script>
 <script type="text/babel" src="assets/fides-contas.jsx?v=20261207c"></script>
 <script type="text/babel" src="assets/fides-metas.jsx?v=20261210b"></script>
 <script type="text/babel" src="assets/fides-compromissos.jsx?v=20261207b"></script>
-<script type="text/babel" src="assets/fides-claude.jsx?v=20261207c"></script>
+<script type="text/babel" src="assets/fides-claude.jsx?v=20261210d"></script>
 
 <script type="text/babel" data-presets="react">
   // Read initial page from URL hash so deep-links work in dev / Vercel

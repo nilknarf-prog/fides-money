@@ -173,6 +173,7 @@
 /* ===== Dica (ⓘ) ===== */
 .fds-dica { display: inline-flex; vertical-align: middle; }
 .fds-dica-btn {
+  touch-action: manipulation; /* 19-03a: sem zoom de duplo toque no iPhone */
   width: 44px; height: 44px; margin: -12px -10px; padding: 0;
   display: inline-flex; align-items: center; justify-content: center;
   background: none; border: 0; cursor: pointer; color: var(--muted, #6B7280);
@@ -183,6 +184,7 @@
   font-style: italic; text-align: center;
 }
 .fds-dica-btn:hover, .fds-dica-btn:focus-visible { color: var(--ink, #111); }
+.fds-dica-box button { touch-action: manipulation; }
 .fds-dica-scrim { position: fixed; inset: 0; background: rgba(15, 23, 42, .32); z-index: 9998; }
 .fds-dica-box {
   position: fixed; z-index: 9999; background: var(--surface, #fff); color: var(--ink, #111);

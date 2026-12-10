@@ -244,13 +244,22 @@ img, svg, video { max-width: 100%; height: auto; }
    ───────────────────────────────────────────────────────────────── */
 @media (max-width: 768px) {
 
+  /* 19-03a: uma conta só para o rodapé (barra + área do gesto do iPhone).
+     Usada pela barra, pelo .fds-main e pelo botão do assistente. */
+  :root {
+    --fds-bar-h: 56px;
+    --fds-bottom-ui: calc(var(--fds-bar-h) + env(safe-area-inset-bottom, 0px));
+  }
+
   /* ── 1. SIDEBAR SLIM → BOTTOM TAB BAR ─────────────────────── */
   .fds-sb-slim {
     position: fixed !important;
     bottom: 0; left: 0; right: 0;
     top: auto !important;
     width: 100% !important;
-    height: 56px;
+    /* 19-03a: altura = barra + área do gesto (box-sizing: border-box global);
+       antes a área do gesto ficava DENTRO dos 56 px e espremia os ícones no app instalado */
+    height: var(--fds-bottom-ui);
     flex-direction: row;
     justify-content: space-around;
     align-items: center;
@@ -260,7 +269,7 @@ img, svg, video { max-width: 100%; height: auto; }
     border-top: 1px solid var(--border);
     z-index: 100;
     /* Frosted glass — backdrop-filter removido: cria containing block no iOS Safari */
-    background: color-mix(in oklab, var(--bg) 96%, transparent);
+    background: var(--bg); /* 19-03a: opaca (era 96%) */
     /* Override align-self: flex-start */
     align-self: auto;
   }
@@ -315,7 +324,7 @@ img, svg, video { max-width: 100%; height: auto; }
 
   /* ── 2. CONTEÚDO PRINCIPAL: espaço p/ bottom nav ─────────── */
   .fds-main {
-    padding-bottom: calc(56px + env(safe-area-inset-bottom, 0px));
+    padding-bottom: var(--fds-bottom-ui);
   }
 
   /* ── 3. MASTHEAD ──────────────────────────────────────────── */
@@ -771,7 +780,9 @@ img, svg, video { max-width: 100%; height: auto; }
   .fds-studio .orc-cat-plan-val { font-size: 12.5px; }
   .fds-studio .orc-cat-cell-spent .orc-cat-spent-val { font-size: 12.5px; }
   .fds-studio .orc-cat-cell-rest { font-size: 12.5px; }
-  .fds-studio .orc-cat-edit-input { width: 60px; font-size: 12.5px; }
+  /* 19-03a: 16 px evita o zoom automático do iPhone ao tocar no campo */
+  .fds-studio .orc-cat-edit-input { width: 72px; font-size: 16px; }
+  .fds-studio .vcard-saldo-input { font-size: 16px; }
 
   /* Detail expand: normal padding */
   .fds-studio .orc-cat-detail { padding: 10px 14px 14px; }
@@ -1029,8 +1040,9 @@ img, svg, video { max-width: 100%; height: auto; }
   .fds-page { padding: 12px 12px 76px; }
 
   /* ── Bottom nav: altura mínima ────────────────────────────── */
-  .fds-sb-slim { height: 54px; }
-  .fds-main { padding-bottom: calc(54px + env(safe-area-inset-bottom, 0px)); }
+  :root { --fds-bar-h: 54px; }
+  .fds-sb-slim { height: var(--fds-bottom-ui); }
+  .fds-main { padding-bottom: var(--fds-bottom-ui); }
 
   /* ── Hero KPIs: 2 → 1 col em telas muito estreitas ───────── */
   .fds-hero-kpis { grid-template-columns: 1fr; }

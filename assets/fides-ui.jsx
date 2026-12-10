@@ -256,6 +256,10 @@
     var timerRef = React.useRef(null);
 
     var requestClose = React.useCallback(function () {
+      // 19-03a: fecha o teclado antes de desmontar, para o iPhone devolver a
+      // página à posição/zoom de antes (página "deslocada" ao fechar).
+      var ae = document.activeElement;
+      if (ae && ae !== document.body && typeof ae.blur === 'function') ae.blur();
       var prefersReduced = window.matchMedia &&
         window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
@@ -352,7 +356,7 @@
         React.createElement('div', { className: 'fds-dica-txt' }, props.children),
         React.createElement('button', {
           type: 'button', className: 'fds-dica-ok',
-          onClick: function () { setOpen(false); if (btnRef.current) btnRef.current.focus(); }
+          onClick: function () { setOpen(false); if (btnRef.current) btnRef.current.focus({ preventScroll: true }); }
         }, 'Entendi')
       )
     );

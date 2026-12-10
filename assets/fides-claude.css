@@ -266,10 +266,22 @@
 /* ── Mobile (≤ 768px) ──────────────────────────────────────── */
 @media (max-width: 768px) {
   /* FAB: sobe acima da barra de navegação inferior */
+  /* 19-03a: 12 px acima da barra inferior + área do gesto (--fds-bottom-ui,
+     fides-responsive.css). Ao rolar para baixo recolhe para a borda direita
+     (fica uma aba de 16 px); volta ao rolar para cima ou parar. Usa a
+     propriedade `translate` para não brigar com o `transform` do :hover. */
   .fds-studio .cla-fab {
-    bottom: 76px;
+    bottom: calc(var(--fds-bottom-ui, 56px) + 12px);
     right: 16px;
+    transition: transform 0.15s, box-shadow 0.15s, translate 0.25s ease, opacity 0.2s;
   }
+  .fds-studio .cla-fab.is-tucked { translate: 52px 0; opacity: .85; }
+  .fds-studio .cla-fab.is-tucked .cla-fab-pulse { display: none; }
+  /* Some com diálogo, folha da ⓘ ou teclado aberto. (A barra de seleção de
+     Transações hoje fica no topo da lista; quando a F0b a prender embaixo,
+     ela entra aqui.) */
+  body:has(.fds-modal-backdrop, .fds-dica-scrim) .fds-studio .cla-fab,
+  .fds-studio .cla-fab.is-hidden { display: none; }
 
   /* Painel: ocupa largura total e anima de baixo para cima */
   .fds-studio .cla-panel {
