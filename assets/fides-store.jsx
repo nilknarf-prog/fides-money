@@ -796,16 +796,8 @@ function FidesProvider({ children }) {
         if (row.account_id) {
           await window.fidesDb.rpc('recalc_account_balance', { p_account_id: row.account_id });
         }
-        // Update card used for card transactions
-        if (row.card_id && merged.val < 0) {
-          const { data: card } = await window.fidesDb
-            .from('cards').select('used').eq('id', row.card_id).single();
-          if (card) {
-            await window.fidesDb.from('cards')
-              .update({ used: Number(card.used) + Math.abs(Number(merged.val)) })
-              .eq('id', row.card_id);
-          }
-        }
+        // Phase 19-02: o "usado" do cartão é derivado das compras não quitadas
+        // (cardsEff); o contador cards.used não é mais incrementado aqui.
         await refreshData(userId);
         return true;
       } catch (err) {
@@ -1976,13 +1968,13 @@ function FidesProvider({ children }) {
     const cardIdSet = new Set(cardList.map(c => c.id));
     transactions.forEach(t => {
       const isSettled = mode === 'live' ? t.settled : (t.status === 'pago');
-      if (!cardIdSet.has(t.acct) || isSettled) return;
+      if (!cardIdSet.has(t.acct) || isSettled || t.isTransfer) return;
       const card = cardList.find(c => c.id === t.acct);
       const fat  = faturaKeyOf(t, card);
       if (!fat) return;
       const key = `${t.acct}|${fat}`;
       if (!map[key]) map[key] = { cardId: t.acct, mesFatura: fat, total: 0, txs: [] };
-      map[key].total += Math.abs(t.val);
+      map[key].total += -Number(t.val);  // estorno (val > 0) abate
       map[key].txs.push(t);
     });
     return map;
@@ -1996,13 +1988,22 @@ function FidesProvider({ children }) {
     const cardIdSet = new Set(cardList.map(c => c.id));
     transactions.forEach(t => {
       const isSettled = mode === 'live' ? t.settled : (t.status === 'pago');
-      if (!cardIdSet.has(t.acct) || isSettled) return;
+      if (!cardIdSet.has(t.acct) || isSettled || t.isTransfer) return;
       if (!map[t.acct]) map[t.acct] = { cardId: t.acct, total: 0, txs: [] };
-      map[t.acct].total += Math.abs(t.val);
+      map[t.acct].total += -Number(t.val);  // estorno abate
       map[t.acct].txs.push(t);
     });
     return map;
   }, [transactions, cards, mode]);
+
+  // Phase 19-02 (P0-3): "limite comprometido" derivado = compras não quitadas
+  // do cartão, todas as faturas (parcelas futuras incluídas), sem movimentações,
+  // estornos abatem, piso 0. Substitui o contador cards.used (defasado).
+  const cardsEff = React.useMemo(() => cards.map(c => {
+    const ab = faturaAbertaPorCartao[c.id];
+    const used = Math.max(0, Math.round(((ab && ab.total) || 0) * 100) / 100);
+    return { ...c, usedDb: c.used, used };
+  }), [cards, faturaAbertaPorCartao]);
 
   const faturasDoCartao = React.useCallback((cardId) => {
     const cardList = mode === 'live' ? cards : CARDS;
@@ -2056,17 +2057,17 @@ function FidesProvider({ children }) {
     const cardList  = mode === 'live' ? cards : CARDS;
     const cardIdSet = new Set(cardList.map(c => c.id));
     transactions.forEach(t => {
-      if (!cardIdSet.has(t.acct)) return;
+      if (!cardIdSet.has(t.acct) || t.isTransfer) return;
       const card = cardList.find(c => c.id === t.acct);
       const fat  = faturaKeyOf(t, card);
       if (!fat) return;
       const key = `${t.acct}|${fat}`;
       if (!map[key]) map[key] = { cardId: t.acct, mesFatura: fat, total: 0, totalAberto: 0, txs: [], txsAbertas: [] };
       const isSettled = mode === 'live' ? t.settled : (t.status === 'pago');
-      map[key].total += Math.abs(t.val);
+      map[key].total += -Number(t.val);
       map[key].txs.push(t);
       if (!isSettled) {
-        map[key].totalAberto += Math.abs(t.val);
+        map[key].totalAberto += -Number(t.val);
         map[key].txsAbertas.push(t);
       }
     });
@@ -2176,7 +2177,7 @@ function FidesProvider({ children }) {
     ...balances,
     accountsPicker,
     // Cards
-    cards, addCard, updateCard, deleteCard,
+    cards: cardsEff, addCard, updateCard, deleteCard,
     // Categories
     categories, addCategory, updateCategory, deleteCategory, moveCategory,
     plannedOverrides, setPlanned,

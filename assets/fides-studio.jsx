@@ -868,7 +868,7 @@ function UpgradeModal({ open, onClose }) {
 
 // ─── Studio dashboard ─────────────────────────────────────────
 function DashboardStudio({ onAdd, onNav }) {
-  const { transactions, accounts, cards, goals, monthTransactions, prevMonthTransactions, virtualRecurringRevenue, resumoMes, resumoDoMes, categories, spendByCategory, budgetGroups, openCategoryModal, selectedMonth, monthLabel, prevMonth, isEmpty, saldoLivre, saldoReserva, saldoInvestido } = useFides();
+  const { transactions, accounts, cards, goals, monthTransactions, prevMonthTransactions, virtualRecurringRevenue, resumoMes, resumoDoMes, faturasDoCartaoCompleto, categories, spendByCategory, budgetGroups, openCategoryModal, selectedMonth, monthLabel, prevMonth, isEmpty, saldoLivre, saldoReserva, saldoInvestido } = useFides();
 
   // Rules of Hooks: todos os hooks ANTES de qualquer retorno antecipado
   // (isEmpty / empty). Antes ficavam depois do `if (isEmpty) return`, e a
@@ -1279,6 +1279,9 @@ function DashboardStudio({ onAdd, onNav }) {
         ))}
         {cards.map(c => {
           const pct = c.limit ? c.used / c.limit : 0;
+          // Phase 19-02: o card mostra a FATURA do mês; o comprometido vai na barra.
+          const fat = (faturasDoCartaoCompleto ? faturasDoCartaoCompleto(c.id) : []).find(f => f.mesFatura === selectedMonth);
+          const fatValor = fat ? (fat.recibo ? Number(fat.recibo.paid_value) : fat.total) : 0;
           return (
             <div className="stu-acct stu-cc" key={c.id}>
               <div className="stu-acct-h">
@@ -1290,11 +1293,12 @@ function DashboardStudio({ onAdd, onNav }) {
                   <div className="stu-acct-tag">{c.tag}</div>
                 </div>
               </div>
-              <div className="stu-acct-bal">{fmtBRL(c.used)}</div>
+              <div className="fds-muted" style={{ fontSize: 12 }}>Fatura de {nomeMes}{fat?.paga ? ' · paga' : ''}</div>
+              <div className="stu-acct-bal">{fmtBRL(fatValor)}</div>
               <ProgressBar value={pct} tint="var(--accent)" glow/>
               <div className="stu-cc-meta">
-                <span>{(pct*100).toFixed(0)}% de R$ {c.limit.toLocaleString('pt-BR')}</span>
-                <span>vence {c.due}</span>
+                <span>Comprometido {fmtBRL(c.used)} de {fmtBRL(c.limit)}</span>
+                <span>vence {fat ? fat.dtVencimento.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' }) : c.due}</span>
               </div>
             </div>
           );

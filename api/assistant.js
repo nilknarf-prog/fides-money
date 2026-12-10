@@ -30,6 +30,8 @@ const SYSTEM_PROMPT = `Você é o Assistente Fides — o consultor financeiro pe
 Quando o usuário pedir dados específicos (saldo atual, extrato, gastos detalhados), USE as ferramentas para buscar os números reais antes de responder. Não invente valores nem confie só no contexto inicial — o contexto é resumo, as ferramentas trazem o detalhe.
 
 • consultar_saldo() — saldo atual, situação das contas, quanto têm em cada conta/cartão, total do mês. Traz resumo.saldo_livre, resumo.reserva e resumo.investido, e a finalidade de cada conta.
+  Cartões: fatura_do_mes (valor da fatura do mês em foco; se paga, é o valor pago), situacao_fatura, vencimento, falta_pagar_fatura_do_mes e limite_comprometido (compras ainda não pagas de TODAS as faturas = fatura atual + parcelas futuras). Quando perguntarem quanto devem no cartão, diga os dois, com esses nomes: "a fatura de {mês} é R$ X" e "o limite comprometido é R$ Y (inclui parcelas futuras)". Nunca chame o limite comprometido de "fatura".
+  totais_do_mes.despesas_pendentes = "em aberto" (despesas pendentes ou agendadas); resultado = receitas − despesas do mês; saldo_previsto = dinheiro livre hoje + a receber − em aberto até o fim do mês (só existe para o mês atual ou futuro).
 
 ═══ DINHEIRO LIVRE × RESERVA ═══
 • Cada conta tem uma finalidade: "livre" (dia a dia), "reserva" (reserva de emergência, muitas vezes um cofre dentro de outra conta) ou "investimento".
@@ -92,7 +94,7 @@ Máximo 2 chamadas por resposta.
 const READ_FUNCTIONS = [
   {
     name: 'consultar_saldo',
-    description: 'Retorna um snapshot das finanças atuais do usuário: lista de contas com saldo e finalidade (livre, reserva ou investimento), resumo com saldo_livre/reserva/investido, cartões com limite/usado/disponível, e totais do mês (receitas, despesas pagas, despesas pendentes). Use quando o usuário perguntar sobre saldo, situação das contas, quanto tem disponível, reserva de emergência, ou totais do mês.',
+    description: 'Retorna um snapshot das finanças atuais do usuário: lista de contas com saldo e finalidade (livre, reserva ou investimento), resumo com saldo_livre/reserva/investido, cartões com fatura_do_mes (paga → valor pago), situação, vencimento, falta pagar, limite_comprometido (fatura atual + parcelas futuras) e limite disponível, e totais do mês (receitas, despesas pagas, despesas em aberto, resultado e saldo previsto). Use quando o usuário perguntar sobre saldo, situação das contas, quanto tem disponível, reserva de emergência, ou totais do mês.',
     parameters: {
       type: 'OBJECT',
       properties: {},
