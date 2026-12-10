@@ -895,7 +895,8 @@ function Transacoes({ variant, onAdd }) {
     };
   }, [baseList]);
 
-  // Phase 19: "Soma da seleção" só quando há filtro/busca; sem filtro é o Resultado.
+  // Phase 19: "Soma do filtro" quando há filtro/busca; sem filtro é o Resultado.
+  // "Soma da seleção" = linhas marcadas (19-01b, D-C), sem movimentações.
   const Dica = window.FidesUI.Dica;
   const temFiltro = filterType !== 'todas' || !!search
     || advFilters.categoriasSelected.length > 0 || advFilters.contasSelected.length > 0
@@ -929,6 +930,14 @@ function Transacoes({ variant, onAdd }) {
     setSelectedIds(new Set());
     setBulkCatPicker(false);
   }, []);
+
+  // Soma das linhas marcadas (19-01b). Calculada direto (sem hook novo).
+  const somaSelecao = (function() {
+    if (selectedIds.size === 0) return 0;
+    var s = 0;
+    sorted.forEach(function(t) { if (selectedIds.has(t._id) && !t.isTransfer) s += t.val; });
+    return s;
+  })();
 
   function selTxs() {
     var byId = {};
@@ -1325,6 +1334,13 @@ function Transacoes({ variant, onAdd }) {
                 <span className="fds-tx-v2-bulk">
                   <span className="fds-tx-v2-bulk-count">
                     {selectedIds.size} selecionada{selectedIds.size > 1 ? 's' : ''}
+                    {' · '}Soma da seleção ({selectedIds.size}):{' '}
+                    <strong style={{ color: somaSelecao >= 0 ? 'var(--ok)' : 'var(--bad)' }}>
+                      {somaSelecao < 0 ? '−' : ''}{fmtBRL(Math.abs(somaSelecao))}
+                    </strong>
+                    <Dica titulo="Soma da seleção">
+                      Soma das linhas que você marcou: receitas menos despesas. Movimentações entre contas ficam de fora.
+                    </Dica>
                     {totalPages > 1 && (
                       <span className="fds-tx-v2-bulk-scope">
                         {' '}— "selecionar todas" cobre o filtro inteiro ({sorted.length}), não só a página
@@ -1357,11 +1373,11 @@ function Transacoes({ variant, onAdd }) {
               )}
             </div>
             <div className="fds-tx-v2-list-head-right">
-              {temFiltro ? 'Soma da seleção:' : (rangeMode ? 'Resultado do período:' : `Resultado de ${window.FidesCalc.nomeMesLongo(selectedMonth)}:`)}&nbsp;
+              {temFiltro ? 'Soma do filtro:' : (rangeMode ? 'Resultado do período:' : `Resultado de ${window.FidesCalc.nomeMesLongo(selectedMonth)}:`)}&nbsp;
               <strong style={{ color: totals.saldo >= 0 ? 'var(--ok)' : 'var(--bad)' }}>
                 {totals.saldo < 0 ? '−' : ''}{fmtBRL(Math.abs(totals.saldo))}
               </strong>
-              <Dica titulo={temFiltro ? 'Soma da seleção' : 'Resultado'}>
+              <Dica titulo={temFiltro ? 'Soma do filtro' : 'Resultado'}>
                 {temFiltro
                   ? 'Soma dos lançamentos que aparecem na lista com o filtro ou a busca de agora. Movimentações entre contas ficam de fora.'
                   : 'Receitas menos despesas do mês, pagas ou em aberto. Movimentações entre contas (inclusive pagamento de fatura) ficam de fora.'}
