@@ -2,7 +2,7 @@
 phase: 19
 plan: 01b
 title: "F0e — recheck do Muse (10/12): soma da seleção, maior despesa, Em aberto no topo de Transações, aporte planejado nas Metas"
-status: em PR (aguarda o ok do dono)
+status: mergeado (PR #24)
 date: 2026-12-10
 ---
 

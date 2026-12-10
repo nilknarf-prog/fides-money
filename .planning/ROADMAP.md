@@ -545,8 +545,8 @@ Plans:
 **Plans:** 5 plans
 
 - [x] 19-01 — F0a-1: `Dica` + `resumoMes` + P0 1, 2, 4, 5, 6 (legenda), 7 + bugs A, B, C, D, H, L — PR #23 mergeado
-- [~] 19-01b — F0e (recheck do Muse 10/12): soma das linhas marcadas, "maior despesa" com categoria, topo de Transações pelo Em aberto, textos de Metas (aporte planejado) — em PR
-- [ ] 19-02 — F0a-2: cartão derivado, regras pós-pagamento, assistente (`fides-claude.jsx` + `api/assistant.js`, security-reviewer obrigatório); + outras faturas com valor, "Ver todas as N compras", sem "+N em aberto" (recheck 10/12). Publicar antes do vencimento da fatura de janeiro
+- [x] 19-01b — F0e (recheck do Muse 10/12): soma das linhas marcadas, "maior despesa" com categoria, topo de Transações pelo Em aberto, textos de Metas (aporte planejado) — PR #24 mergeado
+- [x] 19-02 — F0a-2 (PR #25 mergeado): cartão derivado, regras pós-pagamento, assistente (`fides-claude.jsx` + `api/assistant.js`, security-reviewer obrigatório); + outras faturas com valor, "Ver todas as N compras", sem "+N em aberto" (recheck 10/12). Publicar antes do vencimento da fatura de janeiro
 - [~] 19-03a — Layout no celular (Muse 10/12): cabeçalho e barra inferior opacos, barra com a área do gesto do iPhone, botão do assistente acima da barra e recolhendo ao rolar, defensivos contra zoom/corte (campos 16 px, ⓘ, quebra de linha) — em PR
 - [ ] 19-03 (19-03b) — F0b: gráfico legível no iPhone, contraste, bug G; + barra de seleção presa embaixo no celular (o botão do assistente deve sumir com ela)
 - [ ] 19-04 — F0c: P2 (menu, Família, ícone, chip do assistente, sininho)

@@ -630,3 +630,18 @@
   font-family: var(--font-display); font-size: 15px; text-transform: none; letter-spacing: -0.01em;
   color: var(--ink); font-variant-numeric: tabular-nums;
 }
+
+/* Phase 19-02: outras faturas por mês, "Ver todas as compras" e total da lista */
+.ctn-card-outras { margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--line, #E5E7EB); }
+.ctn-card-outras-h { display: flex; justify-content: space-between; font-size: 13px; margin-bottom: 4px; font-variant-numeric: tabular-nums; }
+.ctn-card-outras-pills { display: flex; flex-wrap: wrap; gap: 6px; }
+.ctn-card-outras-pills .fds-chip { min-height: 36px; font-variant-numeric: tabular-nums; }
+.ctn-card-tx-more-btn {
+  display: flex; align-items: center; justify-content: center; width: 100%; min-height: 44px; margin-top: 6px;
+  border: 1px solid var(--line, #E5E7EB); border-radius: 10px; background: var(--surface, #fff);
+  font: 600 14px var(--font-display, system-ui); color: var(--ink, #111); cursor: pointer;
+}
+.ctn-card-tx-total { display: flex; justify-content: space-between; padding: 10px 2px 2px; font-size: 13px; font-variant-numeric: tabular-nums; }
+@media (max-width: 480px) {
+  .ctn-card-tx { flex-wrap: wrap; }
+}

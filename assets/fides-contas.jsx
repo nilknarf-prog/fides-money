@@ -818,6 +818,9 @@ function ContasStudio({ onAdd }) {
   const lbl = monthLabel(selectedMonth);
 
   const [addModal, setAddModal]         = React.useState(null);
+  // Phase 19-02: estado da lista de compras por cartão { [cardId]: { mes, todas } }.
+  // Um único useState no topo (Rules of Hooks: nada de hook dentro de cards.map).
+  const [cardUi, setCardUi]             = React.useState({});
   const [editConta, setEditConta]       = React.useState(null);
   const [editCartao, setEditCartao]     = React.useState(null);
   const [deleteTarget, setDeleteTarget] = React.useState(null);
@@ -924,7 +927,11 @@ function ContasStudio({ onAdd }) {
                             : saldoInvestido ? 'Reserva e investimentos' : 'Reserva';
   // Barra de distribuição: só saldos positivos (saldo negativo quebrava a largura).
   const totalPositivo       = accounts.reduce((s, a) => s + Math.max(0, a.balance || 0), 0);
+  // c.used = limite comprometido derivado (store: cardsEff), não o contador antigo.
   const totalUsadoCartoes   = cards.reduce((s, c) => s + c.used, 0);
+  const Dica = window.FidesUI.Dica;
+  const nomeMesCurto = (ym) => new Date(ym + '-01T00:00:00').toLocaleDateString('pt-BR', { month: 'short', timeZone: 'UTC' }).replace('.', '');
+  const nomeMesLongoCard = (ym) => new Date(ym + '-01T00:00:00').toLocaleDateString('pt-BR', { month: 'long', timeZone: 'UTC' });
   const totalLimiteCartoes  = cards.reduce((s, c) => s + c.limit, 0);
   const proximaFatura       = cards.reduce((m, c) =>
     (!m || c.due < m.due) ? c : m, null);
@@ -1185,7 +1192,7 @@ function ContasStudio({ onAdd }) {
           <strong className="stu-num">{accounts.length} contas</strong> ativas e{' '}
           <strong className="stu-num">{cards.length} cartões</strong> abertos. Você comprometeu{' '}
           <strong className="stu-num">{fmtBRL(totalUsadoCartoes)}</strong> de{' '}
-          <strong className="stu-num">{fmtBRL(totalLimiteCartoes)}</strong> em limite — {totalLimiteCartoes ? ((totalUsadoCartoes/totalLimiteCartoes)*100).toFixed(0) : 0}%.
+          <strong className="stu-num">{fmtBRL(totalLimiteCartoes)}</strong> do limite dos cartões ({totalLimiteCartoes ? ((totalUsadoCartoes/totalLimiteCartoes)*100).toFixed(0) : 0}%), somando a fatura atual e as parcelas futuras.
           {proximaFatura && <> Próxima fatura: <strong className="stu-num">{proximaFatura.name}</strong> vence em <em>{proximaFatura.due}</em>.</>}
           {temForaDoLivre && <> Disponível para o dia a dia: <strong className="stu-num">{fmtBRL(saldoLivre)}</strong>; {rotuloForaDoLivre.toLowerCase()}: <strong className="stu-num">{fmtBRL(saldoForaDoLivre)}</strong>.</>}
         </p>
@@ -1210,7 +1217,7 @@ function ContasStudio({ onAdd }) {
           </>}
           <div className="stu-metric-sep"/>
           <div className="stu-metric">
-            <div className="stu-metric-lbl">Usado em crédito</div>
+            <div className="stu-metric-lbl">Limite comprometido</div>
             <div className="stu-metric-val">−{fmtBRL(totalUsadoCartoes)}</div>
             <ProgressBar value={totalLimiteCartoes ? totalUsadoCartoes/totalLimiteCartoes : 0} tint="var(--accent)" glow/>
           </div>
@@ -1370,7 +1377,7 @@ function ContasStudio({ onAdd }) {
 
       {/* ─── Capítulo II · Cartões ─── */}
       <ChapterMark roman="II" title="Cartões de crédito"
-                   caption={`${cards.length} cartões · ${fmtBRL(totalUsadoCartoes)} de fatura aberta`}
+                   caption={`${cards.length} ${cards.length === 1 ? 'cartão' : 'cartões'} · ${fmtBRL(totalUsadoCartoes)} de limite comprometido`}
                    action={<button className="stu-link" onClick={openAddCartaoModal}><Icon.Plus size={12}/> Adicionar cartão</button>}/>
       <div className="ctn-cards" data-od-id="ctn-lista-cartoes">
         {cards.length === 0 ? (
@@ -1393,11 +1400,22 @@ function ContasStudio({ onAdd }) {
           // Faturas completas (inclui pagas) → exibição, escopada ao mês selecionado.
           const faturasMes = faturasDoCartaoCompleto(c.id);
           const faturaDestaque = faturasMes.find(f => f.mesFatura === selectedMonth) || null;
-          const faturaValor = faturaDestaque?.total || 0;
-          const faturaTxs = faturaDestaque?.txs || [];
           const faturaPaga = !!faturaDestaque?.paga;
-          // Faturas em aberto em OUTROS meses → dica para trocar o seletor de mês.
-          const outrasAbertas = faturasPagaveis.filter(f => f.mesFatura !== selectedMonth).length;
+          // Fatura paga com recibo: o valor principal é o PAGO; o lançado vai em linha à parte.
+          const reciboPago = faturaPaga && faturaDestaque?.recibo ? Number(faturaDestaque.recibo.paid_value) : null;
+          const faturaLancada = faturaDestaque?.total || 0;
+          const faturaValor = reciboPago != null ? reciboPago : faturaLancada;
+          // Outras faturas não pagas (outros meses, com valor > 0): valor por mês.
+          const outrasFaturas = faturasPagaveis.filter(f => f.mesFatura !== selectedMonth && f.total > 0.005);
+          const totalOutras = outrasFaturas.reduce((acc, f) => acc + f.total, 0);
+          // Lista de compras do card: mês escolhido nas pílulas (só no card) ou o do app.
+          const ui = cardUi[c.id] || {};
+          const mesLista = ui.mes && (ui.mes === selectedMonth || outrasFaturas.some(f => f.mesFatura === ui.mes)) ? ui.mes : selectedMonth;
+          const faturaLista = mesLista === selectedMonth ? faturaDestaque : outrasFaturas.find(f => f.mesFatura === mesLista);
+          const faturaTxs = faturaLista?.txs || [];
+          const totalLista = faturaTxs.reduce((acc, t) => acc + (-Number(t.val) || 0), 0);
+          const verTodas = !!ui.todas;
+          const setUi = (patch) => setCardUi(prev => ({ ...prev, [c.id]: { ...(prev[c.id] || {}), ...patch } }));
 
           const handlePay = () => {
             if (faturasPagaveis.length > 0) {
@@ -1455,9 +1473,6 @@ function ContasStudio({ onAdd }) {
                       {faturaDestaque
                         ? `Fatura de ${new Date(faturaDestaque.mesFatura + '-01T00:00:00').toLocaleDateString('pt-BR', { month: 'long', timeZone: 'UTC' })}`
                         : 'Sem fatura neste mês'}
-                      {outrasAbertas > 0 && (
-                        <span style={{ opacity: 0.6, fontWeight: 400 }}> · +{outrasAbertas} em aberto em outros meses</span>
-                      )}
                     </div>
                     <div className="ctn-card-fatura-val">{faturaDestaque ? fmtBRL(faturaValor) : '—'}</div>
                     <div className="ctn-card-fatura-meta">
@@ -1468,6 +1483,17 @@ function ContasStudio({ onAdd }) {
                           </span>
                         : `Em dia neste mês · melhor compra: dia ${c.diaFechamento}`}
                     </div>
+                    {faturaDestaque && !faturaPaga && (
+                      <div className="ctn-card-fatura-meta">{faturaDestaque.txs.length} {faturaDestaque.txs.length === 1 ? 'compra' : 'compras'}</div>
+                    )}
+                    {reciboPago != null && Math.abs(faturaLancada - reciboPago) > 0.005 && (
+                      <div className="ctn-card-fatura-meta">
+                        Lançado no app: {fmtBRL(faturaLancada)} · {fmtBRL(Math.abs(faturaLancada - reciboPago))} {faturaLancada > reciboPago ? 'a mais' : 'a menos'} que o valor pago
+                        <Dica titulo="Pago × lançado">
+                          O valor grande é o que você pagou. A diferença costuma ser crédito na fatura ou compra que o banco cobra em outra fatura.
+                        </Dica>
+                      </div>
+                    )}
                     {faturaPaga && (
                       <div className="ctn-card-fatura-aviso" style={{ color: '#10B981', fontSize: '0.75rem', marginTop: 4 }}>
                         {faturaDestaque?.recibo
@@ -1505,28 +1531,62 @@ function ContasStudio({ onAdd }) {
                          style={{ width: `${Math.min(pct*100, 100)}%` }}/>
                   </div>
                   <div className="ctn-card-limit-meta">
-                    <span><strong>{fmtBRL(c.limit - c.used)}</strong> disponíveis</span>
-                    <span className="fds-muted">limite {fmtBRL(c.limit)}</span>
+                    <span>Limite comprometido <strong>{fmtBRL(c.used)}</strong>
+                      <Dica titulo="Limite comprometido">
+                        Soma das compras do cartão que ainda não foram pagas: a fatura atual e as parcelas das próximas faturas. É o que está ocupando o seu limite.
+                      </Dica>
+                    </span>
+                    <span className="fds-muted">de {fmtBRL(c.limit)} · <strong>{fmtBRL(c.limit - c.used)}</strong> disponíveis</span>
                   </div>
+                  <div className="fds-muted" style={{ fontSize: 12 }}>fatura atual + parcelas futuras</div>
                 </div>
 
+                {outrasFaturas.length > 0 && (
+                  <div className="ctn-card-outras">
+                    <div className="ctn-card-outras-h">
+                      <span>Outras faturas não pagas</span>
+                      <strong>{fmtBRL(totalOutras)}</strong>
+                    </div>
+                    <div className="ctn-card-outras-pills" role="group" aria-label="Ver compras de outra fatura">
+                      {mesLista !== selectedMonth && (
+                        <button type="button" className="fds-chip" onClick={() => setUi({ mes: selectedMonth, todas: false })}>
+                          {nomeMesCurto(selectedMonth)}
+                        </button>
+                      )}
+                      {outrasFaturas.map(f => (
+                        <button type="button" key={f.mesFatura}
+                                className={'fds-chip' + (mesLista === f.mesFatura ? ' on' : '')}
+                                aria-pressed={mesLista === f.mesFatura}
+                                onClick={() => setUi({ mes: f.mesFatura, todas: false })}>
+                          {nomeMesCurto(f.mesFatura)} {fmtBRL(f.total)}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
                 {faturaTxs.length > 0 && (
-                  <details className="ctn-card-txs">
+                  <details className="ctn-card-txs" open={mesLista !== selectedMonth || undefined}>
                     <summary>
-                      Ver {faturaTxs.length} {faturaTxs.length === 1 ? 'lançamento' : 'lançamentos'} desta fatura
+                      Ver as {faturaTxs.length} {faturaTxs.length === 1 ? 'compra' : 'compras'} da fatura de {nomeMesLongoCard(mesLista)}
                     </summary>
                     <div className="ctn-card-txs-list">
-                      {faturaTxs.slice(0, 8).map((t, i) => (
+                      {(verTodas ? faturaTxs : faturaTxs.slice(0, 8)).map((t, i) => (
                         <div className="ctn-card-tx" key={t._id || i}>
                           <CategoryAvatar cat={t.cat} size={22}/>
                           <span className="ctn-card-tx-desc">{t.desc}</span>
                           {t.sub && <span className="fds-mini-tag soft">{t.sub}</span>}
                           <span className="ctn-card-tx-d">{t.d}</span>
-                          <span className="ctn-card-tx-val">−R$ {Math.abs(t.val).toLocaleString('pt-BR',{minimumFractionDigits:2})}</span>
+                          <span className="ctn-card-tx-val">{t.val > 0 ? '+' : '−'}R$ {Math.abs(t.val).toLocaleString('pt-BR',{minimumFractionDigits:2})}</span>
                         </div>
                       ))}
                       {faturaTxs.length > 8 && (
-                        <div className="ctn-card-tx-more">+ {faturaTxs.length - 8} mais</div>
+                        <button type="button" className="ctn-card-tx-more-btn" onClick={() => setUi({ todas: !verTodas })}>
+                          {verTodas ? 'Mostrar menos' : `Ver todas as ${faturaTxs.length} compras`}
+                        </button>
+                      )}
+                      {(verTodas || faturaTxs.length <= 8) && (
+                        <div className="ctn-card-tx-total"><span>Total da fatura de {nomeMesLongoCard(mesLista)}</span><strong>{fmtBRL(totalLista)}</strong></div>
                       )}
                     </div>
                   </details>
