@@ -169,3 +169,35 @@
   .fui-dialog { max-width: 420px; padding: 24px; }
   .fui-dialog-title { font-size: 20px; }
 }
+
+/* ===== Dica (ⓘ) ===== */
+.fds-dica { display: inline-flex; vertical-align: middle; }
+.fds-dica-btn {
+  width: 44px; height: 44px; margin: -12px -10px; padding: 0;
+  display: inline-flex; align-items: center; justify-content: center;
+  background: none; border: 0; cursor: pointer; color: var(--muted, #6B7280);
+}
+.fds-dica-i {
+  width: 18px; height: 18px; border-radius: 50%;
+  border: 1.5px solid currentColor; font: 700 11px/15px var(--font-display, system-ui);
+  font-style: italic; text-align: center;
+}
+.fds-dica-btn:hover, .fds-dica-btn:focus-visible { color: var(--ink, #111); }
+.fds-dica-scrim { position: fixed; inset: 0; background: rgba(15, 23, 42, .32); z-index: 9998; }
+.fds-dica-box {
+  position: fixed; z-index: 9999; background: var(--surface, #fff); color: var(--ink, #111);
+  box-shadow: 0 12px 40px rgba(15, 23, 42, .22); font-size: 15px; line-height: 1.45;
+  text-align: left; font-weight: 400; letter-spacing: 0; text-transform: none;
+}
+.fds-dica-box.is-pop { width: 300px; border-radius: 14px; padding: 14px 16px; font-size: 14px; }
+.fds-dica-box.is-sheet {
+  left: 0; right: 0; bottom: 0; border-radius: 18px 18px 0 0;
+  padding: 18px 20px calc(18px + env(safe-area-inset-bottom));
+}
+.fds-dica-tit { font-weight: 700; margin-bottom: 6px; }
+.fds-dica-txt { color: var(--ink, #111); }
+.fds-dica-ok {
+  margin-top: 12px; min-height: 44px; width: 100%; border: 0; border-radius: 10px;
+  background: var(--ink, #111); color: #fff; font-weight: 600; font-size: 15px; cursor: pointer;
+}
+.fds-dica-box.is-pop .fds-dica-ok { min-height: 36px; width: auto; padding: 0 16px; font-size: 14px; }

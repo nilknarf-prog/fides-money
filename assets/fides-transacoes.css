@@ -1203,3 +1203,10 @@
   margin-top: 4px;
   margin-bottom: 0;
 }
+
+/* Phase 19: composição das contagens + rótulo do total sem nowrap no celular */
+.fds-tx-v2-composicao { font-size: 12px; color: var(--muted-strong, #5F6B61); margin-top: 6px; font-variant-numeric: tabular-nums; }
+.fds-tx-v2-list-head-right { display: inline-flex; align-items: center; flex-wrap: wrap; }
+@media (max-width: 480px) {
+  .fds-tx-v2-list-head-right { white-space: normal; flex-basis: 100%; }
+}

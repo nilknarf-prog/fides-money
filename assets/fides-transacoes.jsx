@@ -618,7 +618,10 @@ function Transacoes({ variant, onAdd }) {
     } else if (filterType === 'despesas') {
       result = result.filter(function(t) { return !t.isTransfer && t.val < 0; });
     } else if (filterType === 'pendentes') {
-      result = result.filter(function(t) { return !t.isTransfer && t.status === 'pendente'; });
+      // "Em aberto" (glossário, Phase 19): só despesas, pendentes ou agendadas.
+      result = result.filter(function(t) { return !t.isTransfer && t.val < 0 && (t.status === 'pendente' || t.status === 'agendado'); });
+    } else if (filterType === 'movimentacoes') {
+      result = result.filter(function(t) { return t.isTransfer; });
     }
 
     if (search) {
@@ -887,9 +890,24 @@ function Transacoes({ variant, onAdd }) {
       todas: baseList.length,
       receitas: nt.filter(function(t) { return t.val > 0; }).length,
       despesas: nt.filter(function(t) { return t.val < 0; }).length,
-      pendentes: nt.filter(function(t) { return t.status === 'pendente'; }).length,
+      pendentes: nt.filter(function(t) { return t.val < 0 && (t.status === 'pendente' || t.status === 'agendado'); }).length,
+      movimentacoes: baseList.length - nt.length,
     };
   }, [baseList]);
+
+  // Phase 19: "Soma da seleção" só quando há filtro/busca; sem filtro é o Resultado.
+  const Dica = window.FidesUI.Dica;
+  const temFiltro = filterType !== 'todas' || !!search
+    || advFilters.categoriasSelected.length > 0 || advFilters.contasSelected.length > 0
+    || advFilters.recurring !== 'all';
+  const composicaoTxt = (function() {
+    var p = [];
+    if (chipCounts.receitas) p.push(chipCounts.receitas + (chipCounts.receitas === 1 ? ' receita' : ' receitas'));
+    if (chipCounts.despesas) p.push(chipCounts.despesas + (chipCounts.despesas === 1 ? ' despesa' : ' despesas'));
+    if (chipCounts.movimentacoes) p.push(chipCounts.movimentacoes + (chipCounts.movimentacoes === 1 ? ' movimentação' : ' movimentações'));
+    if (!chipCounts.todas) return '';
+    return chipCounts.todas + (chipCounts.todas === 1 ? ' lançamento' : ' lançamentos') + ' = ' + p.join(' + ');
+  })();
 
   // ─── Selecao por tx._id (estavel a reordenacao) ───────────
   const toggleSelect = React.useCallback(function(txId) {
@@ -1221,8 +1239,10 @@ function Transacoes({ variant, onAdd }) {
             { k: 'todas',     l: 'Todas',     c: chipCounts.todas },
             { k: 'receitas',  l: 'Receitas',  c: chipCounts.receitas },
             { k: 'despesas',  l: 'Despesas',  c: chipCounts.despesas },
-            { k: 'pendentes', l: 'Pendentes', c: chipCounts.pendentes },
-          ].map(function(f) {
+            { k: 'pendentes', l: 'Em aberto', c: chipCounts.pendentes },
+          ].concat(chipCounts.movimentacoes > 0 || filterType === 'movimentacoes'
+            ? [{ k: 'movimentacoes', l: 'Movimentações', c: chipCounts.movimentacoes }] : []
+          ).map(function(f) {
             var on = filterType === f.k;
             return (
               <button key={f.k} type="button"
@@ -1233,6 +1253,11 @@ function Transacoes({ variant, onAdd }) {
               </button>
             );
           })}
+          {chipCounts.movimentacoes > 0 && (
+            <Dica titulo="Movimentações">
+              Dinheiro que mudou de lugar entre suas contas, inclusive pagamento de fatura. Não conta como receita nem despesa.
+            </Dica>
+          )}
           {safeCards.length > 0 && (
             <button type="button"
                     className={'fds-chip' + (allCardsActive ? ' on' : '')}
@@ -1249,6 +1274,7 @@ function Transacoes({ variant, onAdd }) {
             {advCount > 0 && <span className="fds-chip-count">{advCount}</span>}
           </button>
         </div>
+        {composicaoTxt && <div className="fds-tx-v2-composicao">{composicaoTxt}</div>}
 
         <div className="fds-tx-v2-search">
           <Icon.Search size={14} style={{ opacity: 0.5 }}/>
@@ -1331,10 +1357,15 @@ function Transacoes({ variant, onAdd }) {
               )}
             </div>
             <div className="fds-tx-v2-list-head-right">
-              Saldo:&nbsp;
+              {temFiltro ? 'Soma da seleção:' : (rangeMode ? 'Resultado do período:' : `Resultado de ${window.FidesCalc.nomeMesLongo(selectedMonth)}:`)}&nbsp;
               <strong style={{ color: totals.saldo >= 0 ? 'var(--ok)' : 'var(--bad)' }}>
-                {fmtBRL(totals.saldo)}
+                {totals.saldo < 0 ? '−' : ''}{fmtBRL(Math.abs(totals.saldo))}
               </strong>
+              <Dica titulo={temFiltro ? 'Soma da seleção' : 'Resultado'}>
+                {temFiltro
+                  ? 'Soma dos lançamentos que aparecem na lista com o filtro ou a busca de agora. Movimentações entre contas ficam de fora.'
+                  : 'Receitas menos despesas do mês, pagas ou em aberto. Movimentações entre contas (inclusive pagamento de fatura) ficam de fora.'}
+              </Dica>
             </div>
           </div>
 
@@ -2123,7 +2154,7 @@ function NovaTransacaoModal({ open, onClose, onSave, variant }) {
         : null;
       const ok = await transferFunds({ from: acct, to: toAcct, val: parseVal(val), date: iso, desc: desc.trim() });
       if (ok) {
-        toast.success('Transferencia lancada');
+        toast.success('Transferência lançada');
         if (keepOpen) { resetForm(); } else { requestClose(); }
       }
       return;

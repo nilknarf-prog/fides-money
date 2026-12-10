@@ -4,4 +4,4 @@ Um arquivo por pedido do dono, no formato `AAAA-MM-DD-<tema>.md`, seguindo o [pa
 
 | Data | Tema | Status |
 |---|---|---|
-| 2026-12-07 | [Correções do relatório do Muse](2026-12-07-relatorio-muse.md) | Plano aprovado pelo manager (9,55); aguarda o dono |
+| 2026-12-07 | [Correções do relatório do Muse](2026-12-07-relatorio-muse.md) | Decidido pelo dono; em execução (Phase 19) |
