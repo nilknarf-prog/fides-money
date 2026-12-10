@@ -531,12 +531,15 @@ Plans:
 
 **Goal:** Lista única de "Compromissos" (contas a pagar e reposições ao cofre, fixas ou por N meses, mais faturas e pendentes existentes) na aba que era "Dívidas", com avisos no app (sininho que olha para a frente, Dashboard, cofre/meta). Plano aprovado 9,53 em 2026-12-07 (`/mnt/project-files/analises/compromissos-lembretes/`); absorve a trilha "A pagar" (A1/A3) da análise do casal.
 **Depends on:** E3 + E4 (virada de ano) têm prioridade (D12); 18-02 exige database-reviewer + security-reviewer.
-**Plans:** 3 plans
+**Plans:** 4 plans
 
 - [x] 18-01 — Fatia 1: H5 + seletor + `AvisosBell` + aba Compromissos (sem banco) — PR #19 mergeado
 - [x] 18-02 — Fatia 2: tabela `commitments` + RPCs + criação/repor/Já fiz (banco) — PR #20 mergeado; SQL `supabase/commitments.sql` aplicado pelo dono no SQL Editor
 - [ ] 18-03 — Fatia 3: bloco no Dashboard + card no cofre/meta
-- [ ] 18-04 — Renda base e extras previstos (= F2 do relatório do Muse; extras sempre criados pelo usuário)
+- [ ] 18-04 — Renda prevista (= F2 do relatório do Muse, reavaliada em 10/12 com o salário do fim do mês; plano aprovado 9,50, relatório em `docs/relatorios/2026-12-10-renda-prevista.md`; D1–D9 aprovadas pelo dono)
+  - [~] 18-04a — F2-a: Perfil › Minha renda (salários e extras), tipo "Receber" em Compromissos › A receber, Recebi / Já recebi; SQL `supabase/renda-prevista.sql` (income_class, reserve_until_day, ajustes de receita no `pay_commitment`) — em PR
+  - [ ] 18-04b — F2-b: saldo previsto com compromissos virtuais, contas do mês seguinte separadas, manchete "livres", mês futuro sem lançamentos, "Ligar?", salário atrasado
+  - [ ] 18-04c — F2-c: Planejamento (% pela renda base), assistente, desligar a receita virtual antiga
 
 ### Phase 19: Números que fecham (relatório do Muse, F0)
 
@@ -547,7 +550,7 @@ Plans:
 - [x] 19-01 — F0a-1: `Dica` + `resumoMes` + P0 1, 2, 4, 5, 6 (legenda), 7 + bugs A, B, C, D, H, L — PR #23 mergeado
 - [x] 19-01b — F0e (recheck do Muse 10/12): soma das linhas marcadas, "maior despesa" com categoria, topo de Transações pelo Em aberto, textos de Metas (aporte planejado) — PR #24 mergeado
 - [x] 19-02 — F0a-2 (PR #25 mergeado): cartão derivado, regras pós-pagamento, assistente (`fides-claude.jsx` + `api/assistant.js`, security-reviewer obrigatório); + outras faturas com valor, "Ver todas as N compras", sem "+N em aberto" (recheck 10/12). Publicar antes do vencimento da fatura de janeiro
-- [~] 19-03a — Layout no celular (Muse 10/12): cabeçalho e barra inferior opacos, barra com a área do gesto do iPhone, botão do assistente acima da barra e recolhendo ao rolar, defensivos contra zoom/corte (campos 16 px, ⓘ, quebra de linha) — em PR
+- [x] 19-03a — Layout no celular (Muse 10/12): cabeçalho e barra inferior opacos, barra com a área do gesto do iPhone, botão do assistente acima da barra e recolhendo ao rolar, defensivos contra zoom/corte (campos 16 px, ⓘ, quebra de linha) — PR #26 mergeado
 - [ ] 19-03 (19-03b) — F0b: gráfico legível no iPhone, contraste, bug G; + barra de seleção presa embaixo no celular (o botão do assistente deve sumir com ela)
 - [ ] 19-04 — F0c: P2 (menu, Família, ícone, chip do assistente, sininho)
 

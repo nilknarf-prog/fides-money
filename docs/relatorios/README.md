@@ -6,4 +6,5 @@ Um arquivo por pedido do dono, no formato `AAAA-MM-DD-<tema>.md`, seguindo o [pa
 |---|---|---|
 | 2026-12-07 | [Correções do relatório do Muse](2026-12-07-relatorio-muse.md) | Decidido pelo dono; em execução (Phase 19) |
 | 2026-12-10 | [Recheck do Muse](2026-12-10-relatorio-muse-recheck.md) | Decidido pelo dono; F0e (PR #24) e F0a-2 (PR #25) mergeadas |
-| 2026-12-10 | [Layout no celular](2026-12-10-layout-celular.md) | Decidido pelo dono; 19-03a em PR |
+| 2026-12-10 | [Layout no celular](2026-12-10-layout-celular.md) | Decidido pelo dono; 19-03a mergeada (PR #26) |
+| 2026-12-10 | [Renda prevista](2026-12-10-renda-prevista.md) | Decidido pelo dono; F2-a (18-04a) em PR |

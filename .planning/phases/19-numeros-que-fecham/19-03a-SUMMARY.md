@@ -2,7 +2,7 @@
 phase: 19
 plan: 03a
 title: "Layout no celular — relatório do Muse de 10/12"
-status: em PR (aguarda o ok do dono)
+status: mergeado (PR #26, squash efb598b, 10/12); itens 2, 4 e 5 conferidos pelo dono no iPhone
 date: 2026-12-10
 ---
 
