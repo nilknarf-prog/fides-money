@@ -327,6 +327,7 @@ function CmpFormSheet({ sheet, onClose }) {
   const [varia, setVaria] = React.useState(false);
   const [separa, setSepara] = React.useState(false);
   const [separaDia, setSeparaDia] = React.useState('15');
+  const [classe, setClasse] = React.useState('base');   // base | extra (vem do botão; não do "Repetir")
 
   const lista = accountsPicker && accountsPicker.length ? accountsPicker : (accounts || []);
   const cofres = lista.filter(a => a.purpose === 'reserva');
@@ -340,6 +341,7 @@ function CmpFormSheet({ sheet, onClose }) {
       setConta(c.accountId || ''); setCofre(c.toAccountId || ''); setCat(c.category || '');
       setLembrar(c.remindDays); setInicio(c.startMonth);
       setVaria(!!c.isEstimate); setSepara(c.reserveUntilDay != null); setSeparaDia(String(c.reserveUntilDay || 15));
+      setClasse(c.incomeClass === 'extra' ? 'extra' : 'base');
       if (c.kind === 'receita' && c.incomeClass === 'extra' && c.endMonth && mesesEntre(sheet.resumo.inicio, c.endMonth) === 0) { setRepetir('uma'); setNMeses('1'); }
       else if (c.endMonth) { setRepetir('meses'); setNMeses(String(mesesEntre(sheet.resumo.inicio, c.endMonth) + 1)); }
       else { setRepetir('sempre'); setNMeses('5'); }
@@ -353,6 +355,7 @@ function CmpFormSheet({ sheet, onClose }) {
       setCofre((filho || cofres[0] || {}).id || '');
       setCat(k === 'receita' ? 'salario' : ''); setLembrar(k === 'reposicao' ? 3 : k === 'receita' ? 0 : 7);
       const extra = k === 'receita' && sheet.classe === 'extra';
+      setClasse(extra ? 'extra' : 'base');
       setVaria(extra); setSepara(k === 'receita' && !extra); setSeparaDia('15');
       if (extra) { setRepetir('uma'); setNMeses('1'); }
       if (k === 'receita') setDia(String(sheet.dia || 28));
@@ -386,7 +389,8 @@ function CmpFormSheet({ sheet, onClose }) {
         ? `${n}× ${fmtBRL(v)} · total ${fmtBRL(v * n)} · ${cmpDataLonga(vencimentoDoMes(baseInicio, diaN))} a ${cmpDataLonga(vencimentoDoMes(fim, diaN))}`
         : `${fmtBRL(v)} todo mês, todo dia ${diaN}${diaN > 28 ? ' (ou o último dia do mês)' : ''}`)
     : '';
-  const mesesInicio = (receita && repetir === 'uma' ? [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12] : [0, 1, 2]).map(k => somarMeses(mesHoje, k));
+  const ehExtra = receita && classe === 'extra';
+  const mesesInicio = Array.from({ length: ehExtra ? 25 : 3 }, (_, k) => somarMeses(mesHoje, k));
 
   async function salvar(e, fechar) {
     e.preventDefault();
@@ -395,7 +399,7 @@ function CmpFormSheet({ sheet, onClose }) {
     if (!(v > 0)) { setErro('Informe um valor maior que zero.'); return; }
     if (!(parseInt(dia, 10) >= 1 && parseInt(dia, 10) <= 31)) { setErro('O dia vai de 1 a 31.'); return; }
     if (!conta) { setErro(repor ? 'Escolha a conta de onde sai o dinheiro.' : receita ? 'Escolha a conta onde o dinheiro cai.' : 'Escolha a conta que paga.'); return; }
-    if (receita && separa && repetir !== 'uma' && !(sepN >= 1 && sepN <= 31)) { setErro('O dia das contas separadas vai de 1 a 31.'); return; }
+    if (receita && separa && classe === 'base' && !(sepN >= 1 && sepN <= 31)) { setErro('O dia das contas separadas vai de 1 a 31.'); return; }
     if (repor && (!cofre || cofre === conta)) { setErro('Escolha o cofre de destino.'); return; }
     if (repetir === 'meses' && !(parseInt(nMeses, 10) >= 1)) { setErro('Informe quantos meses.'); return; }
     if (editando && fim && fim < mesHoje && !atrasadas) { setErro('Com esse número de meses a série já terminou. Use "Encerrar".'); return; }
@@ -404,8 +408,8 @@ function CmpFormSheet({ sheet, onClose }) {
       accountId: conta, toAccountId: repor ? cofre : null, dueDay: diaN,
       startMonth: editando ? editando.startMonth : inicio, endMonth: fim, remindDays: receita ? 0 : lembrar,
       isEstimate: receita ? varia : false,
-      incomeClass: receita ? (repetir === 'uma' ? 'extra' : 'base') : null,
-      reserveUntilDay: receita && repetir !== 'uma' && separa ? sepN : null,
+      incomeClass: receita ? classe : null,
+      reserveUntilDay: receita && classe === 'base' && separa ? sepN : null,
     };
     setBusy(true); setErro('');
     const r = editando ? await editCommitmentFrom(editando.id, dados, atrasadas) : await addCommitment(dados);
@@ -420,7 +424,7 @@ function CmpFormSheet({ sheet, onClose }) {
 
   return (
     <CmpModal open={!!sheet} onClose={onClose} eyebrow={editando ? 'Editar a partir de agora' : receita ? 'Minha renda' : 'Compromissos'}
-              titulo={editando ? editando.title : receita ? (repetir === 'uma' ? 'Novo extra previsto' : 'Nova receita prevista') : 'Novo compromisso'}>
+              titulo={editando ? editando.title : receita ? (ehExtra ? 'Novo extra previsto' : 'Nova receita prevista') : 'Novo compromisso'}>
       {(fechar) => (
         <form className="fds-modal-body" onSubmit={e => salvar(e, fechar)}>
           {receita && !editando && (
@@ -438,7 +442,7 @@ function CmpFormSheet({ sheet, onClose }) {
           )}
           <label className="fds-field"><span>Descrição</span>
             <input className="fds-input" style={cmpInput} maxLength={80} value={titulo}
-                   placeholder={repor ? 'Ex: Viagem de julho' : receita ? (repetir === 'uma' ? 'Ex: 13º, Férias, Venda' : 'Ex: Salário') : 'Ex: Luz, Internet, Aluguel'}
+                   placeholder={repor ? 'Ex: Viagem de julho' : receita ? (ehExtra ? 'Ex: 13º, Férias, Venda' : 'Ex: Salário') : 'Ex: Luz, Internet, Aluguel'}
                    onChange={e => { setTitulo(e.target.value); setErro(''); }}/>
           </label>
           <div className="fds-modal-row two">
@@ -458,14 +462,14 @@ function CmpFormSheet({ sheet, onClose }) {
             </label>
           )}
           <div className="fds-field"><span>Repetir</span>
-            <div className={'fds-seg ' + (receita ? 'fds-seg-3' : 'fds-seg-2')} role="radiogroup" aria-label="Repetir">
-              {!(editando && receita && editando.incomeClass === 'extra') && <>
+            <div className="fds-seg fds-seg-2" role="radiogroup" aria-label="Repetir">
+              {!ehExtra && (
               <button type="button" role="radio" aria-checked={repetir === 'sempre'} className={repetir === 'sempre' ? 'on' : ''}
-                      onClick={() => { if (repetir === 'uma') setInicio(mesHoje); setRepetir('sempre'); }}>{receita ? 'Todo mês' : 'Sempre'}</button>
+                      onClick={() => setRepetir('sempre')}>{receita ? 'Todo mês' : 'Sempre'}</button>
+              )}
               <button type="button" role="radio" aria-checked={repetir === 'meses'} className={repetir === 'meses' ? 'on' : ''}
-                      onClick={() => { if (repetir === 'uma') setInicio(mesHoje); setRepetir('meses'); }}>Por N meses</button>
-              </>}
-              {receita && !(editando && editando.incomeClass !== 'extra') && (
+                      onClick={() => setRepetir('meses')}>{ehExtra ? 'Em parcelas' : 'Por N meses'}</button>
+              {ehExtra && (
                 <button type="button" role="radio" aria-checked={repetir === 'uma'} className={repetir === 'uma' ? 'on' : ''}
                         onClick={() => setRepetir('uma')}>Só uma vez</button>
               )}
@@ -479,7 +483,7 @@ function CmpFormSheet({ sheet, onClose }) {
               </label>
             ) : <span/>}
             {!editando && (
-              <label className="fds-field"><span>{receita && repetir === 'uma' ? 'Mês previsto' : 'Começa em'}</span>
+              <label className="fds-field"><span>{ehExtra && repetir === 'uma' ? 'Mês previsto' : 'Começa em'}</span>
                 <select className="fds-input" style={cmpInput} value={inicio} onChange={e => setInicio(e.target.value)}>
                   {mesesInicio.map(m => <option key={m} value={m}>{cmpMesLabel(m)}</option>)}
                 </select>
@@ -493,7 +497,7 @@ function CmpFormSheet({ sheet, onClose }) {
               {lista.filter(a => !repor || a.purpose !== 'reserva').map(a => <option key={a.id} value={a.id}>{a.name}</option>)}
             </select>
           </label>
-          {receita && repetir !== 'uma' && (
+          {receita && classe === 'base' && (
             <div className="cmp-separa">
               <label className="cmp-check">
                 <input type="checkbox" checked={separa} onChange={e => setSepara(e.target.checked)}/>
@@ -1101,6 +1105,7 @@ function MinhaRendaCard({ onNav }) {
   const linha = ({ c: x, r }) => {
     const det = [];
     if (x.incomeClass === 'extra') det.push(r.proximaVenc ? `previsto ${cmpDataCurta(r.proximaVenc)}/${r.proximaVenc.slice(2, 4)}` : 'recebido');
+    if (x.incomeClass === 'extra' && r.nParcelas > 1) det.push(`${r.feitas}/${r.nParcelas} parcelas`);
     else det.push(`todo dia ${x.dueDay}`);
     const conta = nomeConta(x.accountId);
     if (conta) det.push(conta);
