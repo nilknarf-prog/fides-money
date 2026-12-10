@@ -48,7 +48,7 @@ function FidesAssistant() {
   const {
     assistantOpen, closeAssistant,
     transactions, monthTransactions, accounts, cards, categories,
-    spendByCategory, budgetGroups, faturaAbertaPorCartao,
+    spendByCategory, budgetGroups, faturaAbertaPorCartao, faturasDoCartao, faturasDoCartaoCompleto, resumoMes,
     selectedMonth, monthLabel, goals, userName, firstName,
     addTransaction, updateTransaction, addCategory,
     saldoLivre, saldoReserva, saldoInvestido,
@@ -154,15 +154,47 @@ function FidesAssistant() {
 
   if (!assistantOpen) return null;
 
+  // Phase 19-02: cartão com os nomes do glossário. fatura_do_mes = fatura do mês
+  // em foco (paga → valor pago); limite_comprometido = compras não quitadas de
+  // todas as faturas (cards já vem derivado do store, cardsEff).
+  const cartaoInfo = (c) => {
+    const fats = faturasDoCartaoCompleto ? faturasDoCartaoCompleto(c.id) : [];
+    const f = fats.find(x => x.mesFatura === selectedMonth) || null;
+    const paga = !!(f && f.paga);
+    const pagoRaw = f && f.recibo && f.recibo.paid_value != null ? Number(f.recibo.paid_value) : NaN;
+    const pago = Number.isFinite(pagoRaw) ? pagoRaw : null;
+    const valor = f ? (pago != null ? pago : f.total) : 0;
+    const falta = f && !paga ? Number(f.totalAberto || 0) : 0;
+    const comprometido = Number(c.used) || 0;
+    const limite = Number(c.limit) || 0;
+    return {
+      nome: c.name,
+      fatura_do_mes: Number(valor.toFixed(2)),
+      situacao_fatura: !f ? 'sem fatura neste mês' : (paga ? 'paga' : (f.status || 'aberta')),
+      ...(pago != null && Math.abs(pago - f.total) > 0.005 ? { lancado_no_app: Number(f.total.toFixed(2)) } : {}),
+      falta_pagar_fatura_do_mes: Number(falta.toFixed(2)),
+      vencimento: f && f.dtVencimento ? f.dtVencimento.toLocaleDateString('pt-BR') : null,
+      limite_comprometido: Number(comprometido.toFixed(2)),
+      limite_total: limite,
+      limite_disponivel: Math.max(0, Number((limite - comprometido).toFixed(2))),
+    };
+  };
+
   // ─── Contexto resumido ────────────────────
   const buildContext = () => {
     const receitas  = monthTransactions.filter(t => !t.isTransfer && t.val > 0).reduce((s,t) => s + t.val, 0);
     const despesas  = monthTransactions.filter(t => !t.isTransfer && t.val < 0).reduce((s,t) => s + Math.abs(t.val), 0);
-    const pendentes = monthTransactions.filter(t => !t.isTransfer && t.val < 0 && t.status === 'pendente').reduce((s,t) => s + Math.abs(t.val), 0);
+    // Em aberto = glossário (só despesas, pendente + agendado), mesma fonte das telas.
+    const pendentes = resumoMes ? resumoMes.emAberto : monthTransactions.filter(t => !t.isTransfer && t.val < 0 && (t.status === 'pendente' || t.status === 'agendado')).reduce((s,t) => s + Math.abs(t.val), 0);
     const top3 = (spendByCategory || []).slice(0, 3).map(c => `${c.label} ${fmtBRL(c.val)}`).join(', ');
-    const orcStatus = (budgetGroups || []).map(g =>
-      `${g.label}: ${fmtBRL(g.spent)} de ${fmtBRL(g.limit)} (${g.limit > 0 ? Math.round((g.spent/g.limit)*100) : 0}%)`
-    ).join('; ');
+    // % da renda (mesma unidade da meta) + limite só nas categorias com limite (D3).
+    const orcStatus = (budgetGroups || []).map(g => {
+      const daRenda = receitas > 0 ? `${Math.round((g.spent / receitas) * 100)}% da renda (meta ${Math.round((g.target || 0) * 100)}%)` : 'sem receitas no mês para calcular % da renda';
+      const lim = g.limit != null
+        ? `; ${fmtBRL(g.spentLimited || 0)} de ${fmtBRL(g.limit)} nas categorias com limite${g.spentUnlimited > 0.005 ? `, ${fmtBRL(g.spentUnlimited)} sem limite` : ''}`
+        : '; sem limite definido';
+      return `${g.label}: ${fmtBRL(g.spent)} gastos, ${daRenda}${lim}`;
+    }).join('; ');
     const metasInfo = (goals && goals.length > 0)
       ? goals.map(m => `${m.nome}: ${fmtBRL(m.atual)} de ${fmtBRL(m.alvo)} (${Math.round(m.alvo > 0 ? m.atual / m.alvo * 100 : 0)}%, aportando ${fmtBRL(m.contribuicao)}/mês)`).join('; ')
       : 'nenhuma';
@@ -185,13 +217,14 @@ function FidesAssistant() {
           ? `Base de essenciais por mês usada no app: ${fmtBRL(b.valor)} (informada pelo usuário; média calculada ${b.media_calculada != null ? fmtBRL(b.media_calculada) + ' de ' + meses : 'indisponível'}).`
           : `Base de essenciais por mês usada no app: ${fmtBRL(b.valor)} (média de ${meses}).`;
       })(),
-      `Receitas do mês: ${fmtBRL(receitas)}. Despesas: ${fmtBRL(despesas)}. Em aberto (pendentes): ${fmtBRL(pendentes)}.`,
+      `Receitas do mês: ${fmtBRL(receitas)}. Despesas: ${fmtBRL(despesas)}. Em aberto (despesas pendentes ou agendadas): ${fmtBRL(pendentes)}.`
+        + (resumoMes ? ` Resultado do mês (receitas − despesas): ${fmtBRL(resumoMes.resultado)}.` + (resumoMes.saldoPrevisto != null ? ` Saldo previsto no fim do mês: ${fmtBRL(resumoMes.saldoPrevisto)}.` : '') : ''),
       `Top gastos por categoria: ${top3 || 'nenhum gasto categorizado ainda'}.`,
       `Status do Planejamento (50·30·20): ${orcStatus || 'sem limites definidos'}.`,
       `Metas em curso: ${metasInfo}.`,
       (accounts && accounts.length > 0) ? `Contas: ${accounts.map(a => `${a.name} (id: ${a.id}, saldo ${fmtBRL(a.balance)}${descConta(a)})`).join(', ')}.` : 'Nenhuma conta cadastrada.',
       (accounts && accounts.length > 0) ? (() => { const r = resumoSaldos(); return `Saldo livre (dia a dia): ${fmtBRL(r.saldo_livre)}.` + (r.reserva ? ` Reserva de emergência (fora do saldo livre): ${fmtBRL(r.reserva)}.` : '') + (r.investido ? ` Investido (fora do saldo livre): ${fmtBRL(r.investido)}.` : ''); })() : '',
-      (cards && cards.length > 0) ? `Cartões: ${cards.map(c => `${c.name} (id: ${c.id}, usando ${fmtBRL(c.used)} de ${fmtBRL(c.limit)})`).join(', ')}.` : 'Nenhum cartão cadastrado.',
+      (cards && cards.length > 0) ? `Cartões: ${cards.map(c => { const i = cartaoInfo(c); return `${c.name} (id: ${c.id}; fatura de ${lbl.long}: ${fmtBRL(i.fatura_do_mes)}, ${i.situacao_fatura}${i.vencimento ? `, vence ${i.vencimento}` : ''}; limite comprometido ${fmtBRL(i.limite_comprometido)} de ${fmtBRL(i.limite_total)} = fatura atual + parcelas futuras)`; }).join(', ')}.` : 'Nenhum cartão cadastrado.',
       `Categorias disponíveis: ${categoriasDisponiveis || 'apenas as padrão'}.`
     ].filter(Boolean).join(' ');
   };
@@ -248,7 +281,7 @@ function FidesAssistant() {
     consultar_saldo: () => {
       const receitas  = monthTransactions.filter(t => !t.isTransfer && t.val > 0).reduce((s,t) => s + t.val, 0);
       const despesasPagas = monthTransactions.filter(t => !t.isTransfer && t.val < 0 && t.status === 'pago').reduce((s,t) => s + Math.abs(t.val), 0);
-      const despesasPendentes = monthTransactions.filter(t => !t.isTransfer && t.val < 0 && t.status === 'pendente').reduce((s,t) => s + Math.abs(t.val), 0);
+      const despesasPendentes = resumoMes ? resumoMes.emAberto : monthTransactions.filter(t => !t.isTransfer && t.val < 0 && (t.status === 'pendente' || t.status === 'agendado')).reduce((s,t) => s + Math.abs(t.val), 0);
       return {
         mes: lbl.long,
         // finalidade: 'livre' (dia a dia) | 'reserva' (emergência) | 'investimento'.
@@ -258,23 +291,15 @@ function FidesAssistant() {
           return { nome: a.name, saldo: Number(a.balance) || 0, finalidade: finalidadeDe(a), ...(dentro ? { cofre_dentro_de: dentro } : {}) };
         }),
         resumo: resumoSaldos(),
-        cartoes: (cards || []).map(c => {
-          const used = Number(c.used) || 0;
-          const limit = Number(c.limit) || 0;
-          // faturaAbertaPorCartao[id] é { cardId, total, txs } (fides-store.jsx), não um número.
-          const faturaAberta = Number(((faturaAbertaPorCartao || {})[c.id] || {}).total) || 0;
-          return {
-            nome: c.name,
-            limite_total: limit,
-            usado: used,
-            disponivel: Math.max(0, limit - used),
-            fatura_em_aberto: Number(faturaAberta.toFixed(2)),
-          };
-        }),
+        cartoes: (cards || []).map(cartaoInfo),
         totais_do_mes: {
           receitas: Number(receitas.toFixed(2)),
           despesas_pagas: Number(despesasPagas.toFixed(2)),
           despesas_pendentes: Number(despesasPendentes.toFixed(2)),
+          ...(resumoMes ? {
+            resultado: resumoMes.resultado,
+            ...(resumoMes.saldoPrevisto != null ? { saldo_previsto: resumoMes.saldoPrevisto } : {}),
+          } : {}),
         },
       };
     },
