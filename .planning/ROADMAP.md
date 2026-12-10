@@ -545,12 +545,13 @@ Plans:
 **Plans:** 4 plans
 
 - [x] 19-01 — F0a-1: `Dica` + `resumoMes` + P0 1, 2, 4, 5, 6 (legenda), 7 + bugs A, B, C, D, H, L — PR #23 mergeado
-- [ ] 19-02 — F0a-2: cartão derivado, regras pós-pagamento, assistente (`fides-claude.jsx` + `api/assistant.js`, security-reviewer obrigatório)
-- [ ] 19-03 — F0b: gráfico legível no iPhone, contraste, FAB, bug G
+- [~] 19-01b — F0e (recheck do Muse 10/12): soma das linhas marcadas, "maior despesa" com categoria, topo de Transações pelo Em aberto, textos de Metas (aporte planejado) — em PR
+- [ ] 19-02 — F0a-2: cartão derivado, regras pós-pagamento, assistente (`fides-claude.jsx` + `api/assistant.js`, security-reviewer obrigatório); + outras faturas com valor, "Ver todas as N compras", sem "+N em aberto" (recheck 10/12). Publicar antes do vencimento da fatura de janeiro
+- [ ] 19-03 — F0b: gráfico legível no iPhone, contraste, FAB, bug G; + barra de seleção presa embaixo no celular
 - [ ] 19-04 — F0c: P2 (menu, Família, ícone, chip do assistente, sininho)
 
 ### Phase 20: Limites automáticos (relatório do Muse, F1)
-- [ ] TBD — botão próprio, sugestão editável, padrão daqui em diante
+- [ ] TBD — botão próprio, sugestão editável, padrão daqui em diante; critério e média visíveis, sugestão dentro de "Definir limite"; aviso ao lançar pagamento de cartão como despesa (recheck 10/12)
 
 ### Phase 21: Relatórios (F3) · Phase 22: Configurações (F4) · Phase 23: Relatórios v2 (F5)
 - [ ] TBD — escopo no plano aprovado

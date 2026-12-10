@@ -128,7 +128,7 @@ function FidesStudioShell({ initialPage = 'dashboard' }) {
 
 // ─── Transacoes wrapped with editorial insight banner + chapter ────
 function TransacoesStudio({ onAdd }) {
-  const { monthTransactions, prevMonthTransactions, selectedMonth, monthLabel, prevMonth } = useFides();
+  const { monthTransactions, prevMonthTransactions, selectedMonth, monthLabel, prevMonth, resumoMes, categories } = useFides();
   const lbl = monthLabel(selectedMonth);
   const prevLbl = monthLabel(prevMonth(selectedMonth));
   // Aggregations excluem movimentações (is_transfer): pagamento de fatura não conta como receita/despesa.
@@ -140,8 +140,11 @@ function TransacoesStudio({ onAdd }) {
   const maior = flow
     .filter(t => t.val < 0)
     .reduce((m, t) => Math.abs(t.val) > Math.abs(m.val) ? t : m, { val: 0, desc: '—' });
-  const pend = monthTransactions.filter(t => t.status === 'pendente');
-  const pendSoma = flow.filter(t => t.status === 'pendente').reduce((s, t) => s + Math.abs(t.val), 0);
+  // 19-01b: "Em aberto" do glossário (só despesas, pendente + agendado), via resumoMes.
+  const R = resumoMes || {};
+  const nAberto = R.qtdEmAberto || 0;
+  const nAbertoCartao = R.qtdEmAbertoCartao || 0;
+  const maiorCat = maior.val !== 0 ? ((categories || {})[maior.cat] || {}).label : null;
   const empty = monthTransactions.length === 0;
   return (
     <div className="fds-page stu-page">
@@ -160,10 +163,14 @@ function TransacoesStudio({ onAdd }) {
         lede={empty
           ? <>Adicione uma transação clicando em <strong>Lançar transação</strong> ou troque o mês no topo da página.</>
           : <>Foram <strong className="stu-num">{rec} receitas</strong> e <strong className="stu-num">{des} despesas</strong>.
-              {maior.val !== 0 && <> O maior lançamento do mês foi <strong className="stu-num">{maior.desc}</strong>{' '}
-              em <em>R$&nbsp;{Math.abs(maior.val).toLocaleString('pt-BR',{minimumFractionDigits:2})}</em>.</>}
-              {pend.length > 0 && <> {pend.length} {pend.length === 1 ? 'item ainda pendente, somando' : 'itens ainda pendentes, somando'}{' '}
-              <strong className="stu-num">{fmtBRL(pendSoma)}</strong>.</>}</>
+              {maior.val !== 0 && <> A maior despesa do mês foi <strong className="stu-num">{maior.desc}</strong>{maiorCat ? ` (${maiorCat})` : ''},{' '}
+              <em>{fmtBRL(Math.abs(maior.val))}</em>.</>}
+              {nAberto > 0 && <> {nAberto} {nAberto === 1 ? 'despesa em aberto, somando' : 'despesas em aberto, somando'}{' '}
+              <strong className="stu-num">{fmtBRL(R.emAberto)}</strong>
+              {nAbertoCartao === nAberto
+                ? (nAberto === 1 ? ', na fatura do cartão' : ', todas na fatura do cartão')
+                : (nAbertoCartao > 0 ? ` (${nAbertoCartao} na fatura + ${nAberto - nAbertoCartao} ${nAberto - nAbertoCartao === 1 ? 'outra' : 'outras'})` : '')}.</>}
+              {R.aReceber > 0 && <> E {fmtBRL(R.aReceber)} a receber.</>}</>
         }
         style={{ paddingBottom: 22 }}
       />

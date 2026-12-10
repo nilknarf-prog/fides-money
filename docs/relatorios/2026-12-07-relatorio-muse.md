@@ -52,7 +52,8 @@ Principais correções da r1: privacidade (repositório público), assistente IA
 ## Execução
 | Fase | GSD | PR | Status |
 |---|---|---|---|
-| F0a-1 (ⓘ + resumo do mês + P0 de números) | 19-01 | aberto em 10/12 | aguarda o ok do dono para o merge |
+| F0a-1 (ⓘ + resumo do mês + P0 de números) | 19-01 | #23 | mergeado em 10/12 |
+| F0e (recheck do Muse de 10/12) | 19-01b | aberto em 10/12 | aguarda o ok do dono |
 | F0a-2 (cartão, pós-pagamento, assistente) | 19-02 | — | próxima |
 | F0b (iPhone) | 19-03 | — | — |
 | F0c (P2) | 19-04 | — | — |

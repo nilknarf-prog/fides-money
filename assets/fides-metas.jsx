@@ -1293,7 +1293,21 @@ function MetasStudio({ onAdd, onNav }) {
 
   const totalGuardado = goals.reduce((s, m) => s + m.atual, 0);
   const totalAlvo     = goals.reduce((s, m) => s + m.alvo, 0);
-  const totalAporte   = goals.reduce((s, m) => s + m.contribuicao, 0);
+  // 19-01b: "em curso" = não concluídas. O aporte é PLANEJADO (o app não move
+  // dinheiro sozinho); conta só metas em curso com valor mensal > 0.
+  const emCurso       = computed.filter(m => !m.completed);
+  const comAporte     = emCurso.filter(m => (Number(m.contribuicao) || 0) > 0);
+  const ligadasCofre  = emCurso.filter(m => m.vinculada);
+  const totalAporte   = comAporte.reduce((s, m) => s + (Number(m.contribuicao) || 0), 0);
+  const plMeta = (n) => `${n} ${n === 1 ? 'meta' : 'metas'}`;
+  const captionEmCurso = `${plMeta(emCurso.length)} em curso`
+    + (ligadasCofre.length ? ` · ${ligadasCofre.length} ${ligadasCofre.length === 1 ? 'ligada' : 'ligadas'} a cofres` : '')
+    + (comAporte.length ? ` · ${comAporte.length} com aporte mensal` : '');
+  const aporteTag = totalAporte > 0
+    ? `planejado em ${plMeta(comAporte.length)} · você faz o aporte`
+    : ligadasCofre.length
+      ? `nenhuma meta com valor mensal · ${ligadasCofre.length === 1 ? ligadasCofre[0].nome + ' acompanha' : 'as metas ligadas acompanham'} o saldo dos cofres`
+      : 'nenhum aporte definido';
   const pctMedio      = totalAlvo ? (totalGuardado / totalAlvo) : 0;
   const maior         = [...computed].sort((a, b) => b.alvo - a.alvo)[0];
   const proxima       = [...computed].sort((a, b) => a.mesesAteFim - b.mesesAteFim)[0];
@@ -1408,7 +1422,7 @@ function MetasStudio({ onAdd, onNav }) {
           <section className="met-hero" data-od-id="met-hero">
             <div className="stu-hero-eyebrow">
               <Icon.Goal size={11}/>
-              metas · {goals.length} em curso
+              metas · {emCurso.length} em curso
             </div>
             <h2 className="stu-hero-headline">
               Você guardou{' '}
@@ -1420,10 +1434,10 @@ function MetasStudio({ onAdd, onNav }) {
               para os seus sonhos.
             </h2>
             <p className="stu-hero-lede">
-              São <strong className="stu-num">{goals.length} metas ativas</strong> somando{' '}
+              {emCurso.length === 1 ? 'É' : 'São'} <strong className="stu-num">{emCurso.length} {emCurso.length === 1 ? 'meta ativa' : 'metas ativas'}</strong> somando{' '}
               <strong className="stu-num">{fmtBRL(totalAlvo)}</strong> de alvo —{' '}
-              <strong className="stu-num">{Math.round(pctMedio * 100)}% do caminho</strong> já foi.
-              Você reserva <strong className="stu-num">{fmtBRL(totalAporte)}</strong> por mês para isso.
+              <strong className="stu-num">{Math.round(pctMedio * 100)}% do caminho</strong> já foi.{' '}
+              {totalAporte > 0 && <>Você planejou guardar <strong className="stu-num">{fmtBRL(totalAporte)}</strong> por mês para isso. </>}
               A próxima a chegar é <strong className="stu-num">{proxima?.nome}</strong>
               {Number.isFinite(proxima?.mesesAteFim)
                 ? <>, em <span className="stu-pos">{mesesLabel(proxima?.mesesAteFim)}</span></>
@@ -1439,10 +1453,13 @@ function MetasStudio({ onAdd, onNav }) {
               </div>
               <div className="stu-metric-sep"/>
               <div className="stu-metric">
-                <div className="stu-metric-lbl">Aporte mensal</div>
+                <div className="stu-metric-lbl">Aporte mensal planejado</div>
                 <div className="stu-metric-val">{fmtBRL(totalAporte)}</div>
                 <div className="stu-metric-tag" style={{ color: 'var(--muted)' }}>
-                  <Icon.Refresh size={11}/> automático
+                  {aporteTag}
+                  <window.FidesUI.Dica titulo="Aporte mensal planejado">
+                    É quanto você planejou guardar por mês nas metas. O app não move dinheiro sozinho: você registra cada aporte. Metas ligadas a cofres acompanham o saldo dos cofres.
+                  </window.FidesUI.Dica>
                 </div>
               </div>
               <div className="stu-metric-sep"/>
@@ -1497,7 +1514,7 @@ function MetasStudio({ onAdd, onNav }) {
 
           {/* ─── Capítulo I · Em curso ─── */}
           <ChapterMark roman="I" title="Em curso"
-                       caption={`${goals.length} metas com aporte regular`}/>
+                       caption={captionEmCurso}/>
           {metasFiltradas.length === 0 ? (
             <div className="stu-card met-done" data-od-id="met-grid-empty">
               <div className="met-done-empty">Nenhuma meta encontrada para essa busca.</div>
