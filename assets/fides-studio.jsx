@@ -815,6 +815,8 @@ function PerfilView({ onNav }) {
         onClick: handleSave
       }, saving ? 'Salvando…' : 'Salvar')
     ),
+    // F2 (18-04a): Perfil › Minha renda (salários e extras previstos).
+    window.MinhaRendaCard ? React.createElement(window.MinhaRendaCard, { onNav: onNav }) : null,
     React.createElement(UpgradeModal, {
       open: upgradeOpen,
       onClose: function () { setUpgradeOpen(false); }

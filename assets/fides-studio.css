@@ -785,7 +785,8 @@
 /* ── Perfil View ─────────────────────────────── */
 .prf-view {
   display: grid;
-  grid-template-rows: auto 1fr;
+  grid-auto-rows: auto;
+  align-content: start;
   gap: 1.5rem;
   padding: 1.25rem 1rem 2rem;
   min-height: 100%;

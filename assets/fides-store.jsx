@@ -78,6 +78,10 @@ function normalizeCommitment(row) {
     endMonth: row.end_month || null,
     remindDays: row.remind_days == null ? 7 : Number(row.remind_days),
     paused: !!row.paused,
+    // F2 (18-04a): renda prevista. Receita sem classe = 'base' (ver SQL).
+    isEstimate: !!row.is_estimate,
+    incomeClass: row.kind === 'receita' ? (row.income_class || 'base') : null,
+    reserveUntilDay: row.reserve_until_day == null ? null : Number(row.reserve_until_day),
     previousId: row.previous_id || null,
     createdAt: row.created_at || '',
   };
@@ -249,6 +253,34 @@ function computeCompromissos({ transactions, cardList, faturasDoCartao, hojeISO,
     }
   });
 
+  // F2 (18-04a): receitas previstas ainda não recebidas ("A receber").
+  // Ficam FORA de itens/avisos/totais: não acendem o sininho nem entram no
+  // que sai das contas.
+  const aReceber = [];
+  (commitments || []).forEach(c => {
+    if (c.paused || c.kind !== 'receita' || !c.startMonth) return;
+    const fim = c.endMonth && c.endMonth < mesAte ? c.endMonth : mesAte;
+    const inicioCadeia = inicioDaCadeia(c, porId);
+    const nParcelas = c.endMonth ? mesesEntre(inicioCadeia, c.endMonth) + 1 : null;
+    for (let m = c.startMonth, i = 0; m <= fim && i < 600; m = somarMeses(m, 1), i++) {
+      const venc = vencimentoDoMes(m, c.dueDay);
+      const dias = diasEntreISO(hojeISO, venc);
+      if (dias > horizonte || dias < -60) continue;   // mais de 60 dias sem cair: não é mais "a receber"
+      if (m > hojeISO.slice(0, 7)) continue;          // mês que vem ainda não é "a receber" (o SQL recusa ADIANTADO)
+      if (competenciaFeita(c, pagos[c.id + '|' + m])) continue;
+      aReceber.push({
+        key: `rec:${c.id}|${m}`, kind: 'receber',
+        commitment: c, commitmentId: c.id, month: m,
+        titulo: c.title, cat: c.category || 'salario', acct: c.accountId,
+        valor: c.amount, valorCheio: c.amount, soma: 0, parcial: false,
+        estimado: !!c.isEstimate, classe: c.incomeClass || 'base',
+        parcela: nParcelas ? mesesEntre(inicioCadeia, m) + 1 : null, nParcelas,
+        vencISO: venc, dias, grupo: grupoDoPrazo(dias), lembrar: 0,
+      });
+    }
+  });
+  aReceber.sort((a, b) => a.vencISO.localeCompare(b.vencISO) || b.valor - a.valor);
+
   itens.sort((a, b) => a.vencISO.localeCompare(b.vencISO) || b.valor - a.valor);
   const avisos = itens.filter(i => i.dias <= i.lembrar);
   const soma = (arr) => arr.reduce((s, i) => s + i.valor, 0);
@@ -261,6 +293,7 @@ function computeCompromissos({ transactions, cardList, faturasDoCartao, hojeISO,
     totalAtrasado: soma(itens.filter(i => i.grupo === 'atrasado')),
     totalSemana: soma(itens.filter(i => i.dias >= 0 && i.dias <= 7)),
     total: soma(itens),
+    aReceber, totalReceber: soma(aReceber),
   };
 }
 
@@ -1024,13 +1057,30 @@ function FidesProvider({ children }) {
       account_id: c.accountId || null, to_account_id: c.kind === 'reposicao' ? (c.toAccountId || null) : null,
       due_day: Number(c.dueDay), start_month: c.startMonth, end_month: c.endMonth || null,
       remind_days: Number(c.remindDays),
+      ...commitmentExtrasRow(c),
+    };
+  }
+  // F2 (18-04a): colunas da renda prevista. Só vão no insert/update de receita,
+  // para não exigir o SQL novo de quem só usa contas e cofres.
+  function commitmentExtrasRow(c) {
+    if (c.kind !== 'receita') return {};
+    const classe = c.incomeClass === 'extra' ? 'extra' : 'base';
+    const dia = Number(c.reserveUntilDay);
+    return {
+      is_estimate: !!c.isEstimate,
+      income_class: classe,
+      reserve_until_day: classe === 'base' && dia >= 1 && dia <= 31 ? dia : null,
     };
   }
   const mockTxPagamento = (c, month, valor, acct) => {
     const repor = c.kind === 'reposicao';
-    const data = repor ? hojeLocalISO() : vencimentoDoMes(month, c.dueDay);
+    const receita = c.kind === 'receita';
+    const venc = vencimentoDoMes(month, c.dueDay);
+    const hoje = hojeLocalISO();
+    // igual ao SQL: receita = o menor entre o dia previsto e hoje
+    const data = repor ? hoje : (receita && hoje < venc ? hoje : venc);
     const base = { d: data.slice(8, 10) + '/' + data.slice(5, 7), date: data, mes: repor ? data.slice(0, 7) : month, status: 'pago' };
-    if (!repor) return [{ ...base, _id: 'cp' + Date.now() + Math.random().toString(36).slice(2, 7), desc: c.title, cat: c.category || 'outros', acct, val: -valor, commitmentId: c.id, commitmentMonth: month }];
+    if (!repor) return [{ ...base, _id: 'cp' + Date.now() + Math.random().toString(36).slice(2, 7), desc: c.title, cat: c.category || (receita ? 'salario' : 'outros'), acct, val: receita ? valor : -valor, commitmentId: c.id, commitmentMonth: month }];
     const g = 'cg' + Date.now() + Math.random().toString(36).slice(2, 7);
     return [
       { ...base, _id: g + 'a', desc: c.title, cat: 'transferencia', acct, val: -valor, isTransfer: true, transferGroup: g, commitmentId: c.id, commitmentMonth: month },
@@ -1099,6 +1149,7 @@ function FidesProvider({ children }) {
     }
     const c = commitments.find(x => x.id === id);
     if (!c) return { ok: false, code: 'COMPROMISSO' };
+    if (c.kind === 'receita' && month > hojeLocalISO().slice(0, 7)) return { ok: false, code: 'ADIANTADO' };
     const txs = mockTxPagamento(c, month, Number(valor) || c.amount, accountId || c.accountId);
     setTransactions(prev => [...txs, ...prev]);
     return { ok: true, data: { tx: txs[0]._id } };
@@ -1160,8 +1211,17 @@ function FidesProvider({ children }) {
           p_incluir_atrasadas: !!incluirAtrasadas,
         });
         if (error) throw error;
+        // F2: a RPC não conhece as colunas da renda prevista; grava em seguida
+        // na série devolvida (nova ou a mesma). Não é atômico: se falhar, avisa.
+        let avisoRenda = false;
+        if (c.kind === 'receita' && data && data.id) {
+          const { error: e2 } = await window.fidesDb.from('commitments')
+            .update({ ...commitmentExtrasRow(c), updated_at: new Date().toISOString() })
+            .eq('id', data.id).eq('user_id', userId);
+          if (e2) { avisoRenda = true; console.error('[Fides] editCommitmentFrom (renda):', e2.message); }
+        }
         await refreshData(userId);
-        return { ok: true, data };
+        return { ok: true, data, avisoRenda };
       } catch (err) { console.error('[Fides] editCommitmentFrom:', err.message); return { ok: false, code: codigoErro(err) }; }
     }
     // demo: edita no lugar
