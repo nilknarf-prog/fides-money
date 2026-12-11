@@ -223,7 +223,7 @@ function FidesAssistant() {
         + (resumoMes ? ` Resultado do mês (receitas − despesas): ${fmtBRL(resumoMes.resultado)}.` + (resumoMes.saldoPrevisto != null ? ` Saldo previsto no fim do mês: ${fmtBRL(resumoMes.saldoPrevisto)}.` : '')
           + (resumoMes.separado ? ` Separado para as contas de 1 a ${resumoMes.separado.ateDia} do mês seguinte: ${fmtBRL(resumoMes.separado.valor)}.` : '')
           + (resumoMes.livrePrevisto != null ? ` Livre previsto (saldo previsto − separado): ${fmtBRL(resumoMes.livrePrevisto)}.` : '') : '')
-        + (fs.rendaBase != null ? ` Renda base do mês (salários de Minha renda, sem extras): ${fmtBRL(fs.rendaBase)}.` : ''),
+        + (fs.rendaBase != null ? ` Renda fixa do mês (salários de Minha renda, sem extras): ${fmtBRL(fs.rendaBase)}.` : ''),
       `Top gastos por categoria: ${top3 || 'nenhum gasto categorizado ainda'}.`,
       `Status do Planejamento (50·30·20): ${orcStatus || 'sem limites definidos'}.`,
       `Metas em curso: ${metasInfo}.`,

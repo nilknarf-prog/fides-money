@@ -21,7 +21,7 @@ expected: |
   sem o usuário ter cancelado o card.
 actual: |
   Bot responde "Ok, cancelei então. Se quiser, é só me pedir de novo. 👍" SEM card e SEM cancelamento.
-  (1) "Lance 134,20 Compra Ádria, conta Mercado Pago" → pergunta categoria → "categoria compras" → "cancelei".
+  (1) "Lance 134,20 Compra exemplo, conta Mercado Pago" → pergunta categoria → "categoria compras" → "cancelei".
   (2) Tudo junto também → "cancelei". (3) Persiste após reload. Fluxo WRITE via chat inutilizável.
 errors: "Ok, cancelei então. Se quiser, é só me pedir de novo. 👍" (string exata)
 reproduction: Ver acima. UAT Phase 12, Test 4 (severidade blocker).

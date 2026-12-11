@@ -2032,8 +2032,8 @@ function EditTxModal({ tx, onClose }) {
 }
 
 // ─── Modal: Nova Transação ────────────────────────────────────
-function NovaTransacaoModal({ open, onClose, onSave, variant }) {
-  const { categories, openCategoryModal, accountsPicker: accounts, cards, transferFunds, addTransaction, addTransactions, categoryUsage } = useFides();
+function NovaTransacaoModal({ open, onClose, onSave, variant, onIrRenda }) {
+  const { categories, openCategoryModal, accountsPicker: accounts, cards, transferFunds, addTransaction, addTransactions, categoryUsage, temRendaPrevista, commitmentsReady } = useFides();
   const toast = window.FidesUI.useToast();
   const { rendered, closing, requestClose } = window.FidesUI.useModalClose(open, onClose);
   const today = new Date();
@@ -2219,7 +2219,17 @@ function NovaTransacaoModal({ open, onClose, onSave, variant }) {
             + `${MESES[fm - 1]}/${fy}` + (txs.length > 1 ? '' : ` do ${cardObj.name}`);
       }
     }
-    toast.success(msg, 5000);
+    // Descoberta de Minha renda (PR-A): receita da categoria Salário (chave
+    // 'salario'; uma categoria criada pelo usuário com outro id fica de fora)
+    // sem renda ativa cadastrada → o aviso oferece informar a renda, 8 s.
+    if (kind === 'receita' && txs[0].cat === 'salario' && commitmentsReady && !temRendaPrevista && onIrRenda) {
+      toast.success(`${msg}. Esse salário cai todo mês?`, 8000, {
+        label: 'Informar minha renda',
+        onClick: () => { if (keepOpen) requestClose(); onIrRenda(); },
+      });
+    } else {
+      toast.success(msg, 5000);
+    }
     if (keepOpen) { resetForm(); } else { requestClose(); }
   };
 

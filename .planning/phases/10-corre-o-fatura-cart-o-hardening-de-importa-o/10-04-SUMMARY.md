@@ -78,7 +78,7 @@ Task 1 declara `tdd="true"`, mas o projeto roda React via Babel-standalone no br
 ## Runtime UAT pendente (precisa do app deployado + sessão logada)
 
 1. Exportar o extrato → reimportar sem editar, destino "Da origem do arquivo" → todas com badge "já importada" e desmarcadas; confirmar (0 marcadas) = 0 novas gravações; contagem inalterada após refresh.
-2. Compra de cartão pendente (ex. "Bota Ádria") no reimport aparece como duplicata (não regravada nem convertida para paga).
+2. Compra de cartão pendente (ex. "Bota (exemplo)") no reimport aparece como duplicata (não regravada nem convertida para paga).
 3. Import de 1 linha nova com destino = cartão → `select account_id, card_id from transactions order by created_at desc limit 1`: `card_id` não-null, `account_id` null.
 4. Status: "Pendente"/"Paga" refletem no gravado; "Do arquivo" respeita a coluna Status.
 

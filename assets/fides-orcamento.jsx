@@ -266,7 +266,7 @@
                       ((c.spent / ctx.receita) * 100).toFixed(1) + '%'
                     ),
                     ctx.receitaFonte === 'base'
-                      ? ' da renda base do mês · salários de Minha renda, sem extras'
+                      ? ' da renda fixa do mês · salários de Minha renda, sem extras'
                       : ' da receita do mês · base: receitas registradas'
                   )
                 )

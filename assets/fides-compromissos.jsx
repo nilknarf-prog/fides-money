@@ -380,10 +380,10 @@ function CmpFormSheet({ sheet, onClose }) {
   const aprox = receita && varia ? '≈ ' : '';
   const previa = receita && v > 0 && diaN
     ? (repetir === 'uma'
-        ? `${aprox}${fmtBRL(v)} previstos para ${cmpDataLonga(vencimentoDoMes(baseInicio, diaN))}. Conta como extra.`
+        ? `${aprox}${fmtBRL(v)} previstos para ${cmpDataLonga(vencimentoDoMes(baseInicio, diaN))}. Conta como extra e entra na previsão do Dashboard.`
         : fim
           ? `${n}× ${aprox}${fmtBRL(v)} · ${cmpMesLabel(baseInicio)} a ${cmpMesLabel(fim)}, todo dia ${diaN}`
-          : `${aprox}${fmtBRL(v)} todo mês, previsto para o dia ${diaN}${diaN > 28 ? ' (ou o último dia do mês)' : ''}`)
+          : `${aprox}${fmtBRL(v)} todo mês, previsto para o dia ${diaN}${diaN > 28 ? ' (ou o último dia do mês)' : ''}, e entra na previsão do Dashboard`)
     : v > 0 && diaN
     ? (fim
         ? `${n}× ${fmtBRL(v)} · total ${fmtBRL(v * n)} · ${cmpDataLonga(vencimentoDoMes(baseInicio, diaN))} a ${cmpDataLonga(vencimentoDoMes(fim, diaN))}`
@@ -428,7 +428,7 @@ function CmpFormSheet({ sheet, onClose }) {
       {(fechar) => (
         <form className="fds-modal-body" onSubmit={e => salvar(e, fechar)}>
           {receita && !editando && (
-            <p className="cmp-sheet-sub">Usada só para projetar. Você continua lançando quando o dinheiro cai, ou toca em "Recebi".</p>
+            <p className="cmp-sheet-sub">Usada para prever o seu mês. Não lança nada sozinha: quando o dinheiro cair, toque em "Recebi".</p>
           )}
           {!editando && !receita && (
             <div className="fds-field"><span>Tipo</span>
@@ -442,7 +442,7 @@ function CmpFormSheet({ sheet, onClose }) {
           )}
           <label className="fds-field"><span>Descrição</span>
             <input className="fds-input" style={cmpInput} maxLength={80} value={titulo}
-                   placeholder={repor ? 'Ex: Viagem de julho' : receita ? (ehExtra ? 'Ex: 13º, Férias, Venda' : 'Ex: Salário') : 'Ex: Luz, Internet, Aluguel'}
+                   placeholder={repor ? 'Ex: Viagem de julho' : receita ? (ehExtra ? 'Ex: 13º, Férias, Venda' : 'Ex: Salário da empresa') : 'Ex: Luz, Internet, Aluguel'}
                    onChange={e => { setTitulo(e.target.value); setErro(''); }}/>
           </label>
           <div className="fds-modal-row two">
@@ -455,10 +455,13 @@ function CmpFormSheet({ sheet, onClose }) {
                      onChange={e => { setDia(e.target.value.replace(/\D/g, '')); setErro(''); }}/>
             </label>
           </div>
+          {receita && !ehExtra && (
+            <p className="cmp-separa-l cmp-dica-dia">Se cair em dia diferente todo mês, use o mais comum.</p>
+          )}
           {receita && (
-            <label className="cmp-check">
+            <label className="cmp-check" data-tour="renda-form-varia">
               <input type="checkbox" checked={varia} onChange={e => setVaria(e.target.checked)}/>
-              O valor varia um pouco (aparece com ≈)
+              <span>O valor muda um pouco todo mês {window.FidesUI && window.FidesUI.Dica ? React.createElement(window.FidesUI.Dica, { titulo: 'Valor que muda' }, 'Ex.: salário com horas extras ou comissão. Use uma média; o Fides mostra "≈" na frente do valor para lembrar que é aproximado.') : null}</span>
             </label>
           )}
           <div className="fds-field"><span>Repetir</span>
@@ -498,14 +501,14 @@ function CmpFormSheet({ sheet, onClose }) {
             </select>
           </label>
           {receita && classe === 'base' && (
-            <div className="cmp-separa">
+            <div className="cmp-separa" data-tour="renda-form-separa">
               <label className="cmp-check">
                 <input type="checkbox" checked={separa} onChange={e => setSepara(e.target.checked)}/>
-                Esse dinheiro paga contas do mês seguinte
+                <span>Esse dinheiro paga contas do mês seguinte {window.FidesUI && window.FidesUI.Dica ? React.createElement(window.FidesUI.Dica, { titulo: 'Contas do mês seguinte' }, 'Ex.: você recebe dia 28 e usa esse dinheiro para pagar aluguel e luz do dia 5. Marque e escolha até que dia: o Fides não chama de livre o que já tem destino.') : null}</span>
               </label>
               {separa && (
                 <label className="cmp-separa-dia">
-                  Separar as contas até o dia
+                  Paga contas até o dia
                   <input className="fds-input" style={{ ...cmpInput, width: 64, textAlign: 'center' }} inputMode="numeric" maxLength={2}
                          value={separaDia} aria-label="Dia limite das contas separadas"
                          onChange={e => { setSeparaDia(e.target.value.replace(/\D/g, '')); setErro(''); }}/>
@@ -855,7 +858,7 @@ function CmpAcoesSheet({ sheet, onClose, onEscolher }) {
 
 // ─── Aba Compromissos ────────────────────────────────────────────────
 function CompromissosStudio({ onNav, onAdd }) {
-  const { compromissos, updateTransaction, commitments, commitmentsReady } = useFides();
+  const { compromissos, updateTransaction, commitments, commitmentsReady, temRendaPrevista } = useFides();
   const nomeConta = useNomeConta();
   const [adianteAberto, setAdianteAberto] = React.useState(false);
   const [antigosAbertos, setAntigosAbertos] = React.useState(false);
@@ -1013,18 +1016,33 @@ function CompromissosStudio({ onNav, onAdd }) {
         </div>
       )}
 
-      {(c.aReceber || []).length > 0 && (
-        <div className="stu-card cmp-card cmp-receber">
-          <div className="cmp-sec-h">
-            <span className="cmp-sec-l cmp-tone-ok">A receber</span>
+      {/* Descoberta (PR-A): "A receber" aparece sempre; vazio e sem renda
+          ativa, convida a informar a renda (uma fonte só: Minha renda). */}
+      <div className="stu-card cmp-card cmp-receber" data-tour="compromissos-a-receber">
+        <div className="cmp-sec-h">
+          <span className="cmp-sec-l cmp-tone-ok">A receber</span>
+          {(c.aReceber || []).length > 0 && (
             <span className="cmp-sec-tot">{(c.aReceber || []).some(i => i.estimado) ? '≈ ' : ''}{fmtBRL(c.totalReceber || 0)}</span>
-          </div>
-          {c.aReceber.map(linha)}
-          <button type="button" className="cmp-antigos" onClick={() => onNav && onNav('perfil')}>
-            Salários e extras previstos ficam em Perfil › Minha renda
-          </button>
+          )}
         </div>
-      )}
+        {(c.aReceber || []).length > 0 ? (
+          <>
+            {c.aReceber.map(linha)}
+            <button type="button" className="cmp-antigos" onClick={() => onNav && onNav('perfil', { foco: 'minha-renda' })}>
+              Salários e extras previstos ficam em Minha renda
+            </button>
+          </>
+        ) : (commitmentsReady && !temRendaPrevista) ? (
+          <div className="cmp-receber-vazio">
+            <p>Nada a receber ainda. Seu salário e seus extras aparecem aqui no dia certo.</p>
+            <button type="button" className="fds-btn-primary cmp-receber-btn" onClick={() => onNav && onNav('perfil', { foco: 'minha-renda' })}>
+              Informar minha renda
+            </button>
+          </div>
+        ) : (
+          <p className="cmp-receber-vazio">Nada a receber agora.</p>
+        )}
+      </div>
 
       {podeCriar && series.length > 0 && (
         <div className="stu-card cmp-card cmp-series">
@@ -1079,11 +1097,31 @@ function CompromissosStudio({ onNav, onAdd }) {
 // Tela dedicada aos salários e extras previstos (decisão do dono, 10/12).
 // Os dados são commitments kind='receita': uma fonte só, ligada ao
 // lançamento real pelo "Recebi" / "Já recebi" (aba Compromissos › A receber).
-function MinhaRendaCard({ onNav }) {
+function MinhaRendaCard({ onNav, foco, onFocoFeito }) {
   const { commitments, commitmentsReady, compromissos } = useFides();
   const nomeConta = useNomeConta();
   const [sheet, setSheet] = React.useState(null);
   const fechar = React.useCallback(() => setSheet(null), []);
+  // Descoberta (PR-A): vindo de um "Informar minha renda", rola até o card,
+  // destaca ~2 s e limpa o pedido (a engrenagem depois abre no topo).
+  const cardRef = React.useRef(null);
+  const [destaque, setDestaque] = React.useState(false);
+  const focoN = foco && foco.alvo === 'minha-renda' ? foco.n : 0;
+  React.useEffect(() => {
+    if (!focoN) return undefined;
+    const el = cardRef.current;
+    const raf = requestAnimationFrame(() => {
+      if (el && el.scrollIntoView) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      setDestaque(true);
+      if (onFocoFeito) onFocoFeito();
+    });
+    return () => cancelAnimationFrame(raf);
+  }, [focoN]); // eslint-disable-line react-hooks/exhaustive-deps
+  React.useEffect(() => {
+    if (!destaque) return undefined;
+    const t = setTimeout(() => setDestaque(false), 2200);
+    return () => clearTimeout(t);
+  }, [destaque]);
   const hoje = hojeLocalISO();
   const mesHoje = hoje.slice(0, 7);
   const pagos = (compromissos && compromissos.pagos) || CMP_VAZIO;
@@ -1112,13 +1150,13 @@ function MinhaRendaCard({ onNav }) {
     else det.push(`todo dia ${x.dueDay}`);
     const conta = nomeConta(x.accountId);
     if (conta) det.push(conta);
-    if (x.reserveUntilDay) det.push(`separa contas até dia ${x.reserveUntilDay}`);
+    if (x.reserveUntilDay) det.push(`paga contas até dia ${x.reserveUntilDay} do mês seguinte`);
     if (x.endMonth && x.incomeClass !== 'extra') det.push(`até ${cmpMesLabel(x.endMonth)}`);
     return (
       <div key={x.id} className="cmp-row cmp-row-cmt">
         <span className="cmp-row-av"><CmpAvatar item={{ kind: 'receber', cat: x.category || 'salario' }}/></span>
         <div className="cmp-row-body">
-          <span className="cmp-row-t">{x.title} <span className={'cmp-pill ' + (x.incomeClass === 'extra' ? 'cmp-pill-extra' : 'cmp-pill-base')}>{x.incomeClass === 'extra' ? 'extra' : 'base'}</span></span>
+          <span className="cmp-row-t">{x.title} <span className={'cmp-pill ' + (x.incomeClass === 'extra' ? 'cmp-pill-extra' : 'cmp-pill-base')}>{x.incomeClass === 'extra' ? 'extra' : 'fixa'}</span></span>
           <span className="cmp-row-s">{det.join(' · ')}</span>
         </div>
         <div className="cmp-row-r">
@@ -1135,12 +1173,12 @@ function MinhaRendaCard({ onNav }) {
   };
 
   return (
-    <div className="prf-card mr-card">
+    <div ref={cardRef} id="minha-renda" data-tour="minha-renda" className={'prf-card mr-card' + (destaque ? ' mr-destaque' : '')}>
       <div className="mr-head">
         <h3 className="mr-title">Minha renda</h3>
         {base.length > 0 && <span className="mr-total">{algumaEstimada ? '≈ ' : ''}{fmtBRL(totalBase)}/mês</span>}
       </div>
-      <p className="mr-lede">O que você espera receber. Usado só para projetar: você continua lançando quando o dinheiro cai, ou toca em "Recebi" em Compromissos.</p>
+      <p className="mr-lede">Seu salário e outras rendas que você espera receber. Com isso, o Fides mostra quanto vai sobrar no mês antes de o dinheiro cair. Ele não lança nada sozinho: quando o dinheiro cair, toque em "Recebi".</p>
       {!commitmentsReady ? (
         <p className="mr-lede">Disponível assim que o banco for atualizado.</p>
       ) : (
@@ -1148,9 +1186,9 @@ function MinhaRendaCard({ onNav }) {
           <div className="mr-sec">
             <div className="cmp-sec-h"><span className="cmp-sec-l cmp-tone-ok">Salários e rendas fixas</span><span className="cmp-sec-tot">{base.length}</span></div>
             {base.length === 0
-              ? <p className="mr-vazio">Nenhum salário cadastrado. Sem ele, a projeção do mês fica sem renda.</p>
+              ? <p className="mr-vazio">Você ainda não informou seu salário. Ex.: salário, aposentadoria, pensão, aluguel que você recebe.</p>
               : base.map(linha)}
-            <button type="button" className="fds-btn-primary mr-add" onClick={() => setSheet({ tipo: 'novo', kind: 'receita', classe: 'base' })}>
+            <button type="button" className="fds-btn-primary mr-add" data-tour="minha-renda-add-fixa" onClick={() => setSheet({ tipo: 'novo', kind: 'receita', classe: 'base' })}>
               <Icon.Plus size={14}/> Salário ou renda fixa
             </button>
           </div>
@@ -1159,7 +1197,7 @@ function MinhaRendaCard({ onNav }) {
             {extras.length === 0
               ? <p className="mr-vazio">13º, férias, uma venda… Você cria os seus, com o mês em que espera receber.</p>
               : extras.map(linha)}
-            <button type="button" className="fds-btn-ghost mr-add" onClick={() => setSheet({ tipo: 'novo', kind: 'receita', classe: 'extra' })}>
+            <button type="button" className="fds-btn-ghost mr-add" data-tour="minha-renda-add-extra" onClick={() => setSheet({ tipo: 'novo', kind: 'receita', classe: 'extra' })}>
               <Icon.Plus size={14}/> Extra previsto
             </button>
           </div>
