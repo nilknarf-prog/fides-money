@@ -224,3 +224,10 @@
 .mr-sec { margin-top: 10px; }
 .mr-vazio { margin: 6px 0; font-size: 13px; line-height: 1.5; color: var(--ink-3); }
 .mr-add { margin-top: 8px; width: 100%; min-height: 44px; justify-content: center; gap: 6px; }
+
+/* Descoberta de Minha renda (PR-A): alvo do link "Informar minha renda". */
+.mr-card { scroll-margin-top: 140px; transition: box-shadow .4s ease, outline-color .4s ease; outline: 3px solid transparent; outline-offset: 2px; }
+.mr-card.mr-destaque { outline-color: color-mix(in srgb, var(--ok) 55%, transparent); box-shadow: 0 0 0 8px color-mix(in srgb, var(--ok) 18%, transparent); }
+@media (prefers-reduced-motion: reduce) { .mr-card { transition: none; } }
+.cmp-receber-vazio, .cmp-receber-vazio p { margin: 6px 0 2px; font-size: 13.5px; line-height: 1.5; color: var(--ink-2, var(--ink)); }
+.cmp-receber-btn { margin-top: 8px; min-height: 44px; padding: 0 14px; }

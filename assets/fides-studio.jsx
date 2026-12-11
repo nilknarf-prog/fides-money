@@ -97,28 +97,57 @@ function FidesStudioShell({ initialPage = 'dashboard' }) {
     }
   }, [active, lastView]);
 
+  // Descoberta de Minha renda (PR-A): nav(page, { foco }) troca de tela,
+  // grava lastView ao entrar no Perfil (a engrenagem volta à tela certa) e
+  // guarda um pedido de foco (contador). O MinhaRendaCard rola até ele e
+  // limpa o pedido; abrir o Perfil pela engrenagem nunca rola.
+  const [foco, setFoco] = React.useState(null);
+  const nav = React.useCallback((page, opts) => {
+    setActive(prev => {
+      if (page === 'perfil' && prev !== 'perfil') setLastView(prev);
+      return page;
+    });
+    if (opts && opts.foco) setFoco(f => ({ alvo: opts.foco, n: ((f && f.n) || 0) + 1 }));
+  }, []);
+  const limparFoco = React.useCallback(() => setFoco(null), []);
+  const irRenda = React.useCallback(() => nav('perfil', { foco: 'minha-renda' }), [nav]);
+
+  // Endereço #renda: abre o Perfil já em Minha renda (do zero ou com o app
+  // aberto) e limpa o hash, para que digitar #renda de novo funcione.
+  React.useEffect(() => {
+    const verHash = () => {
+      if ((location.hash || '').replace('#', '') !== 'renda') return;
+      try { history.replaceState(null, '', location.pathname + location.search); } catch (_) {}
+      irRenda();
+    };
+    verHash();
+    window.addEventListener('hashchange', verHash);
+    return () => window.removeEventListener('hashchange', verHash);
+  }, [irRenda]);
+
   return (
     <div className="fds-app fds-studio" data-variant="studio">
       <div className="fds-shell">
-        <SidebarSlim active={active} onNav={setActive} onGear={goPerfil}/>
+        <SidebarSlim active={active} onNav={nav} onGear={goPerfil}/>
         <main className="fds-main">
           <StudioMasthead onAdd={() => setModalOpen(true)} onGear={goPerfil} active={active}
-                          onOpenSearch={() => setPaletteOpen(true)} onNav={setActive}/>
-          {active === 'dashboard'  && <DashboardStudio onAdd={() => setModalOpen(true)} onNav={setActive}/>}
+                          onOpenSearch={() => setPaletteOpen(true)} onNav={nav}/>
+          {active === 'dashboard'  && <DashboardStudio onAdd={() => setModalOpen(true)} onNav={nav}/>}
           {active === 'transacoes' && <TransacoesStudio onAdd={() => setModalOpen(true)}/>}
           {active === 'orcamento'  && <OrcamentoStudio onAdd={() => setModalOpen(true)}/>}
           {active === 'contas'     && <ContasStudio onAdd={() => setModalOpen(true)}/>}
-          {active === 'metas'      && <MetasStudio onAdd={() => setModalOpen(true)} onNav={setActive}/>}
-          {active === 'perfil'     && <PerfilView onNav={setActive}/>}
-          {active === 'compromissos' && <CompromissosStudio onNav={setActive} onAdd={() => setModalOpen(true)}/>}
+          {active === 'metas'      && <MetasStudio onAdd={() => setModalOpen(true)} onNav={nav}/>}
+          {active === 'perfil'     && <PerfilView onNav={nav} foco={foco} onFocoFeito={limparFoco}/>}
+          {active === 'compromissos' && <CompromissosStudio onNav={nav} onAdd={() => setModalOpen(true)}/>}
           {!['dashboard','transacoes','orcamento','contas','metas','perfil','compromissos'].includes(active) && <StudioStub page={active}/>}
         </main>
       </div>
       <NovaTransacaoModal open={modalOpen}
                           onClose={() => setModalOpen(false)}
+                          onIrRenda={irRenda}
                           variant="v3"/>
       <CategoriaModal open={categoryModalOpen} onClose={closeCategoryModal}/>
-      <CommandPalette open={paletteOpen} onClose={() => setPaletteOpen(false)} onNav={setActive}/>
+      <CommandPalette open={paletteOpen} onClose={() => setPaletteOpen(false)} onNav={nav}/>
       <FidesAssistant/>
       <FidesAssistantFAB/>
       <window.FidesUI.ToastViewport />
@@ -348,9 +377,9 @@ function SidebarSlim({ active, onNav, onGear }) {
         })}
       </nav>
       <div className="fds-sb-slim-foot">
-        <button className="fds-sb-slim-item" title="Configurações" onClick={onGear}>
+        <button className="fds-sb-slim-item" title="Perfil e renda" aria-label="Perfil e renda" data-tour="nav-perfil" onClick={onGear}>
           <Icon.Settings size={18}/>
-          <span className="fds-sb-slim-tip">Configurações</span>
+          <span className="fds-sb-slim-tip">Perfil e renda</span>
         </button>
         <button className="fds-sb-slim-avatar" title={displayName}>
           {initials}
@@ -516,7 +545,9 @@ function StudioMasthead({ onAdd, onGear, active, onOpenSearch, onNav }) {
         <button
           className={`fds-icon-btn stu-mast-gear${active === 'perfil' ? ' on' : ''}`}
           onClick={onGear}
-          title="Perfil"
+          title="Perfil e renda"
+          aria-label="Perfil e renda"
+          data-tour="nav-perfil"
           style={{
             touchAction: 'manipulation',
             WebkitTapHighlightColor: 'transparent',
@@ -649,7 +680,7 @@ function CommandPalette({ open, onClose, onNav }) {
 }
 
 // ─── Perfil View ──────────────────────────────────────────────
-function PerfilView({ onNav }) {
+function PerfilView({ onNav, foco, onFocoFeito }) {
   var _s = window.useFides();
   var userName = _s.userName;
   var firstName = _s.firstName;
@@ -738,8 +769,11 @@ function PerfilView({ onNav }) {
         type: 'button',
         onClick: function () { onNav && onNav('dashboard'); }
       }, '← Voltar'),
-      React.createElement('h2', { className: 'prf-title' }, 'Perfil')
+      React.createElement('h2', { className: 'prf-title' }, 'Perfil e renda')
     ),
+    // F2 (18-04a): Minha renda (salários e extras previstos). Descoberta
+    // (PR-A, D5): é o 1º card do Perfil; com foco, rola até ele e destaca.
+    window.MinhaRendaCard ? React.createElement(window.MinhaRendaCard, { onNav: onNav, foco: foco, onFocoFeito: onFocoFeito }) : null,
     React.createElement('div', { className: 'prf-card' },
       React.createElement('div', { className: 'prf-avatar' },
         React.createElement('span', { className: 'prf-avatar-initials' },
@@ -815,8 +849,6 @@ function PerfilView({ onNav }) {
         onClick: handleSave
       }, saving ? 'Salvando…' : 'Salvar')
     ),
-    // F2 (18-04a): Perfil › Minha renda (salários e extras previstos).
-    window.MinhaRendaCard ? React.createElement(window.MinhaRendaCard, { onNav: onNav }) : null,
     React.createElement(UpgradeModal, {
       open: upgradeOpen,
       onClose: function () { setUpgradeOpen(false); }
@@ -869,11 +901,49 @@ function UpgradeModal({ open, onClose }) {
 }
 
 // ─── Studio dashboard ─────────────────────────────────────────
+// ─── Descoberta de Minha renda (PR-A) ─────────────────────────────
+// Dica "Quanto você recebe por mês?": aparece sem renda ativa cadastrada,
+// mesmo com receita lançada. "Agora não" esconde por 30 dias; depois da
+// 2ª vez não volta (D3). Guardado por usuário no aparelho, sem banco.
+function useDicaRenda() {
+  const { userId, temRendaPrevista, commitmentsReady } = useFides();
+  const chave = `fides:${userId || 'anon'}:dica_renda`;
+  const ler = React.useCallback(() => {
+    try { return JSON.parse(localStorage.getItem(chave) || '{}') || {}; } catch (_) { return {}; }
+  }, [chave]);
+  const [st, setSt] = React.useState(ler);
+  React.useEffect(() => { setSt(ler()); }, [ler]);
+  const dispensada = (st.vezes || 0) >= 2 || (st.ate && Date.now() < st.ate);
+  const dispensar = React.useCallback(() => {
+    const novo = { vezes: (st.vezes || 0) + 1, ate: Date.now() + 30 * 864e5 };
+    try { localStorage.setItem(chave, JSON.stringify(novo)); } catch (_) {}
+    setSt(novo);
+  }, [st, chave]);
+  return { mostrar: !!commitmentsReady && !temRendaPrevista && !dispensada, dispensar };
+}
+
+function DicaRenda({ onIr, onDispensar }) {
+  return (
+    <div className="pln-revenue-hint dica-renda" data-tour="dash-dica-renda">
+      <p>
+        💡 <strong>Quanto você recebe por mês?</strong> Informe seu salário e o Fides mostra quanto ainda vai entrar até o fim do mês.
+      </p>
+      <div className="dica-renda-acoes">
+        <button type="button" className="fds-btn-primary dica-renda-btn" onClick={onIr}>Informar minha renda</button>
+        <button type="button" className="stu-link" onClick={onDispensar}>Agora não</button>
+      </div>
+    </div>
+  );
+}
+
 function DashboardStudio({ onAdd, onNav }) {
   const { transactions, accounts, cards, goals, monthTransactions, prevMonthTransactions, virtualRecurringRevenue, resumoMes, resumoDoMes, faturasDoCartaoCompleto, categories, spendByCategory, budgetGroups, openCategoryModal, selectedMonth, monthLabel, prevMonth, isEmpty, saldoLivre, saldoReserva, saldoInvestido,
           previsao, temRendaPrevista, linkCommitmentPayment, rendaBase } = useFides();
   // F2-b: "Ligar?" em andamento (chave da sugestão) — hook antes dos returns.
   const [ligando, setLigando] = React.useState(null);
+  // Descoberta de Minha renda (PR-A): hook antes dos returns (Rules of Hooks).
+  const dicaRenda = useDicaRenda();
+  const irRenda = () => onNav?.('perfil', { foco: 'minha-renda' });
 
   // Rules of Hooks: todos os hooks ANTES de qualquer retorno antecipado
   // (isEmpty / empty). Antes ficavam depois do `if (isEmpty) return`, e a
@@ -998,7 +1068,6 @@ function DashboardStudio({ onAdd, onNav }) {
   const empty = !(R.lancamentos > 0) && monthTransactions.length === 0;
   // F2-b: mês futuro sem lançamentos mostra a projeção quando há algo previsto.
   const temPrevistoNoMes = !passado && ((R.receitasPrevistas || 0) + (R.despesasPrevistas || 0) > 0);
-  const semRendaNoMes = !passado && !(R.receitasPrevistas > 0) && !(R.receitas > 0);
   const nomeCurto = lbl.long.split(' de ')[0];
 
   // ── Empty state: mês sem lançamentos ──────────────────────────
@@ -1008,10 +1077,10 @@ function DashboardStudio({ onAdd, onNav }) {
         <div className="fds-empty-state-icon">📋</div>
         <h2 className="fds-empty-state-title">Sem renda prevista para {nomeCurto}</h2>
         <p className="fds-empty-state-lede">
-          Cadastre seu salário em Perfil › Minha renda para ver a previsão de {nomeCurto}.
+          Informe seu salário em Minha renda para ver a previsão de {nomeCurto}.
         </p>
-        <button className="fds-empty-state-btn" onClick={() => onNav?.('perfil')}>
-          Cadastrar renda
+        <button className="fds-empty-state-btn" onClick={irRenda}>
+          Informar minha renda
         </button>
       </div>
     </div>
@@ -1029,6 +1098,7 @@ function DashboardStudio({ onAdd, onNav }) {
         <button className="fds-empty-state-btn" onClick={onAdd}>
           + Adicionar lançamento
         </button>
+        {dicaRenda.mostrar && !passado && <DicaRenda onIr={irRenda} onDispensar={dicaRenda.dispensar}/>}
       </div>
     </div>
   );
@@ -1080,7 +1150,7 @@ function DashboardStudio({ onAdd, onNav }) {
               {Cp.cofrePrevisto > 0 && <> − {fmtBRL(Cp.cofrePrevisto)} para repor cofres</>}
               {' '}= <strong className="stu-num" style={{ color: corSinal(saldoProjetado) }}>{aprox}{saldoProjetado < 0 ? '−' : ''}{fmtBRL(Math.abs(saldoProjetado))}</strong>.
               <Dica titulo="Saldo previsto">
-                É o dinheiro livre que você tem hoje nas contas (sem os cofres), mais o que ainda vai receber (inclusive a renda cadastrada em Perfil › Minha renda), menos o que ainda falta pagar até o fim de {nomeMes}: contas em aberto, contas fixas de Compromissos e as faturas do cartão. Compra no cartão conta no mês da fatura. O "≈" aparece quando entra valor previsto.
+                É o dinheiro livre que você tem hoje nas contas (sem os cofres), mais o que ainda vai receber (inclusive a renda cadastrada em <button type="button" className="stu-link" onClick={irRenda}>Minha renda</button>), menos o que ainda falta pagar até o fim de {nomeMes}: contas em aberto, contas fixas de Compromissos e as faturas do cartão. Compra no cartão conta no mês da fatura. O "≈" aparece quando entra valor previsto.
               </Dica>
             </span>
           )}
@@ -1092,7 +1162,7 @@ function DashboardStudio({ onAdd, onNav }) {
                 ? <>Sobram <strong className="stu-num" style={{ color: 'var(--ok)' }}>{aprox}{fmtBRL(livre)}</strong> livres.</>
                 : <>Faltam <strong className="stu-num" style={{ color: 'var(--bad)' }}>{aprox}{fmtBRL(-livre)}</strong> para essas contas.</>}
               <Dica titulo="Separado">
-                O salário que cai no fim de {nomeMes} paga as contas do começo de {C.nomeMesLongo(sep.mes)}. Por isso o Fides separa o que vence de 1 a {ddmm(sep.mes, sep.ateDia)} (contas lançadas, contas fixas e faturas do cartão) e mostra como livre só o resto. Você escolhe até que dia separar em Perfil › Minha renda.
+                O salário que cai no fim de {nomeMes} paga as contas do começo de {C.nomeMesLongo(sep.mes)}. Por isso o Fides separa o que vence de 1 a {ddmm(sep.mes, sep.ateDia)} (contas lançadas, contas fixas e faturas do cartão) e mostra como livre só o resto. Você escolhe até que dia separar em <button type="button" className="stu-link" onClick={irRenda}>Minha renda</button>.
               </Dica>
             </span>
           )}
@@ -1147,13 +1217,8 @@ function DashboardStudio({ onAdd, onNav }) {
               </p>
             </div>
           ));
-          if (!temRendaPrevista && semRendaNoMes) blocos.push(
-            <div key="renda" className="pln-revenue-hint">
-              <p>
-                💡 Cadastre seu salário e os extras previstos em Perfil › Minha renda. Assim a previsão conta o que ainda vai cair.{' '}
-                <button className="stu-link" onClick={() => onNav?.('perfil')}>Cadastrar renda</button>
-              </p>
-            </div>
+          if (dicaRenda.mostrar && !passado) blocos.push(
+            <DicaRenda key="renda" onIr={irRenda} onDispensar={dicaRenda.dispensar}/>
           );
           return blocos.length ? <>{blocos}</> : null;
         })()}
@@ -1280,7 +1345,7 @@ function DashboardStudio({ onAdd, onNav }) {
                     <span className="stu-budget-lbl">{g.label}</span>
                     {g.id === 'essencial' && (
                       <Dica titulo="Metas por grupo">
-                        A regra 50/30/20 sugere gastar até 50% da renda com o essencial, 30% com estilo de vida e 20% com dívidas e investimentos. Você pode mudar essas metas no Planejamento.{rendaBase != null ? <> Aqui a renda é a sua renda base de {nomeMes} ({fmtBRL(rendaBase)}: salários e rendas fixas de Perfil › Minha renda, sem os extras).</> : null}
+                        A regra 50/30/20 sugere gastar até 50% da renda com o essencial, 30% com estilo de vida e 20% com dívidas e investimentos. Você pode mudar essas metas no Planejamento.{rendaBase != null ? <> Aqui a renda é a sua renda base de {nomeMes} ({fmtBRL(rendaBase)}: salários e rendas fixas de <button type="button" className="stu-link" onClick={irRenda}>Minha renda</button>, sem os extras).</> : null}
                       </Dica>
                     )}
                     <span className={`fds-budget-pct ${daRenda == null ? '' : acima ? 'over' : 'ok'}`}>

@@ -884,3 +884,11 @@
   width: 100%;
   margin-top: 0.5rem;
 }
+
+/* Descoberta de Minha renda (PR-A): dica "Quanto você recebe por mês?" */
+.dica-renda { background: color-mix(in srgb, var(--warn, #9A6700) 9%, var(--card, #fff)); border: 1px solid color-mix(in srgb, var(--warn, #9A6700) 28%, transparent); text-align: left; }
+.dica-renda p { color: var(--ink-2, var(--ink)); font-size: 0.85rem; }
+.dica-renda-acoes { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; margin-top: 10px; }
+.dica-renda-btn { min-height: 44px; padding: 0 14px; }
+.dica-renda-acoes .stu-link { min-height: 44px; }
+.fds-empty-state .dica-renda { margin-top: 20px; max-width: 420px; margin-left: auto; margin-right: auto; }

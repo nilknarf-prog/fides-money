@@ -456,7 +456,7 @@ function CmpFormSheet({ sheet, onClose }) {
             </label>
           </div>
           {receita && (
-            <label className="cmp-check">
+            <label className="cmp-check" data-tour="renda-form-varia">
               <input type="checkbox" checked={varia} onChange={e => setVaria(e.target.checked)}/>
               O valor varia um pouco (aparece com ≈)
             </label>
@@ -498,7 +498,7 @@ function CmpFormSheet({ sheet, onClose }) {
             </select>
           </label>
           {receita && classe === 'base' && (
-            <div className="cmp-separa">
+            <div className="cmp-separa" data-tour="renda-form-separa">
               <label className="cmp-check">
                 <input type="checkbox" checked={separa} onChange={e => setSepara(e.target.checked)}/>
                 Esse dinheiro paga contas do mês seguinte
@@ -855,7 +855,7 @@ function CmpAcoesSheet({ sheet, onClose, onEscolher }) {
 
 // ─── Aba Compromissos ────────────────────────────────────────────────
 function CompromissosStudio({ onNav, onAdd }) {
-  const { compromissos, updateTransaction, commitments, commitmentsReady } = useFides();
+  const { compromissos, updateTransaction, commitments, commitmentsReady, temRendaPrevista } = useFides();
   const nomeConta = useNomeConta();
   const [adianteAberto, setAdianteAberto] = React.useState(false);
   const [antigosAbertos, setAntigosAbertos] = React.useState(false);
@@ -1013,18 +1013,33 @@ function CompromissosStudio({ onNav, onAdd }) {
         </div>
       )}
 
-      {(c.aReceber || []).length > 0 && (
-        <div className="stu-card cmp-card cmp-receber">
-          <div className="cmp-sec-h">
-            <span className="cmp-sec-l cmp-tone-ok">A receber</span>
+      {/* Descoberta (PR-A): "A receber" aparece sempre; vazio e sem renda
+          ativa, convida a informar a renda (uma fonte só: Minha renda). */}
+      <div className="stu-card cmp-card cmp-receber" data-tour="compromissos-a-receber">
+        <div className="cmp-sec-h">
+          <span className="cmp-sec-l cmp-tone-ok">A receber</span>
+          {(c.aReceber || []).length > 0 && (
             <span className="cmp-sec-tot">{(c.aReceber || []).some(i => i.estimado) ? '≈ ' : ''}{fmtBRL(c.totalReceber || 0)}</span>
-          </div>
-          {c.aReceber.map(linha)}
-          <button type="button" className="cmp-antigos" onClick={() => onNav && onNav('perfil')}>
-            Salários e extras previstos ficam em Perfil › Minha renda
-          </button>
+          )}
         </div>
-      )}
+        {(c.aReceber || []).length > 0 ? (
+          <>
+            {c.aReceber.map(linha)}
+            <button type="button" className="cmp-antigos" onClick={() => onNav && onNav('perfil', { foco: 'minha-renda' })}>
+              Salários e extras previstos ficam em Minha renda
+            </button>
+          </>
+        ) : (commitmentsReady && !temRendaPrevista) ? (
+          <div className="cmp-receber-vazio">
+            <p>Nada a receber ainda. Seu salário e seus extras aparecem aqui no dia certo.</p>
+            <button type="button" className="fds-btn-primary cmp-receber-btn" onClick={() => onNav && onNav('perfil', { foco: 'minha-renda' })}>
+              Informar minha renda
+            </button>
+          </div>
+        ) : (
+          <p className="cmp-receber-vazio">Nada a receber agora.</p>
+        )}
+      </div>
 
       {podeCriar && series.length > 0 && (
         <div className="stu-card cmp-card cmp-series">
@@ -1079,11 +1094,31 @@ function CompromissosStudio({ onNav, onAdd }) {
 // Tela dedicada aos salários e extras previstos (decisão do dono, 10/12).
 // Os dados são commitments kind='receita': uma fonte só, ligada ao
 // lançamento real pelo "Recebi" / "Já recebi" (aba Compromissos › A receber).
-function MinhaRendaCard({ onNav }) {
+function MinhaRendaCard({ onNav, foco, onFocoFeito }) {
   const { commitments, commitmentsReady, compromissos } = useFides();
   const nomeConta = useNomeConta();
   const [sheet, setSheet] = React.useState(null);
   const fechar = React.useCallback(() => setSheet(null), []);
+  // Descoberta (PR-A): vindo de um "Informar minha renda", rola até o card,
+  // destaca ~2 s e limpa o pedido (a engrenagem depois abre no topo).
+  const cardRef = React.useRef(null);
+  const [destaque, setDestaque] = React.useState(false);
+  const focoN = foco && foco.alvo === 'minha-renda' ? foco.n : 0;
+  React.useEffect(() => {
+    if (!focoN) return undefined;
+    const el = cardRef.current;
+    const raf = requestAnimationFrame(() => {
+      if (el && el.scrollIntoView) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      setDestaque(true);
+      if (onFocoFeito) onFocoFeito();
+    });
+    return () => cancelAnimationFrame(raf);
+  }, [focoN]); // eslint-disable-line react-hooks/exhaustive-deps
+  React.useEffect(() => {
+    if (!destaque) return undefined;
+    const t = setTimeout(() => setDestaque(false), 2200);
+    return () => clearTimeout(t);
+  }, [destaque]);
   const hoje = hojeLocalISO();
   const mesHoje = hoje.slice(0, 7);
   const pagos = (compromissos && compromissos.pagos) || CMP_VAZIO;
@@ -1135,7 +1170,7 @@ function MinhaRendaCard({ onNav }) {
   };
 
   return (
-    <div className="prf-card mr-card">
+    <div ref={cardRef} id="minha-renda" data-tour="minha-renda" className={'prf-card mr-card' + (destaque ? ' mr-destaque' : '')}>
       <div className="mr-head">
         <h3 className="mr-title">Minha renda</h3>
         {base.length > 0 && <span className="mr-total">{algumaEstimada ? '≈ ' : ''}{fmtBRL(totalBase)}/mês</span>}
@@ -1150,7 +1185,7 @@ function MinhaRendaCard({ onNav }) {
             {base.length === 0
               ? <p className="mr-vazio">Nenhum salário cadastrado. Sem ele, a projeção do mês fica sem renda.</p>
               : base.map(linha)}
-            <button type="button" className="fds-btn-primary mr-add" onClick={() => setSheet({ tipo: 'novo', kind: 'receita', classe: 'base' })}>
+            <button type="button" className="fds-btn-primary mr-add" data-tour="minha-renda-add-fixa" onClick={() => setSheet({ tipo: 'novo', kind: 'receita', classe: 'base' })}>
               <Icon.Plus size={14}/> Salário ou renda fixa
             </button>
           </div>
@@ -1159,7 +1194,7 @@ function MinhaRendaCard({ onNav }) {
             {extras.length === 0
               ? <p className="mr-vazio">13º, férias, uma venda… Você cria os seus, com o mês em que espera receber.</p>
               : extras.map(linha)}
-            <button type="button" className="fds-btn-ghost mr-add" onClick={() => setSheet({ tipo: 'novo', kind: 'receita', classe: 'extra' })}>
+            <button type="button" className="fds-btn-ghost mr-add" data-tour="minha-renda-add-extra" onClick={() => setSheet({ tipo: 'novo', kind: 'receita', classe: 'extra' })}>
               <Icon.Plus size={14}/> Extra previsto
             </button>
           </div>
