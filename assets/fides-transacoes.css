@@ -1221,3 +1221,24 @@
   .fds-tx-v2-list-head-right { align-items: stretch; }
   .fds-tx-v2-res-row { justify-content: space-between; }
 }
+
+/* 19-03b (A1): no celular, a barra de seleção fica presa embaixo, acima da
+   barra inferior, para as ações estarem sempre à mão ao rolar a lista. */
+@media (max-width: 768px) {
+  .fds-tx-v2-bulk {
+    position: fixed;
+    left: 8px;
+    right: 8px;
+    bottom: calc(var(--fds-bottom-ui, 56px) + 8px);
+    z-index: 8000;
+    display: flex;
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    box-shadow: 0 10px 30px rgba(15, 26, 20, 0.18);
+    padding: 10px 12px;
+  }
+  .fds-tx-v2-bulk-count { flex-basis: calc(100% - 36px); }
+  .fds-tx-v2-bulk-clear { margin-left: auto; order: -1; }
+  .fds-tx-v2-list:has(.fds-tx-v2-bulk) { padding-bottom: 150px; }
+}

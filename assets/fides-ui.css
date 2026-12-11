@@ -203,3 +203,21 @@
   background: var(--ink, #111); color: #fff; font-weight: 600; font-size: 15px; cursor: pointer;
 }
 .fds-dica-box.is-pop .fds-dica-ok { min-height: 36px; width: auto; padding: 0 16px; font-size: 14px; }
+
+/* ─── Gráficos (19-03b / A1): linha fixa do mês tocado e tabela para leitor de tela ─── */
+.fds-chart { position: relative; width: 100%; }
+.fds-chart svg { max-width: 100%; }
+.fds-chart-linha {
+  display: flex; flex-wrap: wrap; gap: 4px 14px; align-items: baseline;
+  margin-top: 6px; padding: 8px 10px; border-radius: 10px;
+  background: var(--card-soft, #EDEFE9); color: var(--ink-2, #233028);
+  font-size: 13px; line-height: 1.35; font-variant-numeric: tabular-nums;
+}
+.fds-chart-linha > b:first-child { text-transform: uppercase; letter-spacing: .02em; }
+.fds-chart-linha .v { color: var(--ink, #0F1A14); }
+.fds-chart-linha .v.neg { color: var(--bad, #9B2C2C); }
+.fds-chart-linha .v.pos { color: var(--ok, #2D5A3D); }
+.sr-only {
+  position: absolute !important; width: 1px; height: 1px; padding: 0; margin: -1px;
+  overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0;
+}
