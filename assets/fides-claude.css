@@ -244,7 +244,8 @@
   border-radius: 16px;
   background: var(--accent);
   opacity: 0.4;
-  animation: cla-fab-pulse 2.6s infinite;
+  /* 19-04 (A2): pulsa 2 vezes ao abrir e para (nada de animação infinita). */
+  animation: cla-fab-pulse 2.6s 2;
   pointer-events: none;
 }
 @keyframes cla-fab-pulse {
@@ -279,7 +280,7 @@
   .fds-studio .cla-fab.is-tucked .cla-fab-pulse { display: none; }
   /* Some com diálogo, folha da ⓘ, teclado aberto ou a barra de seleção de
      Transações presa embaixo (19-03b). */
-  body:has(.fds-modal-backdrop, .fds-dica-scrim, .fds-tx-v2-bulk) .fds-studio .cla-fab,
+  body:has(.fds-modal-backdrop, .fds-dica-scrim, .fds-tx-v2-bulk, .fds-mais-scrim) .fds-studio .cla-fab,
   .fds-studio .cla-fab.is-hidden { display: none; }
 
   /* Painel: ocupa largura total e anima de baixo para cima */

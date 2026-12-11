@@ -41,13 +41,13 @@ function FidesLogo({ size = 28, variant = 'v1', collapsed = false }) {
 
 // ─── Sidebar ──────────────────────────────────────────────────
 const NAV = [
+  // 19-04 (A2): ordem por uso; Família saiu da navegação (ainda não existe).
   { id: 'dashboard',   label: 'Visão geral',  icon: Icon.Home },
   { id: 'transacoes',  label: 'Transações',   icon: Icon.Receipt },
+  { id: 'compromissos', label: 'Compromissos', icon: Icon.Calendar },
   { id: 'orcamento',   label: 'Planejamento', icon: Icon.Pie },
   { id: 'contas',      label: 'Contas & cartões', icon: Icon.Wallet },
   { id: 'metas',       label: 'Metas',        icon: Icon.Goal },
-  { id: 'compromissos', label: 'Compromissos', icon: Icon.Calendar },
-  { id: 'familia',     label: 'Família',      icon: Icon.Users },
 ];
 
 function Sidebar({ active, onNav, variant }) {

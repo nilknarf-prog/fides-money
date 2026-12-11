@@ -148,6 +148,7 @@ function FidesStudioShell({ initialPage = 'dashboard' }) {
                           variant="v3"/>
       <CategoriaModal open={categoryModalOpen} onClose={closeCategoryModal}/>
       <CommandPalette open={paletteOpen} onClose={() => setPaletteOpen(false)} onNav={nav}/>
+      <BarraCelular active={active} onNav={nav} onAdd={() => setModalOpen(true)} onIrRenda={irRenda}/>
       <FidesAssistant/>
       <FidesAssistantFAB/>
       <window.FidesUI.ToastViewport />
@@ -334,7 +335,7 @@ function StudioLogo({ size = 30 }) {
   return (
     <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
       <StudioMark size={size}/>
-      <span style={{
+      <span className="stu-logo-txt" style={{
         fontFamily: 'Manrope, ui-sans-serif, system-ui',
         fontWeight: 700,
         fontSize: size * 0.72,
@@ -368,6 +369,7 @@ function SidebarSlim({ active, onNav, onGear }) {
                     onClick={() => onNav?.(n.id)}
                     title={n.label}>
               <Ic size={18}/>
+              <span className="fds-sb-slim-lbl">{n.label}</span>
               {n.id === 'compromissos'
                 ? (nAvisos > 0 && <span className="fds-sb-slim-badge">{nAvisos > 99 ? '99+' : nAvisos}</span>)
                 : (n.badge != null && <span className="fds-sb-slim-badge">{n.badge}</span>)}
@@ -379,6 +381,7 @@ function SidebarSlim({ active, onNav, onGear }) {
       <div className="fds-sb-slim-foot">
         <button className="fds-sb-slim-item" title="Perfil e renda" aria-label="Perfil e renda" data-tour="nav-perfil" onClick={onGear}>
           <Icon.Settings size={18}/>
+          <span className="fds-sb-slim-lbl">Perfil e renda</span>
           <span className="fds-sb-slim-tip">Perfil e renda</span>
         </button>
         <button className="fds-sb-slim-avatar" title={displayName}>
@@ -386,6 +389,74 @@ function SidebarSlim({ active, onNav, onGear }) {
         </button>
       </div>
     </aside>
+  );
+}
+
+// ─── 19-04 (A2): barra de baixo do celular ────────────────────
+// Início · Transações · [+] · Compromissos · Mais. "Mais" abre uma folha com
+// as outras telas. Só aparece até 768 px (CSS); no computador fica a lateral.
+const MAIS_IDS = ['orcamento', 'contas', 'metas', 'perfil'];
+function BarraCelular({ active, onNav, onAdd, onIrRenda }) {
+  const { compromissos, mode } = useFides();
+  const nAvisos = (compromissos && compromissos.nAvisos) || 0;
+  const [maisAberto, setMaisAberto] = React.useState(false);
+  React.useEffect(() => { setMaisAberto(false); }, [active]);
+  React.useEffect(() => {
+    if (!maisAberto) return undefined;
+    const onKey = (e) => { if (e.key === 'Escape') setMaisAberto(false); };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, [maisAberto]);
+  const ir = (id) => { setMaisAberto(false); onNav?.(id); };
+  const sair = async () => { setMaisAberto(false); if (window.fidesAuth) await window.fidesAuth.signOut(); };
+  const Item = ({ id, label, Ic, badge }) => (
+    <button type="button" className={`fds-tabbar-item${active === id ? ' on' : ''}`}
+            aria-current={active === id ? 'page' : undefined} onClick={() => ir(id)}>
+      <span className="fds-tabbar-ic"><Ic size={20}/>{badge > 0 && <span className="fds-tabbar-badge">{badge > 99 ? '99+' : badge}</span>}</span>
+      <span className="fds-tabbar-lbl">{label}</span>
+    </button>
+  );
+  const mais = [
+    { id: 'orcamento', label: 'Planejamento', Ic: Icon.Pie },
+    { id: 'contas', label: 'Contas & cartões', Ic: Icon.Wallet },
+    { id: 'metas', label: 'Metas', Ic: Icon.Goal },
+    { id: 'perfil', label: 'Perfil', Ic: Icon.User },
+  ];
+  return (
+    <>
+      <nav className="fds-tabbar" aria-label="Navegação principal">
+        <Item id="dashboard" label="Início" Ic={Icon.Home}/>
+        <Item id="transacoes" label="Transações" Ic={Icon.Receipt}/>
+        <button type="button" className="fds-tabbar-add" onClick={onAdd} aria-label="Lançar">
+          <span className="fds-tabbar-add-c"><Icon.Plus size={22}/></span>
+        </button>
+        <Item id="compromissos" label="Compromissos" Ic={Icon.Calendar} badge={nAvisos}/>
+        <button type="button" className={`fds-tabbar-item${MAIS_IDS.includes(active) || maisAberto ? ' on' : ''}`}
+                aria-expanded={maisAberto} aria-haspopup="dialog" onClick={() => setMaisAberto(v => !v)}>
+          <span className="fds-tabbar-ic"><Icon.Menu size={20}/></span>
+          <span className="fds-tabbar-lbl">Mais</span>
+        </button>
+      </nav>
+      {maisAberto && (
+        <div className="fds-mais-scrim" onClick={() => setMaisAberto(false)}>
+          <div className="fds-mais-sheet" role="dialog" aria-label="Mais telas" onClick={e => e.stopPropagation()}>
+            {mais.map(m => (
+              <button type="button" key={m.id} className={`fds-mais-row${active === m.id ? ' on' : ''}`} onClick={() => ir(m.id)}>
+                <m.Ic size={18}/><span>{m.label}</span>
+              </button>
+            ))}
+            <button type="button" className="fds-mais-row" onClick={() => { setMaisAberto(false); onIrRenda?.(); }}>
+              <Icon.TrendUp size={18}/><span>Minha renda</span>
+            </button>
+            {mode === 'live' && (
+              <button type="button" className="fds-mais-row is-sair" onClick={sair}>
+                <Icon.Export size={18}/><span>Sair da conta</span>
+              </button>
+            )}
+          </div>
+        </div>
+      )}
+    </>
   );
 }
 
@@ -513,7 +584,7 @@ function StudioMasthead({ onAdd, onGear, active, onOpenSearch, onNav }) {
           <input placeholder="Buscar transações, contas, categorias…" readOnly/>
           <kbd className="fds-kbd">⌘K</kbd>
         </div>
-        <button className="fds-icon-btn" title="Conversar com o Fides" onClick={openAssistant}>
+        <button className="fds-icon-btn stu-mast-ai" title="Conversar com o Fides" onClick={openAssistant}>
           <Icon.Sparkles size={16}/>
         </button>
         <AvisosBell onNav={onNav}/>
@@ -882,7 +953,7 @@ function UpgradeModal({ open, onClose }) {
       React.createElement('div', { className: 'fds-modal-body' },
         React.createElement('p', {
           style: { fontSize: 14, color: 'var(--ink-3)', lineHeight: 1.6, margin: '0 0 10px' }
-        }, 'O Premium libera IA ilimitada (chat + Análise), lançamentos via WhatsApp e análises avançadas.'),
+        }, 'O Premium libera uso amplo da IA (chat + Análise, com limite justo de uso), lançamentos via WhatsApp e análises avançadas.'),
         React.createElement('p', {
           style: { fontSize: 14, color: 'var(--ink-2)', lineHeight: 1.6, margin: 0, fontWeight: 700 }
         }, 'R$ 89,90/ano — checkout em breve.')
