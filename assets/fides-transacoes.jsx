@@ -489,7 +489,10 @@ function TxAdvFiltersModal({ open, onClose, filters, onApply, categories, accoun
 
 // ─── Componente principal ──────────────────────────────────────
 function Transacoes({ variant, onAdd }) {
-  const { monthTransactions, rangeTransactions, spendByCategory, transactions, categories, selectedMonth, setSelectedMonth, monthLabel, addTransaction, addTransactions, updateTransaction, deleteTransaction, accountsPicker: accounts, cards, resumoMes } = useFides();
+  const { monthTransactions, rangeTransactions, spendByCategory, transactions, categories, selectedMonth, setSelectedMonth, monthLabel, addTransaction, addTransactions, updateTransaction, deleteTransaction, accountsPicker: accounts, cards, resumoMes, rendaBase } = useFides();
+  // 24-A4: "Organizar", "Itens por página", escopo e importar/exportar
+  // ficam recolhidos no botão ⋯ (abre e fecha; não é salvo).
+  const [opcoesAbertas, setOpcoesAbertas] = React.useState(false);
   // ─── Persistencia page-local (TX-06): todos os useState abaixo que compoem
   // o snapshot persistido usam lazy initializer lendo readTxState(), com
   // fallback ao default anterior. NUNCA hidrata/restaura selectedMonth (global).
@@ -620,6 +623,14 @@ function Transacoes({ variant, onAdd }) {
     } else if (filterType === 'pendentes') {
       // "Em aberto" (glossário, Phase 19): só despesas, pendentes ou agendadas.
       result = result.filter(function(t) { return !t.isTransfer && t.val < 0 && (t.status === 'pendente' || t.status === 'agendado'); });
+    } else if (filterType === 'pagas') {
+      // 24-A4: Pagas + Em aberto = Despesas.
+      result = result.filter(function(t) { return !t.isTransfer && t.val < 0 && !(t.status === 'pendente' || t.status === 'agendado'); });
+    } else if (filterType === 'fixas') {
+      // Atalho "Contas fixas": despesas de Compromissos ou marcadas como recorrentes.
+      result = result.filter(function(t) { return !t.isTransfer && t.val < 0 && (!!t.commitmentId || !!t.recur); });
+    } else if (filterType === 'semcat') {
+      result = result.filter(function(t) { return !t.isTransfer && (!t.cat || t.cat === 'outros' || !categories[t.cat]); });
     } else if (filterType === 'movimentacoes') {
       result = result.filter(function(t) { return t.isTransfer; });
     }
@@ -891,9 +902,20 @@ function Transacoes({ variant, onAdd }) {
       receitas: nt.filter(function(t) { return t.val > 0; }).length,
       despesas: nt.filter(function(t) { return t.val < 0; }).length,
       pendentes: nt.filter(function(t) { return t.val < 0 && (t.status === 'pendente' || t.status === 'agendado'); }).length,
+      pagas: nt.filter(function(t) { return t.val < 0 && !(t.status === 'pendente' || t.status === 'agendado'); }).length,
       movimentacoes: baseList.length - nt.length,
     };
   }, [baseList]);
+
+  // 24-A4: atalhos com soma (Contas fixas, Sem categoria).
+  const atalhos = React.useMemo(function() {
+    var nt = baseList.filter(function(t) { return !t.isTransfer; });
+    var fixas = nt.filter(function(t) { return t.val < 0 && (!!t.commitmentId || !!t.recur); });
+    var semcat = nt.filter(function(t) { return !t.cat || t.cat === 'outros' || !categories[t.cat]; });
+    var somaFixas = fixas.reduce(function(s, t) { return s + Math.abs(t.val); }, 0);
+    return { nFixas: fixas.length, somaFixas: somaFixas, nSemcat: semcat.length };
+  }, [baseList, categories]);
+  const pctRendaFixa = (rendaBase > 0 && atalhos.somaFixas > 0) ? Math.round(atalhos.somaFixas / rendaBase * 100) : null;
 
   // 19-05: 2ª linha "Com o previsto do mês" = resumoMes.resultado (o mesmo
   // Resultado do Dashboard); só sem filtro/período, mês não passado e com previsto.
@@ -1042,45 +1064,138 @@ function Transacoes({ variant, onAdd }) {
 
   return (
     <div className="fds-page fds-tx-v2" data-od-id="transacoes">
-      {/* ─── Header: ano + meses + acoes ─── */}
-      <section className="fds-card fds-tx-v2-header" data-od-id="tx-cabecalho">
-        <div className="fds-tx-v2-monthrow">
-          {/* Ano navegável: em janeiro dá para voltar a dezembro do ano anterior. */}
-          <div className="fds-tx-v2-year" role="group" aria-label="Ano selecionado">
-            <button type="button" className="fds-tx-v2-year-btn" aria-label="Ano anterior"
-                    onClick={function() {
-                      var p = selectedMonth.split('-');
-                      setSelectedMonth((parseInt(p[0], 10) - 1) + '-' + p[1]);
-                    }}>
-              <Icon.Left size={13}/>
-            </button>
-            <span>{selectedMonth.split('-')[0]}</span>
-            <button type="button" className="fds-tx-v2-year-btn" aria-label="Próximo ano"
-                    onClick={function() {
-                      var p = selectedMonth.split('-');
-                      setSelectedMonth((parseInt(p[0], 10) + 1) + '-' + p[1]);
-                    }}>
-              <Icon.Right size={13}/>
-            </button>
-          </div>
-          <div className="fds-tx-v2-months" role="tablist" aria-label="Meses">
-            {TX_MONTHS_LBL.map(function(m, i) {
-              var on = i === currentMonthIdx;
-              return (
-                <button key={m} type="button"
-                        role="tab" aria-selected={on}
-                        className={'fds-tx-v2-month' + (on ? ' on' : '')}
-                        onClick={function() {
-                          var yr = selectedMonth.split('-')[0];
-                          setSelectedMonth(yr + '-' + String(i + 1).padStart(2, '0'));
-                        }}>
-                  {m}
-                </button>
-              );
-            })}
-          </div>
-        </div>
+      {/* ─── Analytics cross-month (TX-03) ─── */}
+      {rangeMode && (
+        <section className="fds-card fds-tx-v2-analytics" data-od-id="tx-analytics">
+          <header className="fds-tx-v2-analytics-head">
+            <div>
+              <h3 className="fds-tx-v2-analytics-title">Gasto por categoria</h3>
+              <span className="fds-muted">{lbl.long}</span>
+            </div>
+            <div className="fds-tx-v2-analytics-total">
+              {fmtBRL(monthTotal)}
+            </div>
+          </header>
 
+          {spendByCategory.length > 0 ? (
+            <div className="fds-tx-v2-analytics-body">
+              <div className="fds-donut-wrap">
+                <Donut data={spendByCategory} size={160} thickness={20} onActiveSlice={setActiveSlice}/>
+                <div className="fds-donut-center">
+                  {activeSlice ? <>
+                    <div className="fds-donut-label">{activeSlice.label}</div>
+                    <div className="fds-donut-value">{fmtBRL(activeSlice.val, { compact: true })}</div>
+                    <div className="fds-donut-label">{Math.round((activeSlice.val / monthTotal) * 100)}%</div>
+                  </> : <>
+                    <div className="fds-donut-label">Total</div>
+                    <div className="fds-donut-value">{fmtBRL(monthTotal, { compact: true })}</div>
+                  </>}
+                </div>
+              </div>
+              <div className="fds-tx-v2-analytics-chart">
+                {/* CategoryChart faz slice(0,7) e desenha rotulo + R$ + % por
+                    barra — e a legenda visual (top-7 do mes), compartilhando as
+                    cores do Donut (tint). Sem lista textual extra: a quebra por
+                    categoria termina no top-7, sem duplicacao nem categorias
+                    sem barra (UX-04, G4). */}
+                <CategoryChart data={spendByCategory} height={220}/>
+              </div>
+            </div>
+          ) : (
+            <p className="fds-muted">Nenhuma despesa em {lbl.long}.</p>
+          )}
+        </section>
+      )}
+
+      {/* ─── Filtros (chips + busca + adv) ─── */}
+      <section className="fds-card fds-tx-v2-filters" data-od-id="tx-filtros">
+        <div className="fds-tx-v2-chips">
+          {[
+            { k: 'todas',     l: 'Todas',     c: chipCounts.todas },
+            { k: 'receitas',  l: 'Receitas',  c: chipCounts.receitas },
+            { k: 'despesas',  l: 'Despesas',  c: chipCounts.despesas },
+            { k: 'pendentes', l: 'Em aberto', c: chipCounts.pendentes },
+            { k: 'pagas',     l: 'Pagas',     c: chipCounts.pagas },
+          ].concat(chipCounts.movimentacoes > 0 || filterType === 'movimentacoes'
+            ? [{ k: 'movimentacoes', l: 'Movimentações', c: chipCounts.movimentacoes }] : []
+          ).map(function(f) {
+            var on = filterType === f.k;
+            return (
+              <button key={f.k} type="button"
+                      className={'fds-chip' + (on ? ' on' : '')}
+                      onClick={function() { setFilterType(f.k); }}>
+                {f.l}
+                <span className="fds-chip-count">{f.c}</span>
+              </button>
+            );
+          })}
+          {chipCounts.movimentacoes > 0 && (
+            <Dica titulo="Movimentações">
+              Dinheiro que mudou de lugar entre suas contas, inclusive pagamento de fatura. Não conta como receita nem despesa.
+            </Dica>
+          )}
+          {safeCards.length > 0 && (
+            <button type="button"
+                    className={'fds-chip' + (allCardsActive ? ' on' : '')}
+                    aria-pressed={allCardsActive}
+                    onClick={toggleCardChip}>
+              <Icon.Card size={13}/> Cartão
+            </button>
+          )}
+          <span className="fds-chip-sep" aria-hidden="true"/>
+          <button type="button"
+                  className={'fds-chip fds-tx-v2-chip-adv' + (advCount > 0 ? ' on' : '')}
+                  onClick={function() { setAdvFilterOpen(true); }}>
+            <Icon.Filter size={13}/> Filtros avançados
+            {advCount > 0 && <span className="fds-chip-count">{advCount}</span>}
+          </button>
+          <button type="button"
+                  className={'fds-chip fds-tx-v2-chip-mais' + (opcoesAbertas ? ' on' : '')}
+                  aria-expanded={opcoesAbertas}
+                  aria-label="Mais opções: organizar, itens por página, período, importar e exportar"
+                  onClick={function() { setOpcoesAbertas(function(v) { return !v; }); }}>
+            ⋯
+          </button>
+        </div>
+        <div className="fds-tx-v2-atalhos" role="group" aria-label="Atalhos">
+          {atalhos.nFixas > 0 && (
+            <button type="button" className={'fds-chip fds-tx-v2-atalho' + (filterType === 'fixas' ? ' on' : '')}
+                    onClick={function() { setFilterType(filterType === 'fixas' ? 'todas' : 'fixas'); }}>
+              📌 Contas fixas · {fmtBRL(atalhos.somaFixas)}{pctRendaFixa != null ? ' · ' + pctRendaFixa + '% da renda fixa' : ''}
+            </button>
+          )}
+          <button type="button" className={'fds-chip fds-tx-v2-atalho' + (filterType === 'despesas' && sortBy === 'valor' && sortOrder === 'desc' ? ' on' : '')}
+                  onClick={function() { setFilterType('despesas'); setSortBy('valor'); setSortOrder('desc'); }}>
+            ↓ Maiores despesas
+          </button>
+          {atalhos.nSemcat > 0 && (
+            <button type="button" className={'fds-chip fds-tx-v2-atalho' + (filterType === 'semcat' ? ' on' : '')}
+                    onClick={function() { setFilterType(filterType === 'semcat' ? 'todas' : 'semcat'); }}>
+              ? Sem categoria · {atalhos.nSemcat}
+            </button>
+          )}
+        </div>
+        {composicaoTxt && <div className="fds-tx-v2-composicao">{composicaoTxt}</div>}
+
+        <div className="fds-tx-v2-search">
+          <Icon.Search size={14} style={{ opacity: 0.5 }}/>
+          <input className="fds-tx-v2-search-input"
+                 placeholder="Buscar descrição, valor, categoria…"
+                 value={search}
+                 onChange={function(e) { setSearch(e.target.value); }}/>
+          {search && (
+            <button type="button" className="fds-tx-v2-search-clear"
+                    aria-label="Limpar busca"
+                    onClick={function() { setSearch(''); }}>
+              <Icon.X size={13}/>
+            </button>
+          )}
+        </div>
+      </section>
+
+      {opcoesAbertas && (<>
+      {/* ─── Opções (24-A4: recolhidas no ⋯) ─── */}
+      <section className="fds-card fds-tx-v2-header" data-od-id="tx-cabecalho">
         <div className="fds-tx-v2-actions">
           <button type="button" className="fds-btn-ghost fds-tx-v2-action"
                   onPointerUp={function() { handleImport('csv'); }}>
@@ -1165,49 +1280,6 @@ function Transacoes({ variant, onAdd }) {
         )}
       </section>
 
-      {/* ─── Analytics cross-month (TX-03) ─── */}
-      {rangeMode && (
-        <section className="fds-card fds-tx-v2-analytics" data-od-id="tx-analytics">
-          <header className="fds-tx-v2-analytics-head">
-            <div>
-              <h3 className="fds-tx-v2-analytics-title">Gasto por categoria</h3>
-              <span className="fds-muted">{lbl.long}</span>
-            </div>
-            <div className="fds-tx-v2-analytics-total">
-              {fmtBRL(monthTotal)}
-            </div>
-          </header>
-
-          {spendByCategory.length > 0 ? (
-            <div className="fds-tx-v2-analytics-body">
-              <div className="fds-donut-wrap">
-                <Donut data={spendByCategory} size={160} thickness={20} onActiveSlice={setActiveSlice}/>
-                <div className="fds-donut-center">
-                  {activeSlice ? <>
-                    <div className="fds-donut-label">{activeSlice.label}</div>
-                    <div className="fds-donut-value">{fmtBRL(activeSlice.val, { compact: true })}</div>
-                    <div className="fds-donut-label">{Math.round((activeSlice.val / monthTotal) * 100)}%</div>
-                  </> : <>
-                    <div className="fds-donut-label">Total</div>
-                    <div className="fds-donut-value">{fmtBRL(monthTotal, { compact: true })}</div>
-                  </>}
-                </div>
-              </div>
-              <div className="fds-tx-v2-analytics-chart">
-                {/* CategoryChart faz slice(0,7) e desenha rotulo + R$ + % por
-                    barra — e a legenda visual (top-7 do mes), compartilhando as
-                    cores do Donut (tint). Sem lista textual extra: a quebra por
-                    categoria termina no top-7, sem duplicacao nem categorias
-                    sem barra (UX-04, G4). */}
-                <CategoryChart data={spendByCategory} height={220}/>
-              </div>
-            </div>
-          ) : (
-            <p className="fds-muted">Nenhuma despesa em {lbl.long}.</p>
-          )}
-        </section>
-      )}
-
       {/* ─── Organizacao (sort pills) ─── */}
       <section className="fds-card fds-tx-v2-sort" data-od-id="tx-organizar">
         <span className="fds-tx-v2-sort-label">Organizar por</span>
@@ -1246,65 +1318,7 @@ function Transacoes({ variant, onAdd }) {
         </div>
       </section>
 
-      {/* ─── Filtros (chips + busca + adv) ─── */}
-      <section className="fds-card fds-tx-v2-filters" data-od-id="tx-filtros">
-        <div className="fds-tx-v2-chips">
-          {[
-            { k: 'todas',     l: 'Todas',     c: chipCounts.todas },
-            { k: 'receitas',  l: 'Receitas',  c: chipCounts.receitas },
-            { k: 'despesas',  l: 'Despesas',  c: chipCounts.despesas },
-            { k: 'pendentes', l: 'Em aberto', c: chipCounts.pendentes },
-          ].concat(chipCounts.movimentacoes > 0 || filterType === 'movimentacoes'
-            ? [{ k: 'movimentacoes', l: 'Movimentações', c: chipCounts.movimentacoes }] : []
-          ).map(function(f) {
-            var on = filterType === f.k;
-            return (
-              <button key={f.k} type="button"
-                      className={'fds-chip' + (on ? ' on' : '')}
-                      onClick={function() { setFilterType(f.k); }}>
-                {f.l}
-                <span className="fds-chip-count">{f.c}</span>
-              </button>
-            );
-          })}
-          {chipCounts.movimentacoes > 0 && (
-            <Dica titulo="Movimentações">
-              Dinheiro que mudou de lugar entre suas contas, inclusive pagamento de fatura. Não conta como receita nem despesa.
-            </Dica>
-          )}
-          {safeCards.length > 0 && (
-            <button type="button"
-                    className={'fds-chip' + (allCardsActive ? ' on' : '')}
-                    aria-pressed={allCardsActive}
-                    onClick={toggleCardChip}>
-              <Icon.Card size={13}/> Cartão
-            </button>
-          )}
-          <span className="fds-chip-sep" aria-hidden="true"/>
-          <button type="button"
-                  className={'fds-chip fds-tx-v2-chip-adv' + (advCount > 0 ? ' on' : '')}
-                  onClick={function() { setAdvFilterOpen(true); }}>
-            <Icon.Filter size={13}/> Filtros avançados
-            {advCount > 0 && <span className="fds-chip-count">{advCount}</span>}
-          </button>
-        </div>
-        {composicaoTxt && <div className="fds-tx-v2-composicao">{composicaoTxt}</div>}
-
-        <div className="fds-tx-v2-search">
-          <Icon.Search size={14} style={{ opacity: 0.5 }}/>
-          <input className="fds-tx-v2-search-input"
-                 placeholder="Buscar descrição, valor, categoria…"
-                 value={search}
-                 onChange={function(e) { setSearch(e.target.value); }}/>
-          {search && (
-            <button type="button" className="fds-tx-v2-search-clear"
-                    aria-label="Limpar busca"
-                    onClick={function() { setSearch(''); }}>
-              <Icon.X size={13}/>
-            </button>
-          )}
-        </div>
-      </section>
+      </>)}
 
       {/* ─── Lista ─── */}
       {sorted.length === 0 ? (
@@ -1385,7 +1399,7 @@ function Transacoes({ variant, onAdd }) {
                     {temFiltro
                       ? 'Soma dos lançamentos que aparecem na lista com o filtro ou a busca de agora. Movimentações entre contas ficam de fora.'
                       : (mostraPrevisto
-                          ? 'Resultado dos lançamentos: receitas menos despesas que já estão na lista, pagas ou em aberto, sem movimentações entre contas. Com o previsto do mês: soma também o que ainda vai entrar ou sair e não foi lançado, como salários e extras de Perfil › Minha renda, receitas recorrentes e contas fixas de Compromissos. É o mesmo Resultado do Dashboard. O ≈ indica valor previsto.'
+                          ? 'Resultado dos lançamentos: receitas menos despesas que já estão na lista, pagas ou em aberto, sem movimentações entre contas. Com o previsto do mês: soma também o que ainda vai entrar ou sair e não foi lançado, como salários e extras de Perfil › Minha renda, receitas recorrentes e contas fixas de Compromissos. É o mesmo Resultado do Dashboard.'
                           : 'Receitas menos despesas que já estão na lista, pagas ou em aberto. Movimentações entre contas (inclusive pagamento de fatura) ficam de fora.')}
                   </Dica>
                 </span>
@@ -1397,7 +1411,7 @@ function Transacoes({ variant, onAdd }) {
                 <span className="fds-tx-v2-res-row is-prev">
                   <span className="fds-tx-v2-res-lbl">Com o previsto do mês:</span>
                   <strong className="fds-tx-v2-res-val" style={{ color: resumoMes.resultado >= 0 ? 'var(--ok)' : 'var(--bad)' }}>
-                    ≈ {window.FidesCalc.fmtSinal(resumoMes.resultado)}
+                    {window.FidesCalc.fmtSinal(resumoMes.resultado)}
                   </strong>
                 </span>
               )}

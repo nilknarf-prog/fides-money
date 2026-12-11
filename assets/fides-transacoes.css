@@ -1242,3 +1242,20 @@
   .fds-tx-v2-bulk-clear { margin-left: auto; order: -1; }
   .fds-tx-v2-list:has(.fds-tx-v2-bulk) { padding-bottom: 150px; }
 }
+
+/* ─── 24-A4: Transações limpas ─── */
+.fds-tx-v2-atalhos { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.fds-tx-v2-atalho { font-weight: 500; }
+.fds-tx-v2-chip-mais { min-width: 40px; justify-content: center; font-weight: 700; letter-spacing: 0.05em; }
+@media (max-width: 768px) {
+  .stu-hero-tx { padding: 14px 16px 12px !important; }
+  .stu-hero-tx .stu-hero-headline { font-size: 20px !important; }
+  /* Chips e atalhos numa faixa que rola de lado, para a lista aparecer logo. */
+  .fds-tx-v2-chips, .fds-tx-v2-atalhos { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+  .fds-tx-v2-chips::-webkit-scrollbar, .fds-tx-v2-atalhos::-webkit-scrollbar { display: none; }
+  .fds-tx-v2-chips > *, .fds-tx-v2-atalhos > * { flex: 0 0 auto; white-space: nowrap; }
+}
+@media (max-width: 768px) {
+  /* O ⋯ fica sempre à vista na ponta da faixa de chips. */
+  .fds-tx-v2-chips .fds-tx-v2-chip-mais { position: sticky; right: 0; box-shadow: -10px 0 10px -2px var(--card, #fff); }
+}

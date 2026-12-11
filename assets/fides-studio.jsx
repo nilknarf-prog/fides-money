@@ -183,26 +183,14 @@ function TransacoesStudio({ onAdd }) {
         eyebrow={<><Icon.Receipt size={11}/> movimento · {lbl.long.toLowerCase()}</>}
         headline={empty
           ? `Nenhum lançamento em ${lbl.long.split(' de ')[0]}.`
-          : <>{monthTransactions.length} lançamentos em {lbl.long.split(' de ')[0]}
-              {prevMonthTransactions.length > 0 && (
-                <>, <span className="stu-pos">{Math.abs(delta)} {delta >= 0 ? 'acima' : 'abaixo'}</span>{' '}
-                de {prevLbl.long.split(' de ')[0]}</>
-              )}.</>
+          : <>{monthTransactions.length} lançamentos em {lbl.long.split(' de ')[0]}.</>
         }
-        headlineStyle={{ fontSize: 32, maxWidth: 820 }}
+        headlineStyle={{ fontSize: 24, maxWidth: 820 }}
         lede={empty
-          ? <>Adicione uma transação clicando em <strong>Lançar transação</strong> ou troque o mês no topo da página.</>
-          : <>Foram <strong className="stu-num">{rec} receitas</strong> e <strong className="stu-num">{des} despesas</strong>.
-              {maior.val !== 0 && <> A maior despesa do mês foi <strong className="stu-num">{maior.desc}</strong>{maiorCat ? ` (${maiorCat})` : ''},{' '}
-              <em>{fmtBRL(Math.abs(maior.val))}</em>.</>}
-              {nAberto > 0 && <> {nAberto} {nAberto === 1 ? 'despesa em aberto, somando' : 'despesas em aberto, somando'}{' '}
-              <strong className="stu-num">{fmtBRL(R.emAberto)}</strong>
-              {nAbertoCartao === nAberto
-                ? (nAberto === 1 ? ', na fatura do cartão' : ', todas na fatura do cartão')
-                : (nAbertoCartao > 0 ? ` (${nAbertoCartao} na fatura + ${nAberto - nAbertoCartao} ${nAberto - nAbertoCartao === 1 ? 'outra' : 'outras'})` : '')}.</>}
-              {R.aReceber > 0 && <> E {fmtBRL(R.aReceber)} a receber.</>}</>
-        }
-        style={{ paddingBottom: 22 }}
+          ? <>Toque em <strong>+</strong> para lançar ou troque o mês no topo.</>
+          : null}
+        className="stu-hero-tx"
+        style={{ paddingBottom: 16 }}
       />
 
       {/* Chapter mark + table — ou empty state se mês vazio */}
@@ -221,9 +209,6 @@ function TransacoesStudio({ onAdd }) {
         </div>
       ) : (
         <>
-          <ChapterMark roman="I" title="Todos os lançamentos"
-                       caption="Filtre, busque e edite em massa · clique numa linha para ver detalhes"
-                       action={<button className="stu-link" onClick={onAdd}><Icon.Plus size={12}/> Lançar transação</button>}/>
           <div className="orc-tx-wrap">
             <Transacoes variant="v3" onAdd={onAdd}/>
           </div>
