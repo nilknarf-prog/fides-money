@@ -936,6 +936,81 @@ function DicaRenda({ onIr, onDispensar }) {
   );
 }
 
+// ─── Primeiros passos (PR-C) ──────────────────────────────────────
+// Card com 3 passos que se marcam sozinhos pelos dados: conta, renda e
+// contas fixas. "Ocultar" esconde de vez; ao completar os 3 mostra
+// "Tudo pronto" uma vez (só para quem viu a lista incompleta). Estado por
+// usuário no aparelho (fides:<uid>:onb:checklist), sem banco. Porta de
+// entrada do tour futuro (data-tour="checklist-inicio").
+function usePrimeirosPassos() {
+  const { userId, accounts, temRendaPrevista, commitments, commitmentsReady } = useFides();
+  const chave = `fides:${userId || 'anon'}:onb:checklist`;
+  const ler = React.useCallback(() => { try { return localStorage.getItem(chave) || ''; } catch (_) { return ''; } }, [chave]);
+  const [estado, setEstado] = React.useState(ler);
+  React.useEffect(() => { setEstado(ler()); }, [ler]);
+  const gravar = React.useCallback((v) => { try { localStorage.setItem(chave, v); } catch (_) {} }, [chave]);
+  const mesHoje = hojeLocalISO().slice(0, 7);
+  const passos = [
+    { id: 'conta', feito: (accounts || []).length > 0 },
+    { id: 'renda', feito: !!temRendaPrevista },
+    { id: 'fixas', feito: (commitments || []).some(c => c.kind === 'conta' && !c.paused && (!c.endMonth || c.endMonth >= mesHoje)) },
+  ];
+  const feitos = passos.filter(x => x.feito).length;
+  const completo = feitos === passos.length;
+  const pronto = !!commitmentsReady;
+  // Grava em efeito (não durante o render): quem já tinha tudo pronto nunca
+  // vê o card; quem viu incompleto vê "Tudo pronto" uma vez.
+  React.useEffect(() => {
+    if (!pronto) return;
+    if (!completo && !estado) { gravar('visto'); setEstado('visto'); }
+    else if (completo && !estado) { gravar('concluido'); setEstado('concluido'); }
+    else if (completo && estado === 'visto') gravar('concluido');
+  }, [pronto, completo, estado, gravar]);
+  const ocultar = React.useCallback(() => { gravar('oculto'); setEstado('oculto'); }, [gravar]);
+  const visivel = pronto && estado !== 'oculto' && estado !== 'concluido' && (!completo || estado === 'visto');
+  return { visivel, completo, feitos, passos, ocultar };
+}
+
+function PrimeirosPassos({ pp, onNav, onIrRenda }) {
+  if (!pp.visivel) return null;
+  if (pp.completo) return (
+    <div className="stu-card pp-card pp-pronto" data-tour="checklist-inicio">
+      <span className="pp-dot pp-feito"><Icon.Check size={13}/></span>
+      <p><strong>Tudo pronto.</strong> Agora o Fides já consegue prever o seu mês.</p>
+      <button type="button" className="stu-link" onClick={pp.ocultar}>Fechar</button>
+    </div>
+  );
+  const P = {
+    conta: { t: 'Adicione sua conta', l: 'O banco ou carteira onde seu dinheiro fica.', b: 'Adicionar conta', ir: () => onNav?.('contas') },
+    renda: { t: 'Informe sua renda', l: 'Seu salário e o dia em que cai. Com isso o Fides prevê o seu mês.', b: 'Informar minha renda', ir: onIrRenda },
+    fixas: { t: 'Cadastre suas contas fixas', l: 'Luz, internet, aluguel… em Compromissos.', b: 'Cadastrar contas fixas', ir: () => onNav?.('compromissos') },
+  };
+  const atual = pp.passos.find(x => !x.feito);
+  return (
+    <div className="stu-card pp-card" data-tour="checklist-inicio">
+      <div className="pp-head">
+        <strong>Primeiros passos</strong>
+        <span className="pp-meta">{pp.feitos} de {pp.passos.length} · <button type="button" className="stu-link" onClick={pp.ocultar}>Ocultar</button></span>
+      </div>
+      {pp.passos.map((x, i) => {
+        const d = P[x.id];
+        const eAtual = atual && atual.id === x.id;
+        return (
+          <div key={x.id} className={'pp-passo' + (x.feito ? ' is-feito' : '')}>
+            <span className={'pp-dot' + (x.feito ? ' pp-feito' : eAtual ? ' pp-atual' : '')}>{x.feito ? <Icon.Check size={13}/> : i + 1}</span>
+            <div className="pp-corpo">
+              <span className="pp-t">{d.t}</span>
+              {!x.feito && <span className="pp-l">{d.l}</span>}
+              {eAtual && <button type="button" className="fds-btn-primary pp-btn" onClick={d.ir}>{d.b}</button>}
+            </div>
+            {!x.feito && !eAtual && <button type="button" className="stu-link pp-ir" onClick={d.ir} aria-label={d.b}>Ir</button>}
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
 function DashboardStudio({ onAdd, onNav }) {
   const { transactions, accounts, cards, goals, monthTransactions, prevMonthTransactions, virtualRecurringRevenue, resumoMes, resumoDoMes, faturasDoCartaoCompleto, categories, spendByCategory, budgetGroups, openCategoryModal, selectedMonth, monthLabel, prevMonth, isEmpty, saldoLivre, saldoReserva, saldoInvestido,
           previsao, temRendaPrevista, linkCommitmentPayment, rendaBase } = useFides();
@@ -944,6 +1019,11 @@ function DashboardStudio({ onAdd, onNav }) {
   // Descoberta de Minha renda (PR-A): hook antes dos returns (Rules of Hooks).
   const dicaRenda = useDicaRenda();
   const irRenda = () => onNav?.('perfil', { foco: 'minha-renda' });
+  // PR-C: card Primeiros passos; enquanto aparece, a dica de renda não
+  // aparece (uma dica de renda por tela).
+  const pp = usePrimeirosPassos();
+  const mostrarDicaRenda = dicaRenda.mostrar && !pp.visivel;
+  const ppCard = <PrimeirosPassos pp={pp} onNav={onNav} onIrRenda={irRenda}/>;
 
   // Rules of Hooks: todos os hooks ANTES de qualquer retorno antecipado
   // (isEmpty / empty). Antes ficavam depois do `if (isEmpty) return`, e a
@@ -1073,6 +1153,7 @@ function DashboardStudio({ onAdd, onNav }) {
   // ── Empty state: mês sem lançamentos ──────────────────────────
   if (empty && !temPrevistoNoMes && !passado && R.tempo === 'futuro') return (
     <div className="fds-page stu-page">
+      {ppCard}
       <div className="fds-empty-state">
         <div className="fds-empty-state-icon">📋</div>
         <h2 className="fds-empty-state-title">Sem renda prevista para {nomeCurto}</h2>
@@ -1087,6 +1168,7 @@ function DashboardStudio({ onAdd, onNav }) {
   );
   if (empty && !temPrevistoNoMes) return (
     <div className="fds-page stu-page">
+      {ppCard}
       <div className="fds-empty-state">
         <div className="fds-empty-state-icon">📋</div>
         <h2 className="fds-empty-state-title">
@@ -1098,13 +1180,14 @@ function DashboardStudio({ onAdd, onNav }) {
         <button className="fds-empty-state-btn" onClick={onAdd}>
           + Adicionar lançamento
         </button>
-        {dicaRenda.mostrar && !passado && <DicaRenda onIr={irRenda} onDispensar={dicaRenda.dispensar}/>}
+        {mostrarDicaRenda && !passado && <DicaRenda onIr={irRenda} onDispensar={dicaRenda.dispensar}/>}
       </div>
     </div>
   );
 
   return (
     <div className="fds-page stu-page">
+      {ppCard}
       {/* ─── Editorial hero — via EditorialHero ─── */}
       {/* mês vazio só chega aqui quando há previsão (F2-b) */}
       <EditorialHero
@@ -1217,7 +1300,7 @@ function DashboardStudio({ onAdd, onNav }) {
               </p>
             </div>
           ));
-          if (dicaRenda.mostrar && !passado) blocos.push(
+          if (mostrarDicaRenda && !passado) blocos.push(
             <DicaRenda key="renda" onIr={irRenda} onDispensar={dicaRenda.dispensar}/>
           );
           return blocos.length ? <>{blocos}</> : null;

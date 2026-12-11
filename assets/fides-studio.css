@@ -892,3 +892,23 @@
 .dica-renda-btn { min-height: 44px; padding: 0 14px; }
 .dica-renda-acoes .stu-link { min-height: 44px; }
 .fds-empty-state .dica-renda { margin-top: 20px; max-width: 420px; margin-left: auto; margin-right: auto; }
+
+/* Primeiros passos (PR-C) */
+.pp-card { padding: 14px 16px; margin-bottom: 14px; text-align: left; }
+.pp-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: 15px; }
+.pp-meta { font-size: 12.5px; color: var(--ink-3); white-space: nowrap; }
+.pp-meta .stu-link { min-height: 32px; }
+.pp-passo { display: flex; gap: 10px; align-items: flex-start; padding: 10px 0; border-bottom: 1px solid var(--line, #EEF0EA); }
+.pp-passo:last-child { border-bottom: 0; }
+.pp-dot { flex: none; width: 24px; height: 24px; border-radius: 50%; border: 2px solid var(--line-2, #C9CFC2); display: inline-flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 800; color: var(--ink-3); }
+.pp-dot.pp-atual { border-color: var(--accent, #2D5A3D); color: var(--accent, #2D5A3D); }
+.pp-dot.pp-feito { background: var(--accent, #2D5A3D); border-color: var(--accent, #2D5A3D); color: #fff; }
+.pp-corpo { flex: 1; display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.pp-t { font-size: 14px; font-weight: 700; color: var(--ink); }
+.is-feito .pp-t { font-weight: 500; color: var(--ink-3); text-decoration: line-through; }
+.pp-l { font-size: 12.5px; line-height: 1.45; color: var(--ink-3); }
+.pp-btn { align-self: flex-start; margin-top: 8px; min-height: 44px; padding: 0 14px; }
+.pp-ir { min-height: 44px; }
+.pp-pronto { display: flex; align-items: center; gap: 10px; }
+.pp-pronto p { flex: 1; margin: 0; font-size: 13.5px; }
+.fds-empty-state ~ .pp-card, .fds-page > .pp-card { max-width: 100%; }
