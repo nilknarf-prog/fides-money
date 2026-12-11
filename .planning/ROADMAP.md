@@ -570,8 +570,8 @@ Plans:
 - [x] 24-A3 (parte 1) — Visão geral: destaque "Previsão: você termina <mês> com R$ X livres" + ⓘ, conta completa recolhida em "Ver a conta", sem "≈", 3 números (Receitas · Despesas · Em aberto), sem romanos; abas do gráfico numa linha no celular — PR #35 mergeado (antecipada pelo dono antes da A2, 11/12)
 - [x] 24-A3 (parte 2) — linhas "Fatura <cartão> vence dd/mm" e "Próximo compromisso" abaixo do topo (mesma lista do sininho), tocam e abrem Compromissos — PR #36 mergeado
 - [x] 19-04 (A2) — barra de baixo no celular (Início · Transações · + · Compromissos · Mais, com nomes) e folha "Mais" (Planejamento, Contas, Metas, Perfil, Minha renda, Sair); lateral com nomes no computador; Família fora; topo do celular só com mês e sininho; selo "Edição · semana · №" fora; botão do assistente pulsa 2 vezes e para; texto "IA ilimitada" corrigido — PR #37 mergeado
-- [~] 24-A4a — Transações: um seletor de mês só (o do topo); chips Todas · Receitas · Despesas · Em aberto · Pagas; atalhos Contas fixas (soma e % da renda fixa), Maiores despesas, Sem categoria; Organizar, Itens por página, Escopo e Importar/Exportar no ⋯; topo compacto; sem "≈" no "Com o previsto do mês" — em PR
-- [ ] 24-A4b Planejamento com resumo enxuto
+- [x] 24-A4a — Transações: um seletor de mês só (o do topo); chips Todas · Receitas · Despesas · Em aberto · Pagas; atalhos Contas fixas (soma e % da renda fixa), Maiores despesas, Sem categoria; Organizar, Itens por página, Escopo e Importar/Exportar no ⋯; topo compacto; sem "≈" no "Com o previsto do mês" — PR #38 mergeado
+- [~] 24-A4b — Planejamento: sem o 2º seletor de mês; explicação do resumo recolhida em "Ver a conta"; card da regra 50·30·20 começa recolhido — em PR
 - [ ] 24-B1 logos reais dos bancos (20, diretório do Open Finance) · Phase 20 (C1) limites pela mediana · Phase 21 (C2) relatórios · 24-C3 vazamentos · 24-B2 ícones e cores · 24-C4 por dia até o salário · 24-C5 assistente (trocar categoria, desfazer) · Phase 22 (D1) configurações · 24-D2 instalar app
 
 ### Backlog — pedidos do dono para depois

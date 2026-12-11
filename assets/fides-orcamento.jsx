@@ -72,15 +72,7 @@
           React.createElement('span', { className: 'lbl-short' }, 'Copiar')
         )
       ),
-      React.createElement('div', { className: 'pln-month' },
-        React.createElement('button', {
-          className: 'pln-month-nav', onClick: props.onPrev, title: 'Mes anterior'
-        }, React.createElement(window.Icon.Left, { size: 16 })),
-        React.createElement('span', { className: 'pln-month-lbl' }, props.lbl.long),
-        React.createElement('button', {
-          className: 'pln-month-nav', onClick: props.onNext, title: 'Proximo mes'
-        }, React.createElement(window.Icon.Right, { size: 16 }))
-      ),
+      // 24-A4b: o mês se troca só no topo do app (um seletor de mês só).
       React.createElement('label', {
         className: 'pln-toggle',
         onClick: function (e) { e.preventDefault(); props.onToggleIncPend(); }
@@ -124,6 +116,8 @@
       return s + (g.cats || []).filter(function (c) { return c.limit > 0 || c.spent > 0; }).length;
     }, 0);
 
+    var stConta = React.useState(false);
+    var verConta = stConta[0]; var setVerConta = stConta[1];
     return React.createElement('div', { className: 'pln-resumo' },
       React.createElement('div', { className: 'pln-resumo-head' },
         React.createElement('span', { className: 'pln-resumo-title' }, '📊 Resumo do mês'),
@@ -150,7 +144,14 @@
           }, fmtVal(Math.abs(sobra)))
         )
       ),
-      React.createElement('p', { className: 'pln-resumo-decomp' },
+      // 24-A4b: a explicação fica recolhida em "Ver a conta".
+      React.createElement('button', {
+        type: 'button', className: 'stu-verconta pln-resumo-verconta',
+        'aria-expanded': verConta,
+        onClick: function () { setVerConta(function (v) { return !v; }); }
+      }, verConta ? 'Esconder a conta' : 'Ver a conta',
+        React.createElement('span', { className: 'stu-verconta-seta', 'aria-hidden': 'true' }, verConta ? '▴' : '▾')),
+      !verConta ? null : React.createElement('p', { className: 'pln-resumo-decomp' },
         nComLimite > 0
           ? 'Nas ' + nComLimite + (nComLimite === 1 ? ' categoria' : ' categorias') + ' com limite você gastou '
             + fmtVal(gastoComLimite) + ' de ' + fmtVal(totals.planned || 0) + '. '
@@ -872,8 +873,9 @@
   // ─── Rule info card (Lote 4B) ─────────────────────────────
   function RuleInfoCard() {
     var stCollapsed = React.useState(function () {
-      try { return localStorage.getItem('fides:collapsed_503020_card') === '1'; }
-      catch (_) { return false; }
+      // 24-A4b: começa recolhido; só abre se a pessoa abriu antes.
+      try { return localStorage.getItem('fides:collapsed_503020_card') !== '0'; }
+      catch (_) { return true; }
     });
     var collapsed = stCollapsed[0];
     var setCollapsed = stCollapsed[1];
