@@ -188,8 +188,10 @@ function FidesAssistant() {
     const pendentes = resumoMes ? resumoMes.emAberto : monthTransactions.filter(t => !t.isTransfer && t.val < 0 && (t.status === 'pendente' || t.status === 'agendado')).reduce((s,t) => s + Math.abs(t.val), 0);
     const top3 = (spendByCategory || []).slice(0, 3).map(c => `${c.label} ${fmtBRL(c.val)}`).join(', ');
     // % da renda (mesma unidade da meta) + limite só nas categorias com limite (D3).
+    // F2-c (D14): mesma base das telas (renda base de Minha renda, se houver).
+    const baseOrc = fs.rendaBase != null ? fs.rendaBase : receitas;
     const orcStatus = (budgetGroups || []).map(g => {
-      const daRenda = receitas > 0 ? `${Math.round((g.spent / receitas) * 100)}% da renda (meta ${Math.round((g.target || 0) * 100)}%)` : 'sem receitas no mês para calcular % da renda';
+      const daRenda = baseOrc > 0 ? `${Math.round((g.spent / baseOrc) * 100)}% da renda (meta ${Math.round((g.target || 0) * 100)}%)` : 'sem receitas no mês para calcular % da renda';
       const lim = g.limit != null
         ? `; ${fmtBRL(g.spentLimited || 0)} de ${fmtBRL(g.limit)} nas categorias com limite${g.spentUnlimited > 0.005 ? `, ${fmtBRL(g.spentUnlimited)} sem limite` : ''}`
         : '; sem limite definido';
@@ -218,7 +220,10 @@ function FidesAssistant() {
           : `Base de essenciais por mês usada no app: ${fmtBRL(b.valor)} (média de ${meses}).`;
       })(),
       `Receitas do mês: ${fmtBRL(receitas)}. Despesas: ${fmtBRL(despesas)}. Em aberto (despesas pendentes ou agendadas): ${fmtBRL(pendentes)}.`
-        + (resumoMes ? ` Resultado do mês (receitas − despesas): ${fmtBRL(resumoMes.resultado)}.` + (resumoMes.saldoPrevisto != null ? ` Saldo previsto no fim do mês: ${fmtBRL(resumoMes.saldoPrevisto)}.` : '') : ''),
+        + (resumoMes ? ` Resultado do mês (receitas − despesas): ${fmtBRL(resumoMes.resultado)}.` + (resumoMes.saldoPrevisto != null ? ` Saldo previsto no fim do mês: ${fmtBRL(resumoMes.saldoPrevisto)}.` : '')
+          + (resumoMes.separado ? ` Separado para as contas de 1 a ${resumoMes.separado.ateDia} do mês seguinte: ${fmtBRL(resumoMes.separado.valor)}.` : '')
+          + (resumoMes.livrePrevisto != null ? ` Livre previsto (saldo previsto − separado): ${fmtBRL(resumoMes.livrePrevisto)}.` : '') : '')
+        + (fs.rendaBase != null ? ` Renda base do mês (salários de Minha renda, sem extras): ${fmtBRL(fs.rendaBase)}.` : ''),
       `Top gastos por categoria: ${top3 || 'nenhum gasto categorizado ainda'}.`,
       `Status do Planejamento (50·30·20): ${orcStatus || 'sem limites definidos'}.`,
       `Metas em curso: ${metasInfo}.`,
@@ -299,6 +304,9 @@ function FidesAssistant() {
           ...(resumoMes ? {
             resultado: resumoMes.resultado,
             ...(resumoMes.saldoPrevisto != null ? { saldo_previsto: resumoMes.saldoPrevisto } : {}),
+            ...(resumoMes.saldoPrevisto != null ? { separado_contas_mes_seguinte: resumoMes.separado ? resumoMes.separado.valor : 0 } : {}),
+            ...(resumoMes.livrePrevisto != null ? { livre_previsto: resumoMes.livrePrevisto } : {}),
+            ...(fs.rendaBase != null ? { renda_base_mes: fs.rendaBase } : {}),
           } : {}),
         },
       };

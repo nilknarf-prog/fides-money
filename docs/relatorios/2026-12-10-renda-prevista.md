@@ -35,3 +35,10 @@
 - Testes: os 13 critérios do plano com a fixture fictícia, mais fatura de cartão e duas regressões vindas da revisão; navegador sem erros.
 - Revisão de código (typescript-reviewer): aprovado com ressalvas; corrigidas antes do PR (match "Ligar?" antes do aviso de atraso, salário adiantado ainda separa, data do mock no Separado, renda pausada não desliga a receita virtual, dia 31 em fevereiro, mês vazio pela competência, dia nulo).
 - Simplificação: o aviso de salário atrasado leva a Compromissos, em vez dos botões "mudar a data / não veio".
+
+## F2-c entregue (10/12, noite)
+- % 50/30/20 (Dashboard, Planejamento, assistente) pela renda base de Minha renda, sem extras (D14).
+- Assistente ganha separado, livre previsto e renda base.
+- Ajustes pedidos pelo dono após conferir o Dashboard no celular: "≈" no card Receitas e extra de parcela única sem "todo dia N".
+- Revisão: código aprovado com ressalvas (corrigidas: base do % no assistente, extra "sempre", renda base zero); segurança aprovado.
+- Pedidos do dono registrados: thread para a equipe estudar como o usuário acha "Minha renda" (18-04d) e tour interativo (backlog).
