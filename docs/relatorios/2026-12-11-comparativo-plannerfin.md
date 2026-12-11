@@ -1,0 +1,23 @@
+# Comparativo PlannerFin × Fides Money (11/12/2026)
+
+Valores de exemplo fictícios. Análises completas na pasta privada do projeto.
+
+**Pedido do dono:** a equipe analisa o relatório do Muse (16 páginas, 22 capturas do PlannerFin), cada especialista na sua área, com plano em partes e revisão das 11 decisões. Meta: simples na superfície, detalhado a um toque.
+
+**Equipe:** orquestrador (Claude); especialistas UX/Frontend, Produto/Números, Banco, IA/Alertas e Monetização; manager em 3 rodadas (8,88 → 9,28 → 9,52, aprovado).
+
+**Onde o código divergia do relatório:** logos de bancos já existiam em parte (9, pintados de branco; "Itaú" com acento não casava); a barra inferior já existia (7 ícones sem nome); o SQL da renda prevista já tinha sido rodado; o pagamento vitalício já tinha sido descartado em julho.
+
+**Achados novos:** datas de "hoje" com fusos diferentes no app e no banco (UTC, São Paulo e Manaus); sugestão de limites pela média sem os meses zerados; grupo de categoria padrão não salvo; botão do assistente piscando sem parar; leitura de transações sem paginação (só afetaria histórico antigo; saldo vem do servidor).
+
+**Plano (1 fatia = 1 PR):** recheck da renda prevista · A0/A0b fuso · A1 gráfico · A2 navegação · A3 Visão geral limpa · A4 Transações e Planejamento · B1 logos reais · C1 limites pela mediana · C2 relatórios · C3 vazamentos · B2 ícones e cores · C4 por dia até o salário · C5 assistente · D1 configurações · D2 instalar app. WhatsApp, cobrança, Família, MCP e Open Finance só quando o dono liberar.
+
+**Decisões do dono (11/12):** D1–D15 aprovadas com dois ajustes: o destaque da Visão geral vira frase ("Previsão: você termina o mês com R$ X livres") em vez do "≈" sozinho, e sem tema escuro por ora. Logos reais: 20 bancos do diretório público do Open Finance Brasil, uso só para identificar a conta (uso nominativo).
+
+## Fatia A0 — fuso no app (PR desta data)
+
+- `hojeSP()` (São Paulo fixo) trocado pelo relógio do aparelho nas transferências e cofres (`fides-contas.jsx`).
+- Data mínima do prazo das metas e mês padrão sem UTC (`fides-metas.jsx`, `fides-store.jsx`).
+- `transfer_funds` e `pay_card_invoice_real` nunca recebem data nula (no servidor, nulo vira UTC: depois das 20h em Manaus seria o dia seguinte).
+- Teste: 21h30 de Manaus → antes UTC dava o dia seguinte; agora dá hoje. 23h30 de Manaus → antes São Paulo dava o dia seguinte; agora dá hoje.
+- Fica para a A0b (SQL): `pay_card_invoice` não recebe data e usa UTC no servidor.

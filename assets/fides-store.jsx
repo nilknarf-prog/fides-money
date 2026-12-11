@@ -1072,7 +1072,7 @@ function FidesProvider({ children }) {
         p_account_id: accountId,
         p_fatura:     mesFatura,
         p_pay_value:  Number(valor),
-        p_date:       date || null,
+        p_date:       date || hojeLocalISO(), // nunca nulo (A0)
       });
       if (error) throw error;
       await refreshData(userId);
@@ -1318,7 +1318,7 @@ function FidesProvider({ children }) {
           p_from:  from,
           p_to:    to,
           p_value: Number(val),
-          p_date:  date || null,        // 'YYYY-MM-DD' ou null
+          p_date:  date || hojeLocalISO(), // nunca nulo: nulo cai em UTC no servidor (A0)
           p_desc:  desc || null,
         });
         if (error) throw error;
@@ -1331,7 +1331,7 @@ function FidesProvider({ children }) {
     }
     // mock: dois lançamentos locais (demo)
     const grp = 'tf' + Date.now();
-    const mkMes = (d) => (d || new Date().toISOString().slice(0,10)).slice(0,7);
+    const mkMes = (d) => (d || hojeLocalISO()).slice(0,7);
     setTransactions(prev => ([
       { _id: grp+'a', d: '', mes: mkMes(date), desc: desc || 'Transferência', cat: 'transferencia', acct: from, val: -Number(val), status: 'pago', isTransfer: true },
       { _id: grp+'b', d: '', mes: mkMes(date), desc: desc || 'Transferência', cat: 'transferencia', acct: to,   val:  Number(val), status: 'pago', isTransfer: true },
@@ -2407,7 +2407,7 @@ function useFides() {
     setCategoryLimit: () => {}, removeCategoryLimit: () => {},
     groupTargets: { essencial: 0.50, estilo: 0.30, divida: 0.20 },
     setGroupTargets: async () => {}, resetGroupTargets: async () => {},
-    selectedMonth: new Date().toISOString().slice(0, 7), setSelectedMonth: () => {},
+    selectedMonth: hojeLocalISO().slice(0, 7), setSelectedMonth: () => {},
     prevMonth: (ym) => ym, monthLabel: (ym) => ({ short: ym, long: ym }),
     spendByCategory: SPEND_BY_CATEGORY,
     budgetGroups: BUDGET_GROUPS,
@@ -2422,7 +2422,7 @@ function useFides() {
     previsao: { previstos: [], sugestoes: [], atrasadas: [] }, temRendaPrevista: false,
     rendaBase: null, rendaBaseDoMes: () => null,
     resumoDoMes: (ym) => window.FidesCalc.resumoMes({ transactions: TRANSACTIONS, mes: ym, saldoLivre: computeBalances(ACCOUNTS).saldoLivre, cartoes: CARDS.map(c => c.id) }),
-    resumoMes: window.FidesCalc.resumoMes({ transactions: TRANSACTIONS, mes: new Date().toISOString().slice(0, 7), saldoLivre: computeBalances(ACCOUNTS).saldoLivre, cartoes: CARDS.map(c => c.id) }),
+    resumoMes: window.FidesCalc.resumoMes({ transactions: TRANSACTIONS, mes: hojeLocalISO().slice(0, 7), saldoLivre: computeBalances(ACCOUNTS).saldoLivre, cartoes: CARDS.map(c => c.id) }),
     compromissos: computeCompromissos({ transactions: TRANSACTIONS, cardList: CARDS, faturasDoCartao: () => [], hojeISO: hojeLocalISO() }),
     commitments: [], commitmentsReady: false,
     addCommitment: async () => ({ ok: false }), updateCommitment: async () => ({ ok: false }), deleteCommitment: async () => ({ ok: false }),

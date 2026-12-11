@@ -646,11 +646,8 @@ function ContaFinalidadeFields({ accounts, conta }) {
 
 // ─── Cofre dentro da carteira (fatia 3b) ───────────────────────
 // Guardar/resgatar é sempre transferência (transfer_funds): não vira despesa.
-// Data da transferência no fuso de São Paulo (o servidor usaria UTC).
-function hojeSP() {
-  try { return new Date().toLocaleDateString('en-CA', { timeZone: 'America/Sao_Paulo' }); }
-  catch (_) { return new Date().toISOString().slice(0, 10); }
-}
+// Data da transferência pelo relógio do aparelho (fuso do usuário); o servidor
+// usaria UTC e erraria o dia à noite (A0, comparativo PlannerFin 11/12).
 function parseValBRL(s) {
   if (s == null || s === '') return 0;
   const t = String(s).trim();
@@ -721,7 +718,7 @@ function CofreModal({ modal, onClose }) {
       });
       if (!novoId) { setBusy(false); setErro('Não foi possível criar o cofre.'); return; }
       if (v > 0) {
-        const ok = await transferFunds({ from: parent.id, to: novoId, val: v, date: hojeSP(), desc: `Guardar em ${nomeFinal}` });
+        const ok = await transferFunds({ from: parent.id, to: novoId, val: v, date: hojeLocalISO(), desc: `Guardar em ${nomeFinal}` });
         if (!ok) { toast.error(`Cofre criado, mas a transferência de ${fmtBRL(v)} falhou. Use "Guardar".`); requestClose(); return; }
       }
       toast.success(v > 0 ? `Cofre criado com ${fmtBRL(v)}` : 'Cofre criado');
@@ -731,7 +728,7 @@ function CofreModal({ modal, onClose }) {
     const from = mode === 'guardar' ? parent.id : cofre.id;
     const to   = mode === 'guardar' ? cofre.id  : parent.id;
     const desc = mode === 'guardar' ? `Guardar em ${cofre.name}` : `Resgate de ${cofre.name}`;
-    const ok = await transferFunds({ from, to, val: v, date: hojeSP(), desc });
+    const ok = await transferFunds({ from, to, val: v, date: hojeLocalISO(), desc });
     if (!ok) { setBusy(false); setErro('A transferência falhou. Tente de novo.'); return; }
     toast.success(mode === 'guardar' ? `${fmtBRL(v)} guardados` : `${fmtBRL(v)} resgatados`);
     requestClose();
@@ -939,7 +936,7 @@ function ContasStudio({ onAdd }) {
   // Último lançamento já ocorrido (data <= hoje): ignora agendados futuros e
   // compara a data completa, com ano.
   const lastByAcct = id => {
-    const hoje = hojeSP();
+    const hoje = hojeLocalISO();
     let best = null;
     for (const t of transactions) {
       if (t.acct !== id) continue;
@@ -1362,7 +1359,7 @@ function ContasStudio({ onAdd }) {
                     <CategoryAvatar cat={last.cat} size={28}/>
                     <span className="ctn-account-last-desc">{last.desc}</span>
                     <span className="fds-muted" style={{ fontSize: 11 }}>
-                      {last.d}{String(last.date || '').slice(0, 4) !== hojeSP().slice(0, 4) ? '/' + String(last.date || '').slice(2, 4) : ''}
+                      {last.d}{String(last.date || '').slice(0, 4) !== hojeLocalISO().slice(0, 4) ? '/' + String(last.date || '').slice(2, 4) : ''}
                     </span>
                     <span className={`ctn-account-last-val ${last.val < 0 ? 'neg' : 'pos'}`}>
                       {last.val < 0 ? '−' : '+'}R$ {Math.abs(last.val).toLocaleString('pt-BR',{minimumFractionDigits:2})}

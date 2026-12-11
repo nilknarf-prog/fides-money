@@ -522,7 +522,7 @@ Plans:
 | 11 - IA-1 Hardening Gemini | 4/4 | Complete    | 2026-07-07 |
 | 12 - IA-2 WRITE in-app (B8) | 7/7 | Complete    | 2026-07-14 |
 | 13 - IA-3 Gating premium | 5/5 | Complete   | 2026-07-16 |
-| 14 - IA-4 Bot WhatsApp | 3/7 | In Progress|  |
+| 14 - IA-4 Bot WhatsApp | 5/7 | Pausado a pedido do dono (29/11) |  |
 | 15 - UI Polish (Favicon) | 0/? | Not started | - |
 | 16 - Painel admin/backoffice | 4/4 | Complete    | 2026-07-17 |
 | 18 - Compromissos e lembretes | 1/3 | In Progress (18-02 em PR) |  |
@@ -558,6 +558,16 @@ Plans:
 
 ### Phase 20: Limites automáticos (relatório do Muse, F1)
 - [ ] TBD — botão próprio, sugestão editável, padrão daqui em diante; critério e média visíveis, sugestão dentro de "Definir limite"; aviso ao lançar pagamento de cartão como despesa (recheck 10/12)
+
+### Phase 24: Simples na superfície (comparativo PlannerFin × Fides, 11/12)
+
+**Goal:** detalhe do Fides com a calma visual do PlannerFin: 1 número em destaque por tela, detalhes recolhidos a um toque (ⓘ e "Ver a conta"), logos reais dos bancos, limites pela mediana e relatórios "onde foi / maiores vazamentos". Plano em equipe aprovado 9,52 (relatório em `docs/relatorios/2026-12-11-comparativo-plannerfin.md`); decisões D1–D15 do dono em 11/12 (D10: sem tema escuro por ora; D1: previsão em palavras, sem "≈" sozinho no destaque).
+**Regras de aceite em toda fatia visual:** densidade (a 428×926: 1 destaque, ≤ 4 blocos, ≤ 6 valores em R$ acima da dobra) e ruído comercial (sem badge, vermelho ou modal de venda).
+
+- [~] 24-A0 — Fuso no app: "hoje" pelo relógio do aparelho; transferência e fatura real nunca mandam data nula (cairia em UTC) — em PR
+- [ ] 24-A0b — Fuso no banco: função única `fides_today()` nos RPCs (SQL que o dono roda, com desfazer)
+- [ ] 19-03b (A1) gráfico · 19-04 (A2) navegação de 5 itens com nome · 24-A3 Visão geral limpa · 24-A4 Transações e Planejamento limpos
+- [ ] 24-B1 logos reais dos bancos (20, diretório do Open Finance) · Phase 20 (C1) limites pela mediana · Phase 21 (C2) relatórios · 24-C3 vazamentos · 24-B2 ícones e cores · 24-C4 por dia até o salário · 24-C5 assistente (trocar categoria, desfazer) · Phase 22 (D1) configurações · 24-D2 instalar app
 
 ### Backlog — pedidos do dono para depois
 - [ ] Tour interativo para usuários novos por todo o site e funções (pedido em 10/12/2026; fazer depois, com análise em equipe)
