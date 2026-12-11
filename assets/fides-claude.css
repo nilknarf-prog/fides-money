@@ -277,10 +277,9 @@
   }
   .fds-studio .cla-fab.is-tucked { translate: 52px 0; opacity: .85; }
   .fds-studio .cla-fab.is-tucked .cla-fab-pulse { display: none; }
-  /* Some com diálogo, folha da ⓘ ou teclado aberto. (A barra de seleção de
-     Transações hoje fica no topo da lista; quando a F0b a prender embaixo,
-     ela entra aqui.) */
-  body:has(.fds-modal-backdrop, .fds-dica-scrim) .fds-studio .cla-fab,
+  /* Some com diálogo, folha da ⓘ, teclado aberto ou a barra de seleção de
+     Transações presa embaixo (19-03b). */
+  body:has(.fds-modal-backdrop, .fds-dica-scrim, .fds-tx-v2-bulk) .fds-studio .cla-fab,
   .fds-studio .cla-fab.is-hidden { display: none; }
 
   /* Painel: ocupa largura total e anima de baixo para cima */

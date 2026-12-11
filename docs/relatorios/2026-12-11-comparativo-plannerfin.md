@@ -21,3 +21,12 @@ Valores de exemplo fictícios. Análises completas na pasta privada do projeto.
 - `transfer_funds` e `pay_card_invoice_real` nunca recebem data nula (no servidor, nulo vira UTC: depois das 20h em Manaus seria o dia seguinte).
 - Teste: 21h30 de Manaus → antes UTC dava o dia seguinte; agora dá hoje. 23h30 de Manaus → antes São Paulo dava o dia seguinte; agora dá hoje.
 - Fica para a A0b (SQL): `pay_card_invoice` não recebe data e usa UTC no servidor.
+
+## Fatia A1 — gráfico legível no celular (19-03b)
+
+- Gráficos de linha desenhados em pixels reais (texto de 12 px no celular, antes encolhia), 180 px de altura no celular.
+- Eixo com valores redondos em R$ e linha do zero destacada; tocar ou passar o mouse num mês mostra, embaixo, receitas, despesas e resultado daquele mês.
+- "Resultado acumulado (7 meses)": escala correta mesmo com todos os meses negativos (bug G).
+- Tabela escondida para leitor de tela; token `--muted-strong` para texto pequeno com contraste AA.
+- Transações no celular: a barra de seleção fica presa embaixo e o botão do assistente some enquanto ela está aberta.
+- Teste com dados fictícios (mês de 18.500, meses negativos) a 360, 428 e 1280 px, sem erros no console.

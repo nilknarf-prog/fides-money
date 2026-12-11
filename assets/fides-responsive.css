@@ -883,6 +883,7 @@ img, svg, video { max-width: 100%; height: auto; }
   /* ── 22. CHART SVG: largura fluida ───────────────────────── */
   .fds-flow > svg { padding: 0 12px 14px; }
   .stu-flow > svg { padding: 0 12px 14px; }
+  .stu-flow > .fds-chart { padding: 0 12px 14px; }
 
   /* ── 23. ACCOUNT CARD (contas) ────────────────────────────── */
   .fds-studio .ctn-account { padding: 16px 18px; gap: 14px; }

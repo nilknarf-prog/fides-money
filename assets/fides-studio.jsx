@@ -1132,7 +1132,7 @@ function DashboardStudio({ onAdd, onNav }) {
           if (p.tipo === 'receita') rec += p.valor; else if (p.tipo === 'despesa') des += p.valor;
         });
       }
-      return { m: MONTH_LABELS[mm - 1], rec, des };
+      return { m: MONTH_LABELS[mm - 1], ym, rec, des, previsto: ym >= mesAtualYM };
     });
   })();
 
@@ -1348,7 +1348,7 @@ function DashboardStudio({ onAdd, onNav }) {
           <div className="fds-tabs">
             {[
               { id: 'fluxo',     label: 'Fluxo'          },
-              { id: 'acumulado', label: 'Resultado acumulado' },
+              { id: 'acumulado', label: 'Resultado acumulado (7 meses)' },
               { id: 'categoria', label: 'Por categoria'   },
             ].map(t => (
               <button

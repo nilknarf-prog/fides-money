@@ -27,6 +27,7 @@
   --ink-3:         #4A574F;   /* terciário */
   --muted:         #7A857C;   /* labels, captions */
   --muted-2:       #ABB5A8;
+  --muted-strong:  #5F6B61;   /* texto pequeno com contraste AA (5,58:1) */
 
   /* Verde — cor principal Fides */
   --accent:        #2D5A3D;   /* verde floresta profundo */

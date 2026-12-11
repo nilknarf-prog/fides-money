@@ -489,6 +489,7 @@
   padding: 16px 20px 8px;
 }
 .stu-flow > svg { padding: 0 20px 16px; color: var(--ink); }
+.stu-flow > .fds-chart { padding: 0 20px 16px; color: var(--ink); }
 
 /* 2-col: Categorias + Orçamento */
 .stu-2col { display: grid; grid-template-columns: 1.2fr 1fr; gap: 12px; }
