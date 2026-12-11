@@ -552,7 +552,7 @@ Plans:
 - [x] 19-01b — F0e (recheck do Muse 10/12): soma das linhas marcadas, "maior despesa" com categoria, topo de Transações pelo Em aberto, textos de Metas (aporte planejado) — PR #24 mergeado
 - [x] 19-02 — F0a-2 (PR #25 mergeado): cartão derivado, regras pós-pagamento, assistente (`fides-claude.jsx` + `api/assistant.js`, security-reviewer obrigatório); + outras faturas com valor, "Ver todas as N compras", sem "+N em aberto" (recheck 10/12). Publicar antes do vencimento da fatura de janeiro
 - [x] 19-03a — Layout no celular (Muse 10/12): cabeçalho e barra inferior opacos, barra com a área do gesto do iPhone, botão do assistente acima da barra e recolhendo ao rolar, defensivos contra zoom/corte (campos 16 px, ⓘ, quebra de linha) — PR #26 mergeado
-- [~] 19-03 (19-03b) — F0b (em PR, ver Phase 24 A1): gráfico legível no iPhone, contraste, bug G; + barra de seleção presa embaixo no celular (o botão do assistente deve sumir com ela)
+- [x] 19-03 (19-03b) — F0b (PR #33, ver Phase 24 A1): gráfico legível no iPhone, contraste, bug G; + barra de seleção presa embaixo no celular (o botão do assistente deve sumir com ela)
 - [ ] 19-04 — F0c: P2 (menu, Família, ícone, chip do assistente, sininho)
 - [~] 19-05 — Resultado de Transações × Dashboard (11/12): "Resultado dos lançamentos" + "Com o previsto do mês ≈" (= Resultado do Dashboard), flag única `temPrevisto`, `fmtSinal` — em PR
 
@@ -565,8 +565,8 @@ Plans:
 **Regras de aceite em toda fatia visual:** densidade (a 428×926: 1 destaque, ≤ 4 blocos, ≤ 6 valores em R$ acima da dobra) e ruído comercial (sem badge, vermelho ou modal de venda).
 
 - [x] 24-A0 — Fuso no app: "hoje" pelo relógio do aparelho; transferência e fatura real nunca mandam data nula (cairia em UTC) — PR #32 mergeado
-- [~] 19-03b (A1) — gráfico com eixo em R$, linha do zero, linha do mês tocado, tabela para leitor de tela, bug G; barra de seleção presa embaixo no celular — em PR
-- [ ] 24-A0b — Fuso no banco: função única `fides_today()` nos RPCs (SQL que o dono roda, com desfazer)
+- [x] 19-03b (A1) — gráfico com eixo em R$, linha do zero, linha do mês tocado, tabela para leitor de tela, bug G; barra de seleção presa embaixo no celular — PR #33 mergeado
+- [~] 24-A0b — Fuso no banco: função única `fides_today()` nos 5 RPCs (SQL `supabase/fides-today.sql`, aplicado pelo dono em 11/12) + app manda a data ao pagar fatura — em PR
 - [ ] 19-03b (A1) gráfico · 19-04 (A2) navegação de 5 itens com nome · 24-A3 Visão geral limpa · 24-A4 Transações e Planejamento limpos
 - [ ] 24-B1 logos reais dos bancos (20, diretório do Open Finance) · Phase 20 (C1) limites pela mediana · Phase 21 (C2) relatórios · 24-C3 vazamentos · 24-B2 ícones e cores · 24-C4 por dia até o salário · 24-C5 assistente (trocar categoria, desfazer) · Phase 22 (D1) configurações · 24-D2 instalar app
 

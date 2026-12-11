@@ -30,3 +30,10 @@ Valores de exemplo fictícios. Análises completas na pasta privada do projeto.
 - Tabela escondida para leitor de tela; token `--muted-strong` para texto pequeno com contraste AA.
 - Transações no celular: a barra de seleção fica presa embaixo e o botão do assistente some enquanto ela está aberta.
 - Teste com dados fictícios (mês de 18.500, meses negativos) a 360, 428 e 1280 px, sem erros no console.
+
+## Fatia A0b — data de "hoje" única no banco
+
+- Lidas as 5 funções no banco (só leitura): três fusos diferentes (UTC em `pay_card_invoice` e `transfer_funds`, Manaus em `pay_card_invoice_real`, São Paulo em `pay_commitment` e `edit_commitment_from`).
+- `supabase/fides-today.sql`: cria `fides_today()` e troca a data das 5 funções; confere o texto antes de mudar e para se estiver diferente. Desfazer em `supabase/fides-today-desfazer.sql`. Testados em Postgres local; aplicado pelo dono no SQL Editor em 11/12, conferência com as 5 funções usando `fides_today()`.
+- `pay_card_invoice` ganhou `p_date` opcional (até 1 dia à frente, até 120 dias atrás) e deixou de ser executável por `anon`. O app passa a mandar a data do aparelho ao pagar fatura.
+- Revisão de segurança: sem novos parâmetros livres além da data limitada; todas as consultas seguem presas ao `auth.uid()`.

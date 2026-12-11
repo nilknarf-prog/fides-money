@@ -1044,6 +1044,7 @@ function FidesProvider({ children }) {
           p_card_id:    cartaoId,
           p_account_id: accountId,
           p_tx_ids:     txIds,
+          p_date:       hojeLocalISO(), // A0b: data do aparelho (o servidor usaria São Paulo)
         });
         if (error) throw error;
         await refreshData(userId);
