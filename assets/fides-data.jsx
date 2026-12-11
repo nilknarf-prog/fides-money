@@ -573,7 +573,11 @@ const FidesCalc = (function () {
         emAberto: meses.map(k => ({ mes: k, valor: r2(abertoPorMes[k]) })),
       };
     }
-    for (const k of ['receitas', 'despesas', 'despesasPagas', 'emAberto', 'aReceber', 'resultado', 'receitasPrevistas', 'despesasPrevistas']) o[k] = r2(o[k]);
+    // 19-05: receita virtual (recorrentes ainda não lançadas) exposta e uma flag
+    // única de "há previsto no mês" para Dashboard e Transações (mesmo "≈").
+    o.receitaVirtual = Number(receitaVirtual) || 0;
+    for (const k of ['receitas', 'despesas', 'despesasPagas', 'emAberto', 'aReceber', 'resultado', 'receitasPrevistas', 'despesasPrevistas', 'receitaVirtual']) o[k] = r2(o[k]);
+    o.temPrevisto = tempo !== 'passado' && (o.receitasPrevistas + o.despesasPrevistas + o.receitaVirtual) > 0;
     return o;
   }
 
@@ -586,6 +590,8 @@ const FidesCalc = (function () {
     return y === anoAtual ? n : `${n} de ${y}`;
   };
   const maiuscula = (s) => s ? s.charAt(0).toUpperCase() + s.slice(1) : s;
+  // 19-05: valor com sinal explícito ("+R$ 1,00" / "−R$ 1,00"), igual nas telas.
+  const fmtSinal = (v) => `${v < 0 ? '−' : '+'}${fmtBRL(Math.abs(v))}`;
 
   const MESES_PT = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
   const nomeMes = (m) => MESES_PT[Number(String(m).slice(5, 7)) - 1] || m;
@@ -595,7 +601,7 @@ const FidesCalc = (function () {
     return n.length <= 1 ? (n[0] || '') : n.slice(0, -1).join(', ') + ' e ' + n[n.length - 1];
   };
 
-  return { mesesFechados, gastosPorGrupoMensal, essenciaisBase, nomeMes, listaMeses, resumoMes, nomeMesLongo, maiuscula, ym, mesCompetencia, proxMes };
+  return { mesesFechados, gastosPorGrupoMensal, essenciaisBase, nomeMes, listaMeses, resumoMes, nomeMesLongo, maiuscula, fmtSinal, ym, mesCompetencia, proxMes };
 })();
 
 Object.assign(window, {

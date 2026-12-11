@@ -932,8 +932,8 @@ function DashboardStudio({ onAdd, onNav }) {
   const sep = !passado ? R.separado : null;
   const livre = !passado ? (R.livrePrevisto != null ? R.livrePrevisto : saldoProjetado) : saldoProjetado;
   const Cp = R.composicao || {};
-  const temPrevisto = !passado && ((Cp.recebePrevisto || 0) + (Cp.contasPrevistas || 0) + (Cp.cofrePrevisto || 0) > 0 || R.temEstimativa);
-  const aprox = temPrevisto ? '≈ ' : '';
+  const temPrevistoSaldo = !passado && ((Cp.recebePrevisto || 0) + (Cp.contasPrevistas || 0) + (Cp.cofrePrevisto || 0) > 0 || R.temEstimativa);
+  const aprox = temPrevistoSaldo ? '≈ ' : '';
   const faltaParaContas = !passado && saldoProjetado >= 0 && sep && livre < 0;
   const ddmm = (mes, dia) => {
     const [yy, mm] = mes.split('-').map(Number);
@@ -941,7 +941,7 @@ function DashboardStudio({ onAdd, onNav }) {
     return `${String(d).padStart(2, '0')}/${mes.slice(5, 7)}`;
   };
   const valorHero = passado ? saldoProjetado : (saldoProjetado < 0 ? saldoProjetado : livre);
-  const sgn = (v) => `${v < 0 ? '−' : '+'}${fmtBRL(Math.abs(v))}`;
+  const sgn = C.fmtSinal;
   const corSinal = (v) => (v < 0 ? 'var(--bad)' : 'var(--ok)');
   const temPrev = Rprev.lancamentos > 0;
   const deltaSaldo = R.resultado - Rprev.resultado;
@@ -997,7 +997,8 @@ function DashboardStudio({ onAdd, onNav }) {
   // F2-b: vazio olha também o mês de competência (mesma regra do resumoMes).
   const empty = !(R.lancamentos > 0) && monthTransactions.length === 0;
   // F2-b: mês futuro sem lançamentos mostra a projeção quando há algo previsto.
-  const temPrevistoNoMes = !passado && ((R.receitasPrevistas || 0) + (R.despesasPrevistas || 0) > 0);
+  // 19-05: flag única do resumoMes (inclui receita recorrente ainda não lançada).
+  const temPrevistoNoMes = !!R.temPrevisto;
   const semRendaNoMes = !passado && !(R.receitasPrevistas > 0) && !(R.receitas > 0);
   const nomeCurto = lbl.long.split(' de ')[0];
 
@@ -1066,7 +1067,7 @@ function DashboardStudio({ onAdd, onNav }) {
         lede={<>
           {passado
             ? <>Chegaram <strong className="stu-num">{fmtBRL(R.receitas)}</strong> em receitas e saíram <strong className="stu-num">{fmtBRL(R.despesas)}</strong> em despesas.</>
-            : <>Chegam <strong className="stu-num">{R.receitasPrevistas > 0 ? '≈ ' : ''}{fmtBRL(R.receitas)}</strong> em receitas e saem <strong className="stu-num">{R.despesasPrevistas > 0 ? '≈ ' : ''}{fmtBRL(R.despesas)}</strong> em despesas{R.emAberto > 0 ? <>, <strong className="stu-num">{fmtBRL(R.emAberto)}</strong> delas ainda em aberto</> : null}.</>}
+            : <>Chegam <strong className="stu-num">{(R.receitasPrevistas > 0 || R.receitaVirtual > 0) ? '≈ ' : ''}{fmtBRL(R.receitas)}</strong> em receitas e saem <strong className="stu-num">{R.despesasPrevistas > 0 ? '≈ ' : ''}{fmtBRL(R.despesas)}</strong> em despesas{R.emAberto > 0 ? <>, <strong className="stu-num">{fmtBRL(R.emAberto)}</strong> delas ainda em aberto</> : null}.</>}
           {salarioInfo && <> {salarioInfo}</>}
           {!passado && R.composicao && (
             <span className="stu-eq">
@@ -1099,9 +1100,9 @@ function DashboardStudio({ onAdd, onNav }) {
           {!passado && (
             <span className="stu-eq">
               Resultado de {nomeMes} (receitas − despesas):{' '}
-              <strong className="stu-num" style={{ color: corSinal(R.resultado) }}>{sgn(R.resultado)}</strong>
+              <strong className="stu-num" style={{ color: corSinal(R.resultado) }}>{R.temPrevisto ? '≈ ' : ''}{sgn(R.resultado)}</strong>
               <Dica titulo={`Resultado de ${nomeMes}`}>
-                O resultado olha só o mês: tudo o que entrou menos tudo o que saiu em {nomeMes}, pago ou em aberto. O saldo previsto olha o seu dinheiro: parte do que você tem hoje nas contas. Por isso os dois podem ser diferentes.
+                O resultado olha só o mês: tudo o que entrou menos tudo o que saiu em {nomeMes}, pago ou em aberto. O saldo previsto olha o seu dinheiro: parte do que você tem hoje nas contas. Por isso os dois podem ser diferentes.{R.temPrevisto ? ' Inclui o previsto do mês ainda não lançado (Minha renda, receitas recorrentes e contas fixas), por isso o ≈. Em Transações ele aparece como "Com o previsto do mês".' : ''}
               </Dica>
             </span>
           )}
@@ -1160,7 +1161,7 @@ function DashboardStudio({ onAdd, onNav }) {
         metrics={[
           {
             label: 'Receitas',
-            value: `${R.receitasPrevistas > 0 ? '≈ ' : ''}+${fmtBRL(receitaTotal)}`,
+            value: `${(R.receitasPrevistas > 0 || R.receitaVirtual > 0) ? '≈ ' : ''}+${fmtBRL(receitaTotal)}`,
             accent: true,
             sub: prevReceitas > 0 ? (
               <div className="stu-metric-tag" style={{ color: deltaReceitas >= 0 ? 'var(--ok)' : 'var(--bad)' }}>
