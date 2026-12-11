@@ -567,8 +567,9 @@ Plans:
 - [x] 24-A0 — Fuso no app: "hoje" pelo relógio do aparelho; transferência e fatura real nunca mandam data nula (cairia em UTC) — PR #32 mergeado
 - [x] 19-03b (A1) — gráfico com eixo em R$, linha do zero, linha do mês tocado, tabela para leitor de tela, bug G; barra de seleção presa embaixo no celular — PR #33 mergeado
 - [x] 24-A0b — Fuso no banco: função única `fides_today()` nos 5 RPCs (SQL `supabase/fides-today.sql`, aplicado pelo dono em 11/12) + app manda a data ao pagar fatura — PR #34 mergeado
-- [~] 24-A3 (parte 1) — Visão geral: destaque "Previsão: você termina <mês> com R$ X livres" + ⓘ, conta completa recolhida em "Ver a conta", sem "≈", 3 números (Receitas · Despesas · Em aberto), sem romanos; abas do gráfico numa linha no celular — em PR (antecipada pelo dono antes da A2, 11/12)
-- [ ] 24-A3 (parte 2) card da fatura + próximo compromisso · 19-04 (A2) navegação de 5 itens com nome · 24-A4 Transações e Planejamento limpos
+- [x] 24-A3 (parte 1) — Visão geral: destaque "Previsão: você termina <mês> com R$ X livres" + ⓘ, conta completa recolhida em "Ver a conta", sem "≈", 3 números (Receitas · Despesas · Em aberto), sem romanos; abas do gráfico numa linha no celular — PR #35 mergeado (antecipada pelo dono antes da A2, 11/12)
+- [~] 24-A3 (parte 2) — linhas "Fatura <cartão> vence dd/mm" e "Próximo compromisso" abaixo do topo (mesma lista do sininho), tocam e abrem Compromissos — em PR
+- [ ] 19-04 (A2) navegação de 5 itens com nome · 24-A4 Transações e Planejamento limpos
 - [ ] 24-B1 logos reais dos bancos (20, diretório do Open Finance) · Phase 20 (C1) limites pela mediana · Phase 21 (C2) relatórios · 24-C3 vazamentos · 24-B2 ícones e cores · 24-C4 por dia até o salário · 24-C5 assistente (trocar categoria, desfazer) · Phase 22 (D1) configurações · 24-D2 instalar app
 
 ### Backlog — pedidos do dono para depois
