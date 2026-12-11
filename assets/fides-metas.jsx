@@ -486,7 +486,7 @@ function CriarMetaModal({ open, onConfirm, onClose }) {
           </div>
           <label className="fds-field">
             <span>Prazo</span>
-            <input className="fds-input" name="prazo" type="date" min={new Date().toISOString().slice(0,10)}/>
+            <input className="fds-input" name="prazo" type="date" min={hojeLocalISO()}/>
           </label>
           <div className="fds-field">
             <span>Cor</span>
@@ -598,7 +598,7 @@ function AjustarPlanoModal({ open, meta, onConfirm, onClose }) {
             </label>
             <label className="fds-field">
               <span>Prazo</span>
-              <input className="fds-input" name="prazo" type="date" min={new Date().toISOString().slice(0,10)} defaultValue={meta.prazo || ''}/>
+              <input className="fds-input" name="prazo" type="date" min={hojeLocalISO()} defaultValue={meta.prazo || ''}/>
             </label>
           </div>
           <div className="fds-field">
