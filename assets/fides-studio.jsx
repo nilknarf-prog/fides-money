@@ -1345,7 +1345,7 @@ function DashboardStudio({ onAdd, onNav }) {
                     <span className="stu-budget-lbl">{g.label}</span>
                     {g.id === 'essencial' && (
                       <Dica titulo="Metas por grupo">
-                        A regra 50/30/20 sugere gastar até 50% da renda com o essencial, 30% com estilo de vida e 20% com dívidas e investimentos. Você pode mudar essas metas no Planejamento.{rendaBase != null ? <> Aqui a renda é a sua renda base de {nomeMes} ({fmtBRL(rendaBase)}: salários e rendas fixas de <button type="button" className="stu-link" onClick={irRenda}>Minha renda</button>, sem os extras).</> : null}
+                        A regra 50/30/20 sugere gastar até 50% da renda com o essencial, 30% com estilo de vida e 20% com dívidas e investimentos. Você pode mudar essas metas no Planejamento.{rendaBase != null ? <> Aqui a renda é a sua renda fixa de {nomeMes} ({fmtBRL(rendaBase)}: salários e rendas fixas de <button type="button" className="stu-link" onClick={irRenda}>Minha renda</button>, sem os extras).</> : null}
                       </Dica>
                     )}
                     <span className={`fds-budget-pct ${daRenda == null ? '' : acima ? 'over' : 'ok'}`}>
