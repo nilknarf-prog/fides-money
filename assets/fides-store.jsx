@@ -297,6 +297,68 @@ function computeCompromissos({ transactions, cardList, faturasDoCartao, hojeISO,
   };
 }
 
+// F2-b (18-04b): ocorrências previstas para a PROJEÇÃO (sem o teto de 30
+// dias do computeCompromissos). Função pura; o resumoMes soma o que vier aqui.
+//  - pula pausados, competências feitas e meses fora da série;
+//  - começa 2 meses antes do atual (conta atrasada ainda sai do saldo);
+//  - receita atrasada > 5 dias sai da soma (aviso "ainda não caiu");
+//  - "Ligar?": lançamento à mão sem vínculo, mesma conta, ±5 dias, ±15% do
+//    valor, mesmo sinal → a ocorrência fica `fora` da soma (não conta duas
+//    vezes) e vira sugestão. Nunca liga sozinho.
+const PREV_TOL_DIAS = 5, PREV_TOL_VALOR = 0.15, PREV_RECEITA_ATRASO = 5;
+function ocorrenciasPrevistas({ commitments, transactions, hojeISO, ateMes }) {
+  const mesAtual = hojeISO.slice(0, 7);
+  const desde = somarMeses(mesAtual, -2);
+  const pagos = pagosPorCompetencia(transactions);
+  const previstos = [], sugestoes = [], atrasadas = [];
+  const usadas = new Set();
+  const livres = (transactions || []).filter(t => t && !t.commitmentId && !t.isTransfer && !t._isVirtual && vencimentoDaTx(t));
+  (commitments || []).forEach(c => {
+    if (!c || c.paused || !c.startMonth) return;
+    if (c.kind !== 'receita' && c.kind !== 'despesa' && c.kind !== 'reposicao') return;
+    const ini = c.startMonth > desde ? c.startMonth : desde;
+    const fim = c.endMonth && c.endMonth < ateMes ? c.endMonth : ateMes;
+    for (let m = ini, i = 0; m <= fim && i < 600; m = somarMeses(m, 1), i++) {
+      const pago = pagos[c.id + '|' + m];
+      if (competenciaFeita(c, pago)) continue;
+      const vencISO = vencimentoDoMes(m, c.dueDay || 1);
+      const dias = diasEntreISO(hojeISO, vencISO);
+      const repor = c.kind === 'reposicao';
+      const valor = repor ? Math.max(0, c.amount - (pago ? pago.soma : 0)) : Number(c.amount) || 0;
+      if (!(valor > 0)) continue;
+      const item = { key: `prev:${c.id}|${m}`, mes: m, vencISO, dias, valor, tipo: c.kind,
+                     estimado: !!c.isEstimate, commitmentId: c.id, titulo: c.title, acct: c.accountId, fora: false };
+      if (!repor) {
+        const receita = c.kind === 'receita';
+        const tx = livres.find(t => !usadas.has(t._id) && t.acct === c.accountId
+          && (receita ? Number(t.val) > 0 : Number(t.val) < 0)
+          && Math.abs(diasEntreISO(vencISO, vencimentoDaTx(t))) <= PREV_TOL_DIAS
+          && Math.abs(Math.abs(Number(t.val)) - valor) <= valor * PREV_TOL_VALOR + 0.005);
+        if (tx) {
+          usadas.add(tx._id);
+          item.fora = true;
+          sugestoes.push({ key: `ligar:${c.id}|${m}`, commitmentId: c.id, month: m, titulo: c.title,
+                           tipo: c.kind, valor, vencISO, tx });
+        }
+      }
+      // receita atrasada > 5 dias e sem lançamento parecido: sai da soma
+      if (c.kind === 'receita' && !item.fora && dias < -PREV_RECEITA_ATRASO) {
+        if (dias >= -60) atrasadas.push(item);
+        continue;
+      }
+      previstos.push(item);
+    }
+  });
+  previstos.sort((a, b) => a.vencISO.localeCompare(b.vencISO));
+  return { previstos, sugestoes, atrasadas };
+}
+// Receitas base com "paga as contas do mês seguinte até o dia N".
+function rendasComSeparacao(commitments) {
+  return (commitments || [])
+    .filter(c => c && c.kind === 'receita' && !c.paused && (c.incomeClass || 'base') === 'base' && Number(c.reserveUntilDay) > 0)
+    .map(c => ({ commitmentId: c.id, ateDia: Number(c.reserveUntilDay) }));
+}
+
 // Valor manual de essenciais guardado só neste aparelho (PR #10). Usado no
 // modo mock e enquanto a coluna profiles.essenciais_mes não existir.
 const ESS_LOCAL_KEY = 'fides:essenciais-mes';
@@ -1869,7 +1931,15 @@ function FidesProvider({ children }) {
   }, [transactions]);
 
   // Lote 4D — receitas virtuais derivadas de recorrência
+  // F2-b: com renda cadastrada em "Minha renda", a projeção usa os
+  // compromissos de receita; a receita virtual antiga (cópia do mês anterior)
+  // contaria o salário duas vezes.
+  const temRendaPrevista = React.useMemo(() => (commitments || []).some(c => {
+    if (c.kind !== 'receita' || c.paused) return false;
+    return !c.endMonth || c.endMonth >= hojeLocalISO().slice(0, 7);
+  }), [commitments]);
   const virtualRecurringRevenue = React.useMemo(() => {
+    if (temRendaPrevista) return [];
     const recurTemplates = {};
     transactions.forEach(t => {
       if (t.recur === 'mensal' && t.val > 0 && !t.isTransfer && !t._isVirtual && !t.commitmentId) {
@@ -1900,7 +1970,7 @@ function FidesProvider({ children }) {
       });
     });
     return virtuals;
-  }, [transactions, monthTransactions, selectedMonth]);
+  }, [transactions, monthTransactions, selectedMonth, temRendaPrevista]);
 
   const prevMonthTransactions = React.useMemo(() => {
     const pm = prevMonth(selectedMonth);
@@ -2174,13 +2244,25 @@ function FidesProvider({ children }) {
 
   // Phase 19 (F0a-1): números do mês de uma fonte só (FidesCalc.resumoMes).
   // resumoDoMes(ym) serve outros meses (comparativo, gráfico).
+  // F2-b (18-04b): ocorrências previstas dos compromissos (receitas, contas,
+  // cofres) até 13 meses à frente, ou até o mês aberto + 1.
+  const previsao = React.useMemo(() => {
+    const hojeISO = hojeLocalISO();
+    const base = somarMeses(hojeISO.slice(0, 7), 13);
+    const sel = somarMeses(selectedMonth, 1);
+    return ocorrenciasPrevistas({ commitments, transactions, hojeISO, ateMes: sel > base ? sel : base });
+  }, [commitments, transactions, selectedMonth]);
+  const rendasSeparacao = React.useMemo(() => rendasComSeparacao(commitments), [commitments]);
   const resumoDoMes = React.useCallback((ym, receitaVirtual) => window.FidesCalc.resumoMes({
     transactions, mes: ym, mesAtual: window.FidesCalc.ym(new Date()),
     saldoLivre: balances.saldoLivre,
     foraDoLivre: accounts.filter(a => !isLivre(a)).map(a => a.id),
     cartoes: cards.map(c => c.id),
     receitaVirtual: receitaVirtual || 0,
-  }), [transactions, accounts, cards, balances.saldoLivre]);
+    previstos: previsao.previstos,
+    rendasComSeparacao: rendasSeparacao,
+    cardsInfo: cards,
+  }), [transactions, accounts, cards, balances.saldoLivre, previsao, rendasSeparacao]);
   const resumoMes = React.useMemo(() => resumoDoMes(
     selectedMonth, (virtualRecurringRevenue || []).reduce((s, t) => s + t.val, 0)
   ), [resumoDoMes, selectedMonth, virtualRecurringRevenue]);
@@ -2259,6 +2341,7 @@ function FidesProvider({ children }) {
     compromissos, commitments, commitmentsReady: mode === 'live' ? commitmentsReady : true,
     addCommitment, updateCommitment, deleteCommitment, payCommitment, undoCommitmentPayment,
     linkCommitmentPayment, unlinkCommitmentPayment, editCommitmentFrom,
+    previsao, temRendaPrevista,
     // Range analytics (TX-03/TX-04 foundation)
     spendByCategoryRange, rangeTransactions,
     // UI toggles
@@ -2317,6 +2400,7 @@ function useFides() {
     payCartaoFaturaReal: async () => ({ ok: false }), undoCartaoFatura: async () => ({ ok: false }),
     incluirComprasTardias: async () => ({ ok: false }),
     virtualRecurringRevenue: [],
+    previsao: { previstos: [], sugestoes: [], atrasadas: [] }, temRendaPrevista: false,
     resumoDoMes: (ym) => window.FidesCalc.resumoMes({ transactions: TRANSACTIONS, mes: ym, saldoLivre: computeBalances(ACCOUNTS).saldoLivre, cartoes: CARDS.map(c => c.id) }),
     resumoMes: window.FidesCalc.resumoMes({ transactions: TRANSACTIONS, mes: new Date().toISOString().slice(0, 7), saldoLivre: computeBalances(ACCOUNTS).saldoLivre, cartoes: CARDS.map(c => c.id) }),
     compromissos: computeCompromissos({ transactions: TRANSACTIONS, cardList: CARDS, faturasDoCartao: () => [], hojeISO: hojeLocalISO() }),
@@ -2595,6 +2679,6 @@ Object.assign(window, {
   CategoryAvatar, CategoriaModal, CATEGORY_TINTS,
   MoveCatDropdown,
   acctTypeLabel, acctTypeSummary, acctPurpose, isReserva, isLivre, computeBalances, sortLivresPrimeiro,
-  computeCompromissos, hojeLocalISO, diasEntreISO,
+  computeCompromissos, hojeLocalISO, diasEntreISO, ocorrenciasPrevistas, rendasComSeparacao,
   somarMeses, mesesEntre, vencimentoDoMes, resumoSerie, somarDiasISO,
 });

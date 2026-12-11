@@ -450,7 +450,29 @@ const FidesCalc = (function () {
   //                    (lançamentos em cofres ficam fora). Mês passado: null.
   // Mês de compra no cartão = mês da fatura (txMonth).
   const ABERTO = { pendente: 1, agendado: 1 };
-  function resumoMes({ transactions, mes, mesAtual, saldoLivre = 0, foraDoLivre = [], cartoes = [], receitaVirtual = 0 } = {}) {
+  // F2-b (18-04b): mês de competência. Receita ligada a uma receita prevista
+  // conta no mês previsto (salário de dezembro que caiu em 01/01 é de dezembro).
+  const mesCompetencia = (t) => (t && t.commitmentMonth && Number(t.val) > 0) ? t.commitmentMonth : txMonth(t);
+  const isoDe = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  // Vencimento de uma despesa em aberto: cartão = vencimento da fatura do mês
+  // dela; conta = a própria data.
+  function vencDaDespesa(t, cardsPorId) {
+    const card = cardsPorId[t.acct];
+    if (card) { try { return isoDe(computeFaturaDates(txMonth(t), card).dtVencimento); } catch (_) { return null; } }
+    if (t.date && /^\d{4}-\d{2}-\d{2}/.test(t.date)) return String(t.date).slice(0, 10);
+    if (t.mes && /^\d{4}-\d{2}$/.test(t.mes) && /^\d{2}\/\d{2}$/.test(t.d || '')) return `${t.mes.slice(0, 4)}-${t.d.slice(3, 5)}-${t.d.slice(0, 2)}`;
+    return null;
+  }
+  // previstos (F2-b): ocorrências ainda abertas dos compromissos, já sem as
+  // que parecem lançadas à mão ("Ligar?") e sem a receita atrasada > 5 dias.
+  //   { mes, vencISO, valor (>0), tipo: 'receita'|'despesa'|'reposicao',
+  //     estimado, commitmentId, fora }
+  //   fora = true: parece já lançado à mão ("Ligar?"). Não soma em nada, mas
+  //   conta como "o salário entra em M" para o Separado.
+  // rendasComSeparacao: [{ commitmentId, ateDia }] receitas base com
+  //   "paga as contas do mês seguinte até o dia N", não pausadas.
+  function resumoMes({ transactions, mes, mesAtual, saldoLivre = 0, foraDoLivre = [], cartoes = [], receitaVirtual = 0,
+                       previstos = [], rendasComSeparacao = [], cardsInfo = [] } = {}) {
     const fora = new Set(foraDoLivre || []);
     const cards = new Set(cartoes || []);
     const atual = mesAtual || ym(new Date());
@@ -464,9 +486,10 @@ const FidesCalc = (function () {
     for (const t of transactions || []) {
       if (!t) continue;
       const m = txMonth(t);
+      const mc = mesCompetencia(t);
       const v = Number(t.val) || 0;
       const aberto = !!ABERTO[t.status];
-      if (m === mes) {
+      if (mc === mes) {
         o.lancamentos += 1;
         if (t.isTransfer) o.qtdMovimentacoes += 1;
         else if (v > 0) { o.qtdReceitas += 1; o.receitas += v; if (aberto) o.aReceber += v; }
@@ -482,21 +505,75 @@ const FidesCalc = (function () {
       }
     }
     o.receitas += Number(receitaVirtual) || 0;
+    // F2-b (D8): previstos do próprio mês entram no Resultado com "≈"
+    o.receitasPrevistas = 0; o.despesasPrevistas = 0; o.temEstimativa = false;
+    if (tempo !== 'passado') {
+      for (const p of previstos || []) {
+        if (p.fora || p.mes !== mes) continue;
+        if (p.tipo === 'receita') o.receitasPrevistas += p.valor;
+        else if (p.tipo === 'despesa') o.despesasPrevistas += p.valor;
+        if (p.estimado) o.temEstimativa = true;
+      }
+      o.receitas += o.receitasPrevistas;
+      o.despesas += o.despesasPrevistas;
+    }
     o.resultado = o.receitas - o.despesas;
     if (tempo === 'passado') {
       o.saldoPrevisto = null;
       o.composicao = null;
+      o.separado = null; o.livrePrevisto = null;
     } else {
       const meses = Object.keys(abertoPorMes).sort();
       const emAbertoAteM = meses.reduce((s, k) => s + abertoPorMes[k], 0);
-      o.saldoPrevisto = r2(saldoLivre + aReceberAteM - emAbertoAteM);
+      let recPrev = 0, contasPrev = 0, cofrePrev = 0, estimado = false;
+      for (const p of previstos || []) {
+        if (p.fora || p.mes > mes) continue;
+        if (p.tipo === 'receita') { recPrev += p.valor; if (p.estimado) estimado = true; }
+        else if (p.tipo === 'despesa') contasPrev += p.valor;
+        else if (p.tipo === 'reposicao') cofrePrev += p.valor;
+      }
+      o.saldoPrevisto = r2(saldoLivre + aReceberAteM + recPrev - emAbertoAteM - contasPrev - cofrePrev);
+
+      // Separado(M): contas do mês seguinte, até o dia N, que o dinheiro que
+      // entra até o fim de M vai pagar. Só conta o que ainda está em aberto e
+      // o que NÃO está no saldo de M (mês > M), para nada sair duas vezes.
+      const prox = proxMes(mes);
+      let ateDia = 0;
+      for (const r of rendasComSeparacao || []) {
+        const entraEmM = (previstos || []).some(p => p.tipo === 'receita' && p.commitmentId === r.commitmentId && p.mes === mes)
+          || (transactions || []).some(t => t && t.commitmentId === r.commitmentId && Number(t.val) > 0
+               && (txMonth(t) === mes || (t.commitmentMonth === mes && txMonth(t) < mes)));
+        if (entraEmM && r.ateDia > ateDia) ateDia = r.ateDia;
+      }
+      let separado = 0, nSeparado = 0;
+      if (ateDia > 0) {
+        const cardsPorId = {}; (cardsInfo || []).forEach(c => { if (c && c.id) cardsPorId[c.id] = c; });
+        const limite = `${prox}-${String(ateDia).padStart(2, '0')}`;
+        for (const t of transactions || []) {
+          if (!t || t.isTransfer || !ABERTO[t.status] || fora.has(t.acct)) continue;
+          const v = Number(t.val) || 0;
+          if (!(v < 0) || !(txMonth(t) > mes)) continue;
+          const venc = vencDaDespesa(t, cardsPorId);
+          if (venc && venc.slice(0, 7) === prox && venc <= limite) { separado += -v; nSeparado += 1; }
+        }
+        for (const p of previstos || []) {
+          if (p.fora || p.tipo !== 'despesa' || p.mes !== prox) continue;
+          if (p.vencISO <= limite) { separado += p.valor; nSeparado += 1; }
+        }
+      }
+      o.separado = separado > 0 ? { valor: r2(separado), n: nSeparado, ateDia, mes: prox } : null;
+      o.livrePrevisto = r2(o.saldoPrevisto - (o.separado ? o.separado.valor : 0));
+      o.saldoEstimado = estimado || o.temEstimativa;
       o.composicao = {
         livreHoje: r2(saldoLivre),
         aReceber: r2(aReceberAteM),
+        recebePrevisto: r2(recPrev),
+        contasPrevistas: r2(contasPrev),
+        cofrePrevisto: r2(cofrePrev),
         emAberto: meses.map(k => ({ mes: k, valor: r2(abertoPorMes[k]) })),
       };
     }
-    for (const k of ['receitas', 'despesas', 'despesasPagas', 'emAberto', 'aReceber', 'resultado']) o[k] = r2(o[k]);
+    for (const k of ['receitas', 'despesas', 'despesasPagas', 'emAberto', 'aReceber', 'resultado', 'receitasPrevistas', 'despesasPrevistas']) o[k] = r2(o[k]);
     return o;
   }
 
@@ -518,7 +595,7 @@ const FidesCalc = (function () {
     return n.length <= 1 ? (n[0] || '') : n.slice(0, -1).join(', ') + ' e ' + n[n.length - 1];
   };
 
-  return { mesesFechados, gastosPorGrupoMensal, essenciaisBase, nomeMes, listaMeses, resumoMes, nomeMesLongo, maiuscula, ym };
+  return { mesesFechados, gastosPorGrupoMensal, essenciaisBase, nomeMes, listaMeses, resumoMes, nomeMesLongo, maiuscula, ym, mesCompetencia, proxMes };
 })();
 
 Object.assign(window, {

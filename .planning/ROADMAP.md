@@ -537,8 +537,8 @@ Plans:
 - [x] 18-02 — Fatia 2: tabela `commitments` + RPCs + criação/repor/Já fiz (banco) — PR #20 mergeado; SQL `supabase/commitments.sql` aplicado pelo dono no SQL Editor
 - [ ] 18-03 — Fatia 3: bloco no Dashboard + card no cofre/meta
 - [ ] 18-04 — Renda prevista (= F2 do relatório do Muse, reavaliada em 10/12 com o salário do fim do mês; plano aprovado 9,50, relatório em `docs/relatorios/2026-12-10-renda-prevista.md`; D1–D9 aprovadas pelo dono)
-  - [~] 18-04a — F2-a: Perfil › Minha renda (salários e extras), tipo "Receber" em Compromissos › A receber, Recebi / Já recebi; SQL `supabase/renda-prevista.sql` (income_class, reserve_until_day, ajustes de receita no `pay_commitment`) — em PR
-  - [ ] 18-04b — F2-b: saldo previsto com compromissos virtuais, contas do mês seguinte separadas, manchete "livres", mês futuro sem lançamentos, "Ligar?", salário atrasado
+  - [x] 18-04a — F2-a: Perfil › Minha renda (salários e extras), tipo "Receber" em Compromissos › A receber, Recebi / Já recebi; SQL `supabase/renda-prevista.sql` (income_class, reserve_until_day, ajustes de receita no `pay_commitment`) — PR #27 mergeado
+  - [~] 18-04b — F2-b: saldo previsto com compromissos virtuais, contas do mês seguinte separadas, manchete "livres", mês futuro sem lançamentos, "Ligar?", salário atrasado — em PR (resumo em `phases/18-compromissos-e-lembretes/18-04b-SUMMARY.md`)
   - [ ] 18-04c — F2-c: Planejamento (% pela renda base), assistente, desligar a receita virtual antiga
 
 ### Phase 19: Números que fecham (relatório do Muse, F0)

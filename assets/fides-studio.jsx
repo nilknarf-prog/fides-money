@@ -870,7 +870,10 @@ function UpgradeModal({ open, onClose }) {
 
 // ─── Studio dashboard ─────────────────────────────────────────
 function DashboardStudio({ onAdd, onNav }) {
-  const { transactions, accounts, cards, goals, monthTransactions, prevMonthTransactions, virtualRecurringRevenue, resumoMes, resumoDoMes, faturasDoCartaoCompleto, categories, spendByCategory, budgetGroups, openCategoryModal, selectedMonth, monthLabel, prevMonth, isEmpty, saldoLivre, saldoReserva, saldoInvestido } = useFides();
+  const { transactions, accounts, cards, goals, monthTransactions, prevMonthTransactions, virtualRecurringRevenue, resumoMes, resumoDoMes, faturasDoCartaoCompleto, categories, spendByCategory, budgetGroups, openCategoryModal, selectedMonth, monthLabel, prevMonth, isEmpty, saldoLivre, saldoReserva, saldoInvestido,
+          previsao, temRendaPrevista, linkCommitmentPayment } = useFides();
+  // F2-b: "Ligar?" em andamento (chave da sugestão) — hook antes dos returns.
+  const [ligando, setLigando] = React.useState(null);
 
   // Rules of Hooks: todos os hooks ANTES de qualquer retorno antecipado
   // (isEmpty / empty). Antes ficavam depois do `if (isEmpty) return`, e a
@@ -924,6 +927,20 @@ function DashboardStudio({ onAdd, onNav }) {
   const pendentes = R.emAberto;
   // Mês atual/futuro: saldo previsto. Mês passado: só o resultado.
   const saldoProjetado = passado ? R.resultado : R.saldoPrevisto;
+  // F2-b (18-04b): Separado = contas do mês seguinte (até o dia N) que o
+  // salário do fim do mês vai pagar. Livre = saldo previsto − separado.
+  const sep = !passado ? R.separado : null;
+  const livre = !passado ? (R.livrePrevisto != null ? R.livrePrevisto : saldoProjetado) : saldoProjetado;
+  const Cp = R.composicao || {};
+  const temPrevisto = !passado && ((Cp.recebePrevisto || 0) + (Cp.contasPrevistas || 0) + (Cp.cofrePrevisto || 0) > 0 || R.temEstimativa);
+  const aprox = temPrevisto ? '≈ ' : '';
+  const faltaParaContas = !passado && saldoProjetado >= 0 && sep && livre < 0;
+  const ddmm = (mes, dia) => {
+    const [yy, mm] = mes.split('-').map(Number);
+    const d = Math.min(dia, new Date(yy, mm, 0).getDate());
+    return `${String(d).padStart(2, '0')}/${mes.slice(5, 7)}`;
+  };
+  const valorHero = passado ? saldoProjetado : (saldoProjetado < 0 ? saldoProjetado : livre);
   const sgn = (v) => `${v < 0 ? '−' : '+'}${fmtBRL(Math.abs(v))}`;
   const corSinal = (v) => (v < 0 ? 'var(--bad)' : 'var(--ok)');
   const temPrev = Rprev.lancamentos > 0;
@@ -935,7 +952,7 @@ function DashboardStudio({ onAdd, onNav }) {
     ? `${R.qtdEmAbertoCartao} ${R.qtdEmAbertoCartao === 1 ? 'compra' : 'compras'} na fatura${emAbertoOutros > 0 ? ` + ${emAbertoOutros} ${emAbertoOutros === 1 ? 'outra' : 'outras'}` : ''}`
     : `${R.qtdEmAberto} ${R.qtdEmAberto === 1 ? 'item' : 'itens'}`;
 
-  const { int, dec } = splitBRL(Math.abs(saldoProjetado));
+  const { int, dec } = splitBRL(Math.abs(valorHero));
   const top5 = spendByCategory.slice(0, 5);
   const totalSpend = spendByCategory.reduce((s,d) => s + d.val, 0);
 
@@ -945,6 +962,7 @@ function DashboardStudio({ onAdd, onNav }) {
   const temMetas     = goals.length > 0 && metaAlvo > 0;
 
   // Série mensal real (últimos 7 meses até o mês selecionado) para os gráficos
+  const mesAtualYM = C.ym(new Date());
   const MONTH_LABELS = ['Jan','Fev','Mar','Abr','Mai','Jun','Jul','Ago','Set','Out','Nov','Dez'];
   const flowData = (() => {
     const [selY, selM] = selectedMonth.split('-').map(Number);
@@ -952,9 +970,17 @@ function DashboardStudio({ onAdd, onNav }) {
       let mm = selM - (6 - i), yy = selY;
       while (mm <= 0) { mm += 12; yy -= 1; }
       const ym = `${yy}-${String(mm).padStart(2, '0')}`;
-      const monthTxs = transactions.filter(t => t.mes === ym);
-      const rec = monthTxs.filter(t => t.val > 0 && !t.isTransfer).reduce((s, t) => s + t.val, 0);
-      const des = monthTxs.filter(t => t.val < 0 && !t.isTransfer).reduce((s, t) => s + Math.abs(t.val), 0);
+      // F2-b: mês de competência (salário ligado conta no mês previsto) e,
+      // do mês atual em diante, as ocorrências previstas (D8).
+      const monthTxs = transactions.filter(t => C.mesCompetencia(t) === ym);
+      let rec = monthTxs.filter(t => t.val > 0 && !t.isTransfer).reduce((s, t) => s + t.val, 0);
+      let des = monthTxs.filter(t => t.val < 0 && !t.isTransfer).reduce((s, t) => s + Math.abs(t.val), 0);
+      if (ym >= mesAtualYM) {
+        (previsao?.previstos || []).forEach(p => {
+          if (p.fora || p.mes !== ym) return;
+          if (p.tipo === 'receita') rec += p.valor; else if (p.tipo === 'despesa') des += p.valor;
+        });
+      }
       return { m: MONTH_LABELS[mm - 1], rec, des };
     });
   })();
@@ -967,10 +993,29 @@ function DashboardStudio({ onAdd, onNav }) {
 
   // Recent list (sorted: new first, then by date desc — mocks are already date-desc)
   const recent = monthTransactions.slice(0, 8);
-  const empty = monthTransactions.length === 0;
+  // F2-b: vazio olha também o mês de competência (mesma regra do resumoMes).
+  const empty = !(R.lancamentos > 0) && monthTransactions.length === 0;
+  // F2-b: mês futuro sem lançamentos mostra a projeção quando há algo previsto.
+  const temPrevistoNoMes = !passado && ((R.receitasPrevistas || 0) + (R.despesasPrevistas || 0) > 0);
+  const semRendaNoMes = !passado && !(R.receitasPrevistas > 0) && !(R.receitas > 0);
+  const nomeCurto = lbl.long.split(' de ')[0];
 
   // ── Empty state: mês sem lançamentos ──────────────────────────
-  if (empty) return (
+  if (empty && !temPrevistoNoMes && !passado && R.tempo === 'futuro') return (
+    <div className="fds-page stu-page">
+      <div className="fds-empty-state">
+        <div className="fds-empty-state-icon">📋</div>
+        <h2 className="fds-empty-state-title">Sem renda prevista para {nomeCurto}</h2>
+        <p className="fds-empty-state-lede">
+          Cadastre seu salário em Perfil › Minha renda para ver a previsão de {nomeCurto}.
+        </p>
+        <button className="fds-empty-state-btn" onClick={() => onNav?.('perfil')}>
+          Cadastrar renda
+        </button>
+      </div>
+    </div>
+  );
+  if (empty && !temPrevistoNoMes) return (
     <div className="fds-page stu-page">
       <div className="fds-empty-state">
         <div className="fds-empty-state-icon">📋</div>
@@ -990,9 +1035,9 @@ function DashboardStudio({ onAdd, onNav }) {
   return (
     <div className="fds-page stu-page">
       {/* ─── Editorial hero — via EditorialHero ─── */}
-      {/* empty === false aqui: o early return acima já tratou o mês vazio */}
+      {/* mês vazio só chega aqui quando há previsão (F2-b) */}
       <EditorialHero
-        eyebrow={<><span className="fds-pulse-dot"/> {monthTransactions.length} lançamentos · {lbl.long}</>}
+        eyebrow={<><span className="fds-pulse-dot"/> {empty ? 'Previsão' : `${monthTransactions.length} lançamentos`} · {lbl.long}</>}
         headline={passado ? <>
           {NomeMes} fechou com resultado de{' '}
           <span className={`stu-hero-amt${saldoProjetado < 0 ? ' is-neg' : ''}`} style={{ color: corSinal(saldoProjetado) }}>
@@ -1000,8 +1045,16 @@ function DashboardStudio({ onAdd, onNav }) {
             <span className="int">{int}</span>
             <span className="dec">,{dec}</span>
           </span>.
+        </> : faltaParaContas ? <>
+          Faltam {aprox}
+          <span className="stu-hero-amt is-neg" style={{ color: 'var(--warn, #B45309)' }}>
+            <span className="cur">R$</span>
+            <span className="int">{int}</span>
+            <span className="dec">,{dec}</span>
+          </span>{' '}
+          para as contas de 1 a {ddmm(sep.mes, sep.ateDia)}.
         </> : <>
-          Você fechará {nomeMes}{saldoProjetado >= 0 ? ' com' : ''}{' '}
+          Você fechará {nomeMes}{saldoProjetado >= 0 ? ' com' : ''}{' '}{aprox}
           <span className={`stu-hero-amt${saldoProjetado < 0 ? ' is-neg' : ''}`} style={{ color: saldoProjetado < 0 ? 'var(--bad)' : 'var(--accent)' }}>
             <span className="cur">R$</span>
             <span className="int">{int}</span>
@@ -1012,17 +1065,33 @@ function DashboardStudio({ onAdd, onNav }) {
         lede={<>
           {passado
             ? <>Chegaram <strong className="stu-num">{fmtBRL(R.receitas)}</strong> em receitas e saíram <strong className="stu-num">{fmtBRL(R.despesas)}</strong> em despesas.</>
-            : <>Chegam <strong className="stu-num">{fmtBRL(R.receitas)}</strong> em receitas e saem <strong className="stu-num">{fmtBRL(R.despesas)}</strong> em despesas{R.emAberto > 0 ? <>, <strong className="stu-num">{fmtBRL(R.emAberto)}</strong> delas ainda em aberto</> : null}.</>}
+            : <>Chegam <strong className="stu-num">{R.receitasPrevistas > 0 ? '≈ ' : ''}{fmtBRL(R.receitas)}</strong> em receitas e saem <strong className="stu-num">{R.despesasPrevistas > 0 ? '≈ ' : ''}{fmtBRL(R.despesas)}</strong> em despesas{R.emAberto > 0 ? <>, <strong className="stu-num">{fmtBRL(R.emAberto)}</strong> delas ainda em aberto</> : null}.</>}
           {salarioInfo && <> {salarioInfo}</>}
           {!passado && R.composicao && (
             <span className="stu-eq">
               Saldo previsto = {fmtBRL(R.composicao.livreHoje)} livres hoje
               {R.composicao.aReceber > 0 && <> + {fmtBRL(R.composicao.aReceber)} a receber</>}
+              {Cp.recebePrevisto > 0 && <> + {aprox}{fmtBRL(Cp.recebePrevisto)} de renda prevista</>}
               {R.composicao.emAberto.map(x => (
                 <React.Fragment key={x.mes}> − {fmtBRL(x.valor)} em aberto {x.mes === selectedMonth ? 'em' : 'de'} {C.nomeMesLongo(x.mes)}</React.Fragment>
               ))}
+              {Cp.contasPrevistas > 0 && <> − {fmtBRL(Cp.contasPrevistas)} de contas fixas</>}
+              {Cp.cofrePrevisto > 0 && <> − {fmtBRL(Cp.cofrePrevisto)} para repor cofres</>}
+              {' '}= <strong className="stu-num" style={{ color: corSinal(saldoProjetado) }}>{aprox}{saldoProjetado < 0 ? '−' : ''}{fmtBRL(Math.abs(saldoProjetado))}</strong>.
               <Dica titulo="Saldo previsto">
-                É o dinheiro livre que você tem hoje nas contas (sem os cofres), mais o que ainda vai receber, menos o que ainda falta pagar até o fim de {nomeMes}, inclusive as faturas do cartão. Compra no cartão conta no mês da fatura.
+                É o dinheiro livre que você tem hoje nas contas (sem os cofres), mais o que ainda vai receber (inclusive a renda cadastrada em Perfil › Minha renda), menos o que ainda falta pagar até o fim de {nomeMes}: contas em aberto, contas fixas de Compromissos e as faturas do cartão. Compra no cartão conta no mês da fatura. O "≈" aparece quando entra valor previsto.
+              </Dica>
+            </span>
+          )}
+          {sep && saldoProjetado >= 0 && (
+            <span className="stu-eq">
+              Separado para as contas de 1 a {ddmm(sep.mes, sep.ateDia)}: <strong className="stu-num">− {fmtBRL(sep.valor)}</strong>{' '}
+              ({sep.n} {sep.n === 1 ? 'conta' : 'contas'}).{' '}
+              {livre >= 0
+                ? <>Sobram <strong className="stu-num" style={{ color: 'var(--ok)' }}>{aprox}{fmtBRL(livre)}</strong> livres.</>
+                : <>Faltam <strong className="stu-num" style={{ color: 'var(--bad)' }}>{aprox}{fmtBRL(-livre)}</strong> para essas contas.</>}
+              <Dica titulo="Separado">
+                O salário que cai no fim de {nomeMes} paga as contas do começo de {C.nomeMesLongo(sep.mes)}. Por isso o Fides separa o que vence de 1 a {ddmm(sep.mes, sep.ateDia)} (contas lançadas, contas fixas e faturas do cartão) e mostra como livre só o resto. Você escolhe até que dia separar em Perfil › Minha renda.
               </Dica>
             </span>
           )}
@@ -1050,14 +1119,43 @@ function DashboardStudio({ onAdd, onNav }) {
             </span>
           )}
         </>}
-        notice={receitaTotal === 0 ? (
-          <div className="pln-revenue-hint">
-            <p>
-              💡 Registre suas receitas recorrentes (salário, plantão, freelance)
-              marcando "Repetir mensalmente". Assim a projeção fica realista.
-            </p>
-          </div>
-        ) : null}
+        notice={(() => {
+          const sugs = passado ? [] : (previsao?.sugestoes || []).filter(x => x.month <= selectedMonth);
+          const atras = passado ? [] : (previsao?.atrasadas || []);
+          const ligar = async (x) => {
+            setLigando(x.key);
+            const r = await linkCommitmentPayment({ txId: x.tx._id, id: x.commitmentId, month: x.month });
+            setLigando(null);
+            if (r && r.ok) window.FidesUI.toast.success(`Pronto: "${x.tx.desc || 'lançamento'}" ficou ligado a ${x.titulo}.`);
+            else window.FidesUI.toast.error('Não consegui ligar agora. Tente em Compromissos.', 6000);
+          };
+          const blocos = [];
+          sugs.forEach(x => blocos.push(
+            <div key={x.key} className="pln-revenue-hint">
+              <p>
+                🔗 "{x.tx.desc || 'Lançamento'}" de {fmtBRL(Math.abs(x.tx.val))} parece ser {x.tipo === 'receita' ? 'o' : 'a'} {x.titulo} de {C.nomeMesLongo(x.month)}. Enquanto não ligar, a previsão não conta os dois.{' '}
+                <button className="stu-link" disabled={ligando === x.key} onClick={() => ligar(x)}>{ligando === x.key ? 'Ligando…' : 'Ligar'}</button>
+              </p>
+            </div>
+          ));
+          atras.forEach(x => blocos.push(
+            <div key={x.key} className="pln-revenue-hint">
+              <p>
+                ⏳ {x.titulo} de {C.nomeMesLongo(x.mes)} ({fmtBRL(x.valor)}) ainda não caiu e saiu da previsão.{' '}
+                <button className="stu-link" onClick={() => onNav?.('compromissos')}>Ver em Compromissos</button>
+              </p>
+            </div>
+          ));
+          if (!temRendaPrevista && semRendaNoMes) blocos.push(
+            <div key="renda" className="pln-revenue-hint">
+              <p>
+                💡 Cadastre seu salário e os extras previstos em Perfil › Minha renda. Assim a previsão conta o que ainda vai cair.{' '}
+                <button className="stu-link" onClick={() => onNav?.('perfil')}>Cadastrar renda</button>
+              </p>
+            </div>
+          );
+          return blocos.length ? <>{blocos}</> : null;
+        })()}
         metrics={[
           {
             label: 'Receitas',

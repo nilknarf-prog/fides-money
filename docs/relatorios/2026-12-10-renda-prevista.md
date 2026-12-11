@@ -29,3 +29,9 @@
 | F2-a (18-04a) | Perfil › Minha renda, A receber, Recebi / Já recebi, SQL `supabase/renda-prevista.sql` | Sim, o dono roda no SQL Editor (com desfazer) |
 | F2-b (18-04b) | Projeção: saldo previsto com compromissos, contas separadas, manchete, mês futuro, "Ligar?", salário atrasado | Não |
 | F2-c (18-04c) | Planejamento e assistente | Não |
+
+## F2-b entregue (11/12)
+- O Dashboard passa a ler a renda cadastrada: a manchete mostra o que sobra depois de separar as contas do começo do mês seguinte, e o mês futuro mostra a previsão.
+- Testes: os 13 critérios do plano com a fixture fictícia, mais fatura de cartão e duas regressões vindas da revisão; navegador sem erros.
+- Revisão de código (typescript-reviewer): aprovado com ressalvas; corrigidas antes do PR (match "Ligar?" antes do aviso de atraso, salário adiantado ainda separa, data do mock no Separado, renda pausada não desliga a receita virtual, dia 31 em fevereiro, mês vazio pela competência, dia nulo).
+- Simplificação: o aviso de salário atrasado leva a Compromissos, em vez dos botões "mudar a data / não veio".
