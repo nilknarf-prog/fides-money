@@ -37,3 +37,17 @@ Valores de exemplo fictícios. Análises completas na pasta privada do projeto.
 - `supabase/fides-today.sql`: cria `fides_today()` e troca a data das 5 funções; confere o texto antes de mudar e para se estiver diferente. Desfazer em `supabase/fides-today-desfazer.sql`. Testados em Postgres local; aplicado pelo dono no SQL Editor em 11/12, conferência com as 5 funções usando `fides_today()`.
 - `pay_card_invoice` ganhou `p_date` opcional (até 1 dia à frente, até 120 dias atrás) e deixou de ser executável por `anon`. O app passa a mandar a data do aparelho ao pagar fatura.
 - Revisão de segurança: sem novos parâmetros livres além da data limitada; todas as consultas seguem presas ao `auth.uid()`.
+
+## Fatia A3 (parte 1) — Visão geral limpa
+
+- Pedido do dono (11/12): a página inicial ainda mostrava toda a conta e o "≈". Ele antecipou a A3 para antes da A2.
+- Destaque em palavras (decisão D1): "Previsão: você termina <mês> com R$ X livres." com um ⓘ que explica como o Fides prevê. Quando faltam valores para as contas do começo do mês seguinte: "Previsão: faltam R$ X para as contas de 1 a dd/mm."
+- A conta completa (receitas e despesas, saldo previsto, Separado, resultado do mês, comparação com o mês anterior, reserva) fica recolhida no botão "Ver a conta". Nenhum ⓘ foi removido; todos estão dentro dele.
+- O "≈" saiu da Visão geral. Onde há valor previsto, o texto diz "(com as previstas)".
+- Faixa de números: Receitas · Despesas (total do mês, com "% já pagas") · Em aberto. A meta de poupança saiu do topo (continua em Metas).
+- Títulos das seções sem os números romanos.
+- Celular: as abas do gráfico (Fluxo, Resultado acumulado, Por categoria) ficam numa linha acima da legenda; antes viravam uma caixa estreita que espremia a legenda.
+- Densidade a 428×926 (dados fictícios): 1 destaque + 3 valores em R$ acima da dobra.
+- Verificação: Babel sem erro; tela montada com dados fictícios a 360, 428 e 1280 px, sem estouro de largura; a conta aberta fecha com o valor do destaque.
+- Fica para a parte 2: card da fatura com vencimento e o próximo compromisso.
+

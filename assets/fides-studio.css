@@ -913,3 +913,43 @@
 .pp-pronto { display: flex; align-items: center; gap: 10px; }
 .pp-pronto p { flex: 1; margin: 0; font-size: 13.5px; }
 .fds-empty-state ~ .pp-card, .fds-page > .pp-card { max-width: 100%; }
+
+/* ─── 19-06 (A3): Visão geral limpa ─── */
+/* "Ver a conta": a equação do topo fica recolhida até o toque. */
+.stu-verconta {
+  display: inline-flex; align-items: center; gap: 6px;
+  min-height: 44px; padding: 0 2px;
+  background: none; border: 0; cursor: pointer;
+  font: inherit; font-size: 14px; font-weight: 600;
+  color: var(--accent);
+}
+.stu-verconta:hover { text-decoration: underline; }
+.stu-verconta:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 6px; }
+.stu-verconta-seta { font-size: 11px; }
+.stu-conta {
+  display: block; margin-top: 2px; padding: 4px 0 4px 12px;
+  border-left: 2px solid var(--border);
+}
+.stu-conta .stu-eq:first-child { margin-top: 0; }
+/* Topo com 3 números (Receitas · Despesas · Em aberto). */
+.stu-hero-3 .stu-hero-strip { grid-template-columns: 1fr 1px 1fr 1px 1fr; }
+@media (max-width: 900px) {
+  .stu-hero-3 .stu-hero-strip { grid-template-columns: repeat(3, minmax(0, 1fr)) !important; gap: 8px 12px !important; }
+  .stu-hero-3 .stu-metric-val { font-size: 15px; white-space: nowrap; }
+}
+@media (max-width: 379px) {
+  .stu-hero-3 .stu-hero-strip { grid-template-columns: 1fr 1fr !important; }
+  .stu-hero-3 .stu-hero-strip > .stu-metric:last-child { grid-column: 1 / -1; }
+}
+/* Fluxo do mês no celular: abas numa linha só, em cima; legenda embaixo.
+   Antes as abas viravam uma caixa estreita à direita e espremiam a legenda. */
+@media (max-width: 640px) {
+  .stu-flow .stu-flow-head { flex-direction: column-reverse; align-items: stretch; gap: 10px; padding: 14px 14px 6px; }
+  .stu-flow { min-width: 0; max-width: 100%; }
+  .stu-flow .stu-flow-head { min-width: 0; }
+  .stu-flow .stu-flow-head .fds-tabs { display: flex; flex-wrap: nowrap !important; overflow-x: auto; scrollbar-width: none; width: 0; min-width: 100%; }
+  .stu-flow .stu-flow-head .fds-tabs::-webkit-scrollbar { display: none; }
+  .stu-flow .stu-flow-head .fds-tabs button { flex: 1 1 0; min-width: 0; white-space: normal; line-height: 1.2; font-size: 12px !important; padding: 6px 8px !important; min-height: 40px; }
+  .stu-flow .stu-flow-head .fds-legend { padding: 0; gap: 4px 14px; }
+  .stu-flow .stu-flow-head .fds-legend .lg { white-space: nowrap; }
+}
