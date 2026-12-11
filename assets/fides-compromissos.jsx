@@ -1105,7 +1105,10 @@ function MinhaRendaCard({ onNav }) {
   const linha = ({ c: x, r }) => {
     const det = [];
     if (x.incomeClass === 'extra') det.push(r.proximaVenc ? `previsto ${cmpDataCurta(r.proximaVenc)}/${r.proximaVenc.slice(2, 4)}` : 'recebido');
-    if (x.incomeClass === 'extra' && r.nParcelas > 1) det.push(`${r.feitas}/${r.nParcelas} parcelas`);
+    if (x.incomeClass === 'extra') {
+      if (r.nParcelas > 1) det.push(`${r.feitas}/${r.nParcelas} parcelas`);
+      else if (r.nParcelas == null) det.push(`todo dia ${x.dueDay}`);   // extra "sempre"
+    }
     else det.push(`todo dia ${x.dueDay}`);
     const conta = nomeConta(x.accountId);
     if (conta) det.push(conta);

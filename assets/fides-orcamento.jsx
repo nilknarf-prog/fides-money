@@ -265,7 +265,9 @@
                     React.createElement('b', { className: 'pln-num' },
                       ((c.spent / ctx.receita) * 100).toFixed(1) + '%'
                     ),
-                    ' da receita do mes · base: receitas registradas'
+                    ctx.receitaFonte === 'base'
+                      ? ' da renda base do mês · salários de Minha renda, sem extras'
+                      : ' da receita do mês · base: receitas registradas'
                   )
                 )
               : null
@@ -1305,12 +1307,15 @@
       });
     }, [incPend, categoryUsage, monthTransactions]);
 
-    // Receita do mes
+    // Receita do mes. F2-c (D14): com renda base cadastrada (Minha renda),
+    // o % usa ela (sem extras); senão, as receitas lançadas no mês.
+    var rendaBase = store.rendaBase;
     var receita = React.useMemo(function () {
+      if (rendaBase != null) return rendaBase;
       return monthTransactions
         .filter(function (t) { return t.val > 0 && !t.isTransfer; })
         .reduce(function (s, t) { return s + t.val; }, 0);
-    }, [monthTransactions]);
+    }, [monthTransactions, rendaBase]);
 
     // Construir grupos
     var groups = React.useMemo(function () {
@@ -1563,6 +1568,7 @@
       expanded: expanded,
       editing: editing,
       receita: receita,
+      receitaFonte: rendaBase != null ? 'base' : 'lancadas',
       daysInMonth: daysInMonth,
       dayElapsed: dayElapsed,
       isCurrentMonth: isCurrentMonth,

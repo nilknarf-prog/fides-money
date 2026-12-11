@@ -871,7 +871,7 @@ function UpgradeModal({ open, onClose }) {
 // ─── Studio dashboard ─────────────────────────────────────────
 function DashboardStudio({ onAdd, onNav }) {
   const { transactions, accounts, cards, goals, monthTransactions, prevMonthTransactions, virtualRecurringRevenue, resumoMes, resumoDoMes, faturasDoCartaoCompleto, categories, spendByCategory, budgetGroups, openCategoryModal, selectedMonth, monthLabel, prevMonth, isEmpty, saldoLivre, saldoReserva, saldoInvestido,
-          previsao, temRendaPrevista, linkCommitmentPayment } = useFides();
+          previsao, temRendaPrevista, linkCommitmentPayment, rendaBase } = useFides();
   // F2-b: "Ligar?" em andamento (chave da sugestão) — hook antes dos returns.
   const [ligando, setLigando] = React.useState(null);
 
@@ -945,6 +945,7 @@ function DashboardStudio({ onAdd, onNav }) {
   const corSinal = (v) => (v < 0 ? 'var(--bad)' : 'var(--ok)');
   const temPrev = Rprev.lancamentos > 0;
   const deltaSaldo = R.resultado - Rprev.resultado;
+  const baseRenda = rendaBase != null ? rendaBase : R.receitas;
   const deltaReceitas = R.receitas - Rprev.receitas;
   const prevReceitas = Rprev.receitas;
   const emAbertoOutros = R.qtdEmAberto - R.qtdEmAbertoCartao;
@@ -1159,7 +1160,7 @@ function DashboardStudio({ onAdd, onNav }) {
         metrics={[
           {
             label: 'Receitas',
-            value: `+${fmtBRL(receitaTotal)}`,
+            value: `${R.receitasPrevistas > 0 ? '≈ ' : ''}+${fmtBRL(receitaTotal)}`,
             accent: true,
             sub: prevReceitas > 0 ? (
               <div className="stu-metric-tag" style={{ color: deltaReceitas >= 0 ? 'var(--ok)' : 'var(--bad)' }}>
@@ -1262,14 +1263,15 @@ function DashboardStudio({ onAdd, onNav }) {
             <BudgetBar segments={budgetGroups.map(g => ({ target: g.target, spent: g.spent, limit: g.limit, tint: g.id === 'essencial' ? 'var(--ok)' : g.id === 'estilo' ? 'var(--info)' : 'var(--bad)' }))}/>
           </div>
           <div className="stu-budget-list">
-            {R.receitas <= 0 && (
+            {!(baseRenda > 0) && (
               <div className="stu-budget-meta"><span className="fds-muted">Sem receitas em {nomeMes}: não dá para calcular % da renda.</span></div>
             )}
             {budgetGroups.map(g => {
               const hasLimit = g.limit != null;
               const tint = g.id === 'essencial' ? 'var(--ok)' : g.id === 'estilo' ? 'var(--info)' : 'var(--bad)';
               // Número principal na mesma unidade da meta: % da renda (P0-5).
-              const daRenda = R.receitas > 0 ? g.spent / R.receitas : null;
+              // F2-c (D14): renda base (Minha renda, sem extras) quando houver.
+              const daRenda = baseRenda > 0 ? g.spent / baseRenda : null;
               const acima = daRenda != null && daRenda > g.target;
               return (
                 <div className="stu-budget-row" key={g.id}>
@@ -1278,7 +1280,7 @@ function DashboardStudio({ onAdd, onNav }) {
                     <span className="stu-budget-lbl">{g.label}</span>
                     {g.id === 'essencial' && (
                       <Dica titulo="Metas por grupo">
-                        A regra 50/30/20 sugere gastar até 50% da renda com o essencial, 30% com estilo de vida e 20% com dívidas e investimentos. Você pode mudar essas metas no Planejamento.
+                        A regra 50/30/20 sugere gastar até 50% da renda com o essencial, 30% com estilo de vida e 20% com dívidas e investimentos. Você pode mudar essas metas no Planejamento.{rendaBase != null ? <> Aqui a renda é a sua renda base de {nomeMes} ({fmtBRL(rendaBase)}: salários e rendas fixas de Perfil › Minha renda, sem os extras).</> : null}
                       </Dica>
                     )}
                     <span className={`fds-budget-pct ${daRenda == null ? '' : acima ? 'over' : 'ok'}`}>

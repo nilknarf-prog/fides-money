@@ -1,7 +1,7 @@
 ---
 phase: 18-compromissos-e-lembretes
 plan: 18-04b
-status: em PR (aguarda o ok do dono)
+status: mergeado (PR #28, squash 78bc5b9, 10/12)
 ---
 
 # 18-04b — F2-b: projeção com a renda prevista

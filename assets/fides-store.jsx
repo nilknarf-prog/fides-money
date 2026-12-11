@@ -352,6 +352,23 @@ function ocorrenciasPrevistas({ commitments, transactions, hojeISO, ateMes }) {
   previstos.sort((a, b) => a.vencISO.localeCompare(b.vencISO));
   return { previstos, sugestoes, atrasadas };
 }
+// F2-c (18-04c, D14): renda BASE do mês para o % 50/30/20. Soma as receitas
+// base (Minha renda) que valem no mês: recebida → o valor que caiu; ainda
+// não → o previsto. Extras ficam fora. null = nenhuma renda base no mês
+// (a tela volta a usar as receitas lançadas).
+function rendaBaseMes({ commitments, transactions, mes }) {
+  const pagos = pagosPorCompetencia(transactions);
+  let soma = 0, achou = false;
+  (commitments || []).forEach(c => {
+    if (!c || c.kind !== 'receita' || (c.incomeClass || 'base') !== 'base' || !c.startMonth) return;
+    if (c.startMonth > mes || (c.endMonth && c.endMonth < mes)) return;
+    const p = pagos[c.id + '|' + mes];
+    if (p && p.n > 0) { soma += p.soma; achou = true; return; }
+    if (c.paused) return;
+    soma += Number(c.amount) || 0; achou = true;
+  });
+  return achou && soma > 0 ? Math.round(soma * 100) / 100 : null;
+}
 // Receitas base com "paga as contas do mês seguinte até o dia N".
 function rendasComSeparacao(commitments) {
   return (commitments || [])
@@ -2253,6 +2270,8 @@ function FidesProvider({ children }) {
     return ocorrenciasPrevistas({ commitments, transactions, hojeISO, ateMes: sel > base ? sel : base });
   }, [commitments, transactions, selectedMonth]);
   const rendasSeparacao = React.useMemo(() => rendasComSeparacao(commitments), [commitments]);
+  const rendaBaseDoMes = React.useCallback((ym) => rendaBaseMes({ commitments, transactions, mes: ym }), [commitments, transactions]);
+  const rendaBase = React.useMemo(() => rendaBaseDoMes(selectedMonth), [rendaBaseDoMes, selectedMonth]);
   const resumoDoMes = React.useCallback((ym, receitaVirtual) => window.FidesCalc.resumoMes({
     transactions, mes: ym, mesAtual: window.FidesCalc.ym(new Date()),
     saldoLivre: balances.saldoLivre,
@@ -2341,7 +2360,7 @@ function FidesProvider({ children }) {
     compromissos, commitments, commitmentsReady: mode === 'live' ? commitmentsReady : true,
     addCommitment, updateCommitment, deleteCommitment, payCommitment, undoCommitmentPayment,
     linkCommitmentPayment, unlinkCommitmentPayment, editCommitmentFrom,
-    previsao, temRendaPrevista,
+    previsao, temRendaPrevista, rendaBase, rendaBaseDoMes,
     // Range analytics (TX-03/TX-04 foundation)
     spendByCategoryRange, rangeTransactions,
     // UI toggles
@@ -2401,6 +2420,7 @@ function useFides() {
     incluirComprasTardias: async () => ({ ok: false }),
     virtualRecurringRevenue: [],
     previsao: { previstos: [], sugestoes: [], atrasadas: [] }, temRendaPrevista: false,
+    rendaBase: null, rendaBaseDoMes: () => null,
     resumoDoMes: (ym) => window.FidesCalc.resumoMes({ transactions: TRANSACTIONS, mes: ym, saldoLivre: computeBalances(ACCOUNTS).saldoLivre, cartoes: CARDS.map(c => c.id) }),
     resumoMes: window.FidesCalc.resumoMes({ transactions: TRANSACTIONS, mes: new Date().toISOString().slice(0, 7), saldoLivre: computeBalances(ACCOUNTS).saldoLivre, cartoes: CARDS.map(c => c.id) }),
     compromissos: computeCompromissos({ transactions: TRANSACTIONS, cardList: CARDS, faturasDoCartao: () => [], hojeISO: hojeLocalISO() }),
@@ -2679,6 +2699,6 @@ Object.assign(window, {
   CategoryAvatar, CategoriaModal, CATEGORY_TINTS,
   MoveCatDropdown,
   acctTypeLabel, acctTypeSummary, acctPurpose, isReserva, isLivre, computeBalances, sortLivresPrimeiro,
-  computeCompromissos, hojeLocalISO, diasEntreISO, ocorrenciasPrevistas, rendasComSeparacao,
+  computeCompromissos, hojeLocalISO, diasEntreISO, ocorrenciasPrevistas, rendasComSeparacao, rendaBaseMes,
   somarMeses, mesesEntre, vencimentoDoMes, resumoSerie, somarDiasISO,
 });
