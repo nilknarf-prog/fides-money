@@ -28,18 +28,18 @@ function splitBRL(n) {
 }
 
 // ─── Mock data ────────────────────────────────────────────────
-const USER = { name: 'Deyglison', initials: 'DF', email: 'deyglison@fides.app', plan: 'Pro' };
+const USER = { name: 'Usuário Exemplo', initials: 'UE', email: 'exemplo@fides.app', plan: 'Pro' };
 
 const ACCOUNTS = [
-  { id: 'bradesco', name: 'Bradesco', tag: '5309', balance: 4218.30, type: 'corrente', color: '#CC092F' },
-  { id: 'nubank', name: 'Nubank', tag: '8421', balance: 1892.44, type: 'corrente', color: '#820AD1' },
-  { id: 'infinity', name: 'InfinityPay', tag: '0021', balance: 700.12, type: 'digital', color: '#0F172A' },
+  { id: 'bradesco', name: 'Bradesco', tag: '1001', balance: 4218.30, type: 'corrente', color: '#CC092F' },
+  { id: 'nubank', name: 'Nubank', tag: '2002', balance: 1892.44, type: 'corrente', color: '#820AD1' },
+  { id: 'infinity', name: 'InfinityPay', tag: '3003', balance: 700.12, type: 'digital', color: '#0F172A' },
 ];
 
 const CARDS = [
-  { id: 'nu',    name: 'Nubank Ultravioleta', tag: '••8421', limit: 12000, used: 3284.12, due: '15/jun',
+  { id: 'nu',    name: 'Nubank Ultravioleta', tag: '••2002', limit: 12000, used: 3284.12, due: '15/jun',
     diaFechamento: 5,  diaVencimento: 15, color: '#820AD1' },
-  { id: 'inter', name: 'Inter Black',         tag: '••3120', limit:  8000, used: 1207.99, due: '02/jun',
+  { id: 'inter', name: 'Inter Black',         tag: '••4004', limit:  8000, used: 1207.99, due: '02/jun',
     diaFechamento: 22, diaVencimento: 2,  color: '#FF7A00' },
 ];
 
@@ -137,15 +137,15 @@ const EMOJI_PALETTE = [
 // mês em que foi feita, não no mês da fatura.
 const TRANSACTIONS = [
   // ── Maio 2026 (mês corrente) ────────────────────────────────
-  { d: '30/05', mes: '2026-05', desc: 'Salário PMAM',           cat: 'salario',     acct: 'bradesco', val:  5417.00, status: 'pendente', recur: 'mensal' },
-  { d: '28/05', mes: '2026-05', desc: 'Salário TJAM',           cat: 'salario',     acct: 'bradesco', val:  3331.66, status: 'pendente', recur: 'mensal' },
-  { d: '24/05', mes: '2026-05', desc: 'Parcela Crédito Pessoal',cat: 'divida',      acct: 'bradesco', val:  -427.37, status: 'pago',     recur: 'mensal' },
-  { d: '18/05', mes: '2026-05', desc: 'Renegociação Emp. Ádria',cat: 'divida',      acct: 'nubank',   val:  -302.32, status: 'pendente', sub: '1/47' },
+  { d: '30/05', mes: '2026-05', desc: 'Salário Empresa A',      cat: 'salario',     acct: 'bradesco', val:  5000.00, status: 'pendente', recur: 'mensal' },
+  { d: '28/05', mes: '2026-05', desc: 'Salário Empresa B',      cat: 'salario',     acct: 'bradesco', val:  3000.00, status: 'pendente', recur: 'mensal' },
+  { d: '24/05', mes: '2026-05', desc: 'Parcela Crédito Pessoal',cat: 'divida',      acct: 'bradesco', val:  -400.00, status: 'pago',     recur: 'mensal' },
+  { d: '18/05', mes: '2026-05', desc: 'Renegociação empréstimo',cat: 'divida',      acct: 'nubank',   val:  -300.00, status: 'pendente', sub: '1/47' },
   { d: '15/05', mes: '2026-05', desc: 'Claro',                  cat: 'celular',     acct: 'nubank',   val:  -123.62, status: 'pendente', recur: 'mensal' },
   { d: '13/05', mes: '2026-05', desc: 'Mercado Atacadão',       cat: 'mercado',     acct: 'bradesco', val:  -143.08, status: 'pendente' },
   // Crédito (Nubank fecha dia 5) — compras de Maio entram na fatura de Junho
-  { d: '12/05', mes: '2026-05', desc: 'Bolo aniversário Ádria', cat: 'compras',     acct: 'nu',       val:  -159.00, status: 'pendente' },
-  { d: '10/05', mes: '2026-05', desc: 'Jantar família Ádria',   cat: 'alimentacao', acct: 'nu',       val:   -79.00, status: 'pendente' },
+  { d: '12/05', mes: '2026-05', desc: 'Bolo de aniversário'  , cat: 'compras',     acct: 'nu',       val:  -159.00, status: 'pendente' },
+  { d: '10/05', mes: '2026-05', desc: 'Jantar em família',      cat: 'alimentacao', acct: 'nu',       val:   -79.00, status: 'pendente' },
   { d: '09/05', mes: '2026-05', desc: 'Smart Fit',              cat: 'academia',    acct: 'nu',       val:   -89.90, status: 'pendente', recur: 'mensal' },
   { d: '07/05', mes: '2026-05', desc: 'Netflix',                cat: 'assinaturas', acct: 'nu',       val:   -39.90, status: 'pendente', recur: 'mensal' },
   { d: '06/05', mes: '2026-05', desc: 'Spotify Família',        cat: 'assinaturas', acct: 'nu',       val:   -21.90, status: 'pendente', recur: 'mensal' },
@@ -161,9 +161,9 @@ const TRANSACTIONS = [
   { d: '01/05', mes: '2026-05', desc: 'Aluguel',                cat: 'divida',      acct: 'bradesco', val: -1450.00, status: 'pago',     recur: 'mensal' },
 
   // ── Abril 2026 (histórico) ──────────────────────────────────
-  { d: '28/04', mes: '2026-04', desc: 'Salário PMAM',           cat: 'salario',     acct: 'bradesco', val:  5380.00, status: 'pago',     recur: 'mensal' },
-  { d: '26/04', mes: '2026-04', desc: 'Salário TJAM',           cat: 'salario',     acct: 'bradesco', val:  3290.00, status: 'pago',     recur: 'mensal' },
-  { d: '22/04', mes: '2026-04', desc: 'Parcela Crédito Pessoal',cat: 'divida',      acct: 'bradesco', val:  -427.37, status: 'pago',     recur: 'mensal' },
+  { d: '28/04', mes: '2026-04', desc: 'Salário Empresa A',      cat: 'salario',     acct: 'bradesco', val:  5000.00, status: 'pago',     recur: 'mensal' },
+  { d: '26/04', mes: '2026-04', desc: 'Salário Empresa B',      cat: 'salario',     acct: 'bradesco', val:  3000.00, status: 'pago',     recur: 'mensal' },
+  { d: '22/04', mes: '2026-04', desc: 'Parcela Crédito Pessoal',cat: 'divida',      acct: 'bradesco', val:  -400.00, status: 'pago',     recur: 'mensal' },
   { d: '20/04', mes: '2026-04', desc: 'Camiseta nova',          cat: 'compras',     acct: 'nu',       val:  -129.90, status: 'pago' },
   { d: '15/04', mes: '2026-04', desc: 'Claro',                  cat: 'celular',     acct: 'nubank',   val:  -123.62, status: 'pago',     recur: 'mensal' },
   { d: '14/04', mes: '2026-04', desc: 'Restaurante japonês',    cat: 'alimentacao', acct: 'nu',       val:  -187.00, status: 'pago' },
@@ -176,10 +176,10 @@ const TRANSACTIONS = [
   { d: '01/04', mes: '2026-04', desc: 'Aluguel',                cat: 'divida',      acct: 'bradesco', val: -1450.00, status: 'pago',     recur: 'mensal' },
 
   // ── Março 2026 (histórico mais esparso) ────────────────────
-  { d: '28/03', mes: '2026-03', desc: 'Salário PMAM',           cat: 'salario',     acct: 'bradesco', val:  5380.00, status: 'pago',     recur: 'mensal' },
-  { d: '26/03', mes: '2026-03', desc: 'Salário TJAM',           cat: 'salario',     acct: 'bradesco', val:  3290.00, status: 'pago',     recur: 'mensal' },
+  { d: '28/03', mes: '2026-03', desc: 'Salário Empresa A',      cat: 'salario',     acct: 'bradesco', val:  5000.00, status: 'pago',     recur: 'mensal' },
+  { d: '26/03', mes: '2026-03', desc: 'Salário Empresa B',      cat: 'salario',     acct: 'bradesco', val:  3000.00, status: 'pago',     recur: 'mensal' },
   { d: '24/03', mes: '2026-03', desc: 'Tênis novo',             cat: 'compras',     acct: 'nu',       val:  -389.00, status: 'pago' },
-  { d: '22/03', mes: '2026-03', desc: 'Parcela Crédito Pessoal',cat: 'divida',      acct: 'bradesco', val:  -427.37, status: 'pago',     recur: 'mensal' },
+  { d: '22/03', mes: '2026-03', desc: 'Parcela Crédito Pessoal',cat: 'divida',      acct: 'bradesco', val:  -400.00, status: 'pago',     recur: 'mensal' },
   { d: '15/03', mes: '2026-03', desc: 'Claro',                  cat: 'celular',     acct: 'nubank',   val:  -123.62, status: 'pago',     recur: 'mensal' },
   { d: '12/03', mes: '2026-03', desc: 'Mercado Carrefour',      cat: 'mercado',     acct: 'bradesco', val:  -421.30, status: 'pago' },
   { d: '08/03', mes: '2026-03', desc: 'Combustível Shell',      cat: 'combustivel', acct: 'bradesco', val:  -220.00, status: 'pago' },
@@ -188,18 +188,18 @@ const TRANSACTIONS = [
 
 // Monthly trend — for area chart
 const MONTHLY = [
-  { m: 'Jan', rec: 7820, des: 6432 },
-  { m: 'Fev', rec: 8100, des: 5912 },
-  { m: 'Mar', rec: 7950, des: 7104 },
-  { m: 'Abr', rec: 8420, des: 6890 },
-  { m: 'Mai', rec: 8748, des: 5832 },
-  { m: 'Jun', rec: 8800, des: 6200, future: true },
-  { m: 'Jul', rec: 8800, des: 5400, future: true },
+  { m: 'Jan', rec: 8000, des: 6432 },
+  { m: 'Fev', rec: 8000, des: 5912 },
+  { m: 'Mar', rec: 8000, des: 7104 },
+  { m: 'Abr', rec: 8000, des: 6890 },
+  { m: 'Mai', rec: 9200, des: 5832 },
+  { m: 'Jun', rec: 8000, des: 6200, future: true },
+  { m: 'Jul', rec: 8000, des: 5400, future: true },
 ];
 
 // Category distribution for current month
 const SPEND_BY_CATEGORY = [
-  { key: 'divida',      label: 'Dívida',      val: 2179.69, tint: '#B91C1C' },
+  { key: 'divida',      label: 'Dívida',      val: 2150.00, tint: '#B91C1C' },
   { key: 'mercado',     label: 'Mercado',     val:  464.41, tint: '#F59E0B' },
   { key: 'carro',       label: 'Carro',       val:  148.25, tint: '#7C3AED' },
   { key: 'combustivel', label: 'Combustível', val:  210.00, tint: '#DC2626' },
@@ -212,7 +212,7 @@ const SPEND_BY_CATEGORY = [
 ];
 
 const BUDGET_GROUPS = [
-  { id: 'essencial', label: 'Essencial',          target: 0.50, spent: 1283.51, limit: 4374.33,
+  { id: 'essencial', label: 'Essencial',          target: 0.50, spent: 1283.51, limit: 4000.00,
     cats: [
       { cat: 'mercado',     limit:  700, spent: 464.41 },
       { cat: 'alimentacao', limit:  400, spent: 197.40 },
@@ -221,16 +221,16 @@ const BUDGET_GROUPS = [
       { cat: 'celular',     limit:  150, spent: 123.62 },
       { cat: 'saude',       limit:  200, spent:  67.80 },
     ] },
-  { id: 'estilo', label: 'Estilo de vida',     target: 0.30, spent:  310.70, limit: 2624.60,
+  { id: 'estilo', label: 'Estilo de vida',     target: 0.30, spent:  310.70, limit: 2400.00,
     cats: [
       { cat: 'compras',     limit:  400, spent: 159.00 },
       { cat: 'lazer',       limit:  300, spent:   0 },
       { cat: 'academia',    limit:   90, spent:  89.90 },
       { cat: 'assinaturas', limit:  100, spent:  61.80 },
     ] },
-  { id: 'divida', label: 'Dívidas & investimentos', target: 0.20, spent: 2179.69, limit: 1749.73,
+  { id: 'divida', label: 'Dívidas & investimentos', target: 0.20, spent: 2150.00, limit: 1600.00,
     cats: [
-      { cat: 'divida',       limit: 1800, spent: 2179.69 },
+      { cat: 'divida',       limit: 1800, spent: 2150.00 },
       { cat: 'investimento', limit:  500, spent:    0 },
     ] },
 ];

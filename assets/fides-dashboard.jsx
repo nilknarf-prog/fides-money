@@ -217,8 +217,8 @@ function KpiTile({ label, value, delta, tint, variant, spark, kind, goal }) {
         <div className="fds-kpi-pending">
           <div className="fds-pending-list">
             <span className="dot" style={{ background: 'var(--warn)' }}/>
-            <span>Salário PMAM</span>
-            <span className="amt">+{fmtBRL(5417).replace('R$\u00a0','')}</span>
+            <span>Salário Empresa A</span>
+            <span className="amt">+{fmtBRL(5000).replace('R$\u00a0','')}</span>
           </div>
           <div className="fds-pending-list">
             <span className="dot" style={{ background: 'var(--bad)' }}/>
