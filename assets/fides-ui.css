@@ -221,3 +221,34 @@
   position: absolute !important; width: 1px; height: 1px; padding: 0; margin: -1px;
   overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0;
 }
+
+/* ─── B1 · Logos de bancos (fides-bancos.jsx) ─────────────────────────
+   Logo original sobre fundo neutro: sem filtro, sem recolorir, sem esticar. */
+.fds-bank-logo {
+  display: inline-flex; align-items: center; justify-content: center;
+  flex-shrink: 0; overflow: hidden;
+  background: #fff;
+  box-shadow: inset 0 0 0 1px rgba(0,0,0,.08);
+}
+.fds-bank-logo img { display: block; object-fit: contain; }
+.fds-bank-ini {
+  color: #fff; box-shadow: none;
+  font-family: var(--font-display); font-weight: 700; line-height: 1;
+}
+.fds-banco-outro { color: var(--ink-3); font-size: 18px; font-weight: 600; }
+.fds-banco-picker { display: flex; flex-direction: column; gap: 8px; }
+.fds-banco-grade {
+  display: grid; grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); gap: 6px;
+  max-height: 196px; overflow-y: auto; padding: 2px;
+  overscroll-behavior: contain;
+}
+.fds-banco-op {
+  display: flex; flex-direction: column; align-items: center; gap: 4px;
+  padding: 8px 4px; min-height: 72px;
+  border: 1px solid var(--border); border-radius: 10px; background: var(--card);
+  font: inherit; font-size: 11px; line-height: 1.2; color: var(--ink-2); text-align: center;
+  cursor: pointer; touch-action: manipulation;
+}
+.fds-banco-op span:last-child { overflow-wrap: anywhere; }
+.fds-banco-op.on { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent-soft); color: var(--ink); font-weight: 600; }
+.fds-banco-op:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }

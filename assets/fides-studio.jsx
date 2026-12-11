@@ -1624,12 +1624,14 @@ function DashboardStudio({ onAdd, onNav }) {
         {accounts.map(a => (
           <div className="stu-acct" key={a.id}>
             <div className="stu-acct-h">
-              <div className="stu-acct-mark" style={{ background: a.color }}>
-                <Icon.Bank size={14}/>
-              </div>
+              {acharBanco(a.bank, a.name)
+                ? <BankLogo bank={a.bank} name={a.name} size={28}/>
+                : <div className="stu-acct-mark" style={{ background: a.color }}>
+                    <Icon.Bank size={14}/>
+                  </div>}
               <div className="stu-acct-meta">
                 <div className="stu-acct-name">{a.name}</div>
-                <div className="stu-acct-tag">•• {a.tag}</div>
+                {a.tag ? <div className="stu-acct-tag">•• {a.tag}</div> : null}
               </div>
             </div>
             <div className="stu-acct-bal">{fmtBRL(a.balance)}</div>
@@ -1644,12 +1646,14 @@ function DashboardStudio({ onAdd, onNav }) {
           return (
             <div className="stu-acct stu-cc" key={c.id}>
               <div className="stu-acct-h">
-                <div className="stu-acct-mark" style={{ background: 'var(--ink)' }}>
-                  <Icon.Card size={14}/>
-                </div>
+                {acharBanco(c.bank, c.name)
+                  ? <BankLogo bank={c.bank} name={c.name} size={28}/>
+                  : <div className="stu-acct-mark" style={{ background: 'var(--ink)' }}>
+                      <Icon.Card size={14}/>
+                    </div>}
                 <div className="stu-acct-meta">
                   <div className="stu-acct-name">{c.name}</div>
-                  <div className="stu-acct-tag">{c.tag}</div>
+                  {c.tag ? <div className="stu-acct-tag">{c.tag}</div> : null}
                 </div>
               </div>
               <div className="fds-muted" style={{ fontSize: 12 }}>Fatura de {nomeMes}{fat?.paga ? ' · paga' : ''}</div>
