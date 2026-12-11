@@ -554,6 +554,7 @@ Plans:
 - [x] 19-03a — Layout no celular (Muse 10/12): cabeçalho e barra inferior opacos, barra com a área do gesto do iPhone, botão do assistente acima da barra e recolhendo ao rolar, defensivos contra zoom/corte (campos 16 px, ⓘ, quebra de linha) — PR #26 mergeado
 - [ ] 19-03 (19-03b) — F0b: gráfico legível no iPhone, contraste, bug G; + barra de seleção presa embaixo no celular (o botão do assistente deve sumir com ela)
 - [ ] 19-04 — F0c: P2 (menu, Família, ícone, chip do assistente, sininho)
+- [~] 19-05 — Resultado de Transações × Dashboard (11/12): "Resultado dos lançamentos" + "Com o previsto do mês ≈" (= Resultado do Dashboard), flag única `temPrevisto`, `fmtSinal` — em PR
 
 ### Phase 20: Limites automáticos (relatório do Muse, F1)
 - [ ] TBD — botão próprio, sugestão editável, padrão daqui em diante; critério e média visíveis, sugestão dentro de "Definir limite"; aviso ao lançar pagamento de cartão como despesa (recheck 10/12)
