@@ -68,4 +68,15 @@ Valores de exemplo fictícios. Análises completas na pasta privada do projeto.
 - Botão do assistente: pulsa 2 vezes e para (antes pulsava sem parar); some quando a folha "Mais" está aberta.
 - Texto do Premium: "IA ilimitada" virou "uso amplo da IA, com limite justo de uso", porque existe teto de uso.
 - Verificação: Babel sem erro; telas com dados fictícios a 360, 428, 900 e 1280 px; nenhum nome cortado na barra a 360 e 428 px; sem estouro de largura.
+- Mergeada no PR #37 (ok do dono em 11/12).
+
+## Fatia A4a — Transações limpas
+
+- Um seletor de mês só: o do topo do app. A fileira de meses e o ano dentro de Transações saíram.
+- Chips: Todas · Receitas · Despesas · Em aberto · **Pagas** (Pagas + Em aberto = Despesas).
+- Atalhos com soma: Contas fixas (despesas de Compromissos ou recorrentes, com o total e o % da renda fixa de Minha renda), Maiores despesas (ordena por valor) e Sem categoria (com a contagem). A soma aparece na linha "Soma do filtro".
+- "Organizar por", "Itens por página", "Escopo" (mês único ou período) e Importar/Exportar ficaram recolhidos no botão ⋯.
+- Topo compacto: "N lançamentos em <mês>." O título "Todos os lançamentos" e o texto longo saíram (a maior despesa está no atalho, o em aberto no chip).
+- O "≈" saiu de "Com o previsto do mês" (o texto já diz que é previsto).
+- Verificação: Babel sem erro; dados fictícios a 360, 428 e 1280 px; a 428×926 a lista aparece na 1ª dobra com 3 linhas inteiras; Pagas (4) + Em aberto (1) = Despesas (5); sem estouro de largura.
 
