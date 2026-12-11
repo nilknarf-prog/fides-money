@@ -1013,7 +1013,7 @@ function PrimeirosPassos({ pp, onNav, onIrRenda }) {
 
 function DashboardStudio({ onAdd, onNav }) {
   const { transactions, accounts, cards, goals, monthTransactions, prevMonthTransactions, virtualRecurringRevenue, resumoMes, resumoDoMes, faturasDoCartaoCompleto, categories, spendByCategory, budgetGroups, openCategoryModal, selectedMonth, monthLabel, prevMonth, isEmpty, saldoLivre, saldoReserva, saldoInvestido,
-          previsao, temRendaPrevista, linkCommitmentPayment, rendaBase } = useFides();
+          previsao, temRendaPrevista, linkCommitmentPayment, rendaBase, compromissos } = useFides();
   // F2-b: "Ligar?" em andamento (chave da sugestão) — hook antes dos returns.
   const [ligando, setLigando] = React.useState(null);
   // 19-06 (A3): a conta do topo fica recolhida; abre em "Ver a conta".
@@ -1105,6 +1105,18 @@ function DashboardStudio({ onAdd, onNav }) {
     : `${R.qtdEmAberto} ${R.qtdEmAberto === 1 ? 'item' : 'itens'}`;
 
   const { int, dec } = splitBRL(Math.abs(valorHero));
+  // 19-06 (A3 parte 2): fatura e próximo compromisso logo abaixo do topo.
+  // Mesma lista do sininho e de Compromissos (computeCompromissos).
+  const itensCmp = (compromissos && compromissos.itens) || [];
+  const proxFatura = passado ? null : itensCmp.find(i => i.kind === 'fatura');
+  const proxConta  = passado ? null : itensCmp.find(i => i.kind !== 'fatura');
+  const quandoTxt = (i) => {
+    const dm = `${i.vencISO.slice(8, 10)}/${i.vencISO.slice(5, 7)}`;
+    if (i.dias < 0) return `venceu ${dm}`;
+    if (i.dias === 0) return 'vence hoje';
+    if (i.dias === 1) return 'vence amanhã';
+    return `vence ${dm}`;
+  };
   // 19-06 (A3/D1): o topo diz "Previsão" em palavras; o ⓘ explica a conta.
   const dicaPrevisao = passado ? null : (
     <Dica titulo="Como o Fides prevê">
@@ -1351,6 +1363,31 @@ function DashboardStudio({ onAdd, onNav }) {
           },
         ]}
       />
+
+      {(proxFatura || proxConta) && (
+        <div className="stu-prox">
+          {proxFatura && (
+            <button type="button" className="stu-prox-row" onClick={() => onNav?.('compromissos')}>
+              <span className="stu-prox-ic" aria-hidden="true"><Icon.Card size={14}/></span>
+              <span className="stu-prox-txt">
+                <span className="stu-prox-t">{proxFatura.titulo}</span>
+                <span className={`stu-prox-s${proxFatura.dias < 0 ? ' is-late' : ''}`}>{quandoTxt(proxFatura)}</span>
+              </span>
+              <span className="stu-prox-v">{fmtBRL(proxFatura.valor)}</span>
+            </button>
+          )}
+          {proxConta && (
+            <button type="button" className="stu-prox-row" onClick={() => onNav?.('compromissos')}>
+              <span className="stu-prox-ic" aria-hidden="true"><Icon.Clock size={14}/></span>
+              <span className="stu-prox-txt">
+                <span className="stu-prox-t">{proxConta.dias < 0 ? 'Compromisso atrasado' : 'Próximo compromisso'}</span>
+                <span className={`stu-prox-s${proxConta.dias < 0 ? ' is-late' : ''}`}>{proxConta.titulo} · {quandoTxt(proxConta)}</span>
+              </span>
+              <span className="stu-prox-v">{fmtBRL(proxConta.valor)}</span>
+            </button>
+          )}
+        </div>
+      )}
 
       {/* ─── Capítulo I · Fluxo do mês ─── */}
       <ChapterMark title="Fluxo do mês" caption={`Receitas e despesas · últimos 7 meses · ${anosDaSerie7(selectedMonth)}`}/>

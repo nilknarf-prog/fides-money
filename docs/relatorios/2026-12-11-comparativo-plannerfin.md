@@ -49,5 +49,12 @@ Valores de exemplo fictícios. Análises completas na pasta privada do projeto.
 - Celular: as abas do gráfico (Fluxo, Resultado acumulado, Por categoria) ficam numa linha acima da legenda; antes viravam uma caixa estreita que espremia a legenda.
 - Densidade a 428×926 (dados fictícios): 1 destaque + 3 valores em R$ acima da dobra.
 - Verificação: Babel sem erro; tela montada com dados fictícios a 360, 428 e 1280 px, sem estouro de largura; a conta aberta fecha com o valor do destaque.
-- Fica para a parte 2: card da fatura com vencimento e o próximo compromisso.
+- Parte 1 mergeada no PR #35 (ok do dono em 11/12).
+
+## Fatia A3 (parte 2) — fatura e próximo compromisso
+
+- Abaixo do topo, duas linhas: a próxima fatura em aberto ("Fatura <cartão> · vence dd/mm") e o próximo compromisso ("<conta> · vence amanhã"). Atrasado aparece em vermelho como "venceu dd/mm".
+- Vêm da mesma lista do sininho e de Compromissos (`computeCompromissos`), então os valores batem com essas telas. Tocar abre Compromissos.
+- Mês passado não mostra as linhas. Sem fatura nem compromisso nos próximos 30 dias, elas somem.
+- Densidade a 428×926 (dados fictícios): 1 destaque + 3 números + 2 linhas = 6 valores em R$ acima da dobra, dentro da regra.
 
