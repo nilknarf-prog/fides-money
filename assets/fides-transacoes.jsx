@@ -489,7 +489,7 @@ function TxAdvFiltersModal({ open, onClose, filters, onApply, categories, accoun
 
 // ─── Componente principal ──────────────────────────────────────
 function Transacoes({ variant, onAdd }) {
-  const { monthTransactions, rangeTransactions, spendByCategory, transactions, categories, selectedMonth, setSelectedMonth, monthLabel, addTransaction, addTransactions, updateTransaction, deleteTransaction, accountsPicker: accounts, cards } = useFides();
+  const { monthTransactions, rangeTransactions, spendByCategory, transactions, categories, selectedMonth, setSelectedMonth, monthLabel, addTransaction, addTransactions, updateTransaction, deleteTransaction, accountsPicker: accounts, cards, resumoMes } = useFides();
   // ─── Persistencia page-local (TX-06): todos os useState abaixo que compoem
   // o snapshot persistido usam lazy initializer lendo readTxState(), com
   // fallback ao default anterior. NUNCA hidrata/restaura selectedMonth (global).
@@ -895,12 +895,17 @@ function Transacoes({ variant, onAdd }) {
     };
   }, [baseList]);
 
+  // 19-05: 2ª linha "Com o previsto do mês" = resumoMes.resultado (o mesmo
+  // Resultado do Dashboard); só sem filtro/período, mês não passado e com previsto.
+  const mostraPrevistoBase = !!(resumoMes && resumoMes.temPrevisto);
   // Phase 19: "Soma do filtro" quando há filtro/busca; sem filtro é o Resultado.
   // "Soma da seleção" = linhas marcadas (19-01b, D-C), sem movimentações.
   const Dica = window.FidesUI.Dica;
   const temFiltro = filterType !== 'todas' || !!search
     || advFilters.categoriasSelected.length > 0 || advFilters.contasSelected.length > 0
     || advFilters.recurring !== 'all';
+  const mostraPrevisto = mostraPrevistoBase && !temFiltro && !rangeMode
+    && Math.abs(resumoMes.resultado - totals.saldo) >= 0.005;
   const composicaoTxt = (function() {
     var p = [];
     if (chipCounts.receitas) p.push(chipCounts.receitas + (chipCounts.receitas === 1 ? ' receita' : ' receitas'));
@@ -1373,15 +1378,29 @@ function Transacoes({ variant, onAdd }) {
               )}
             </div>
             <div className="fds-tx-v2-list-head-right">
-              {temFiltro ? 'Soma do filtro:' : (rangeMode ? 'Resultado do período:' : `Resultado de ${window.FidesCalc.nomeMesLongo(selectedMonth)}:`)}&nbsp;
-              <strong style={{ color: totals.saldo >= 0 ? 'var(--ok)' : 'var(--bad)' }}>
-                {totals.saldo < 0 ? '−' : ''}{fmtBRL(Math.abs(totals.saldo))}
-              </strong>
-              <Dica titulo={temFiltro ? 'Soma do filtro' : 'Resultado'}>
-                {temFiltro
-                  ? 'Soma dos lançamentos que aparecem na lista com o filtro ou a busca de agora. Movimentações entre contas ficam de fora.'
-                  : 'Receitas menos despesas do mês, pagas ou em aberto. Movimentações entre contas (inclusive pagamento de fatura) ficam de fora.'}
-              </Dica>
+              <span className="fds-tx-v2-res-row">
+                <span className="fds-tx-v2-res-lbl">
+                  {temFiltro ? 'Soma do filtro:' : (rangeMode ? 'Resultado do período:' : `Resultado dos lançamentos de ${window.FidesCalc.nomeMesLongo(selectedMonth)}:`)}
+                  <Dica titulo={temFiltro ? 'Soma do filtro' : 'Resultado'}>
+                    {temFiltro
+                      ? 'Soma dos lançamentos que aparecem na lista com o filtro ou a busca de agora. Movimentações entre contas ficam de fora.'
+                      : (mostraPrevisto
+                          ? 'Resultado dos lançamentos: receitas menos despesas que já estão na lista, pagas ou em aberto, sem movimentações entre contas. Com o previsto do mês: soma também o que ainda vai entrar ou sair e não foi lançado, como salários e extras de Perfil › Minha renda, receitas recorrentes e contas fixas de Compromissos. É o mesmo Resultado do Dashboard. O ≈ indica valor previsto.'
+                          : 'Receitas menos despesas que já estão na lista, pagas ou em aberto. Movimentações entre contas (inclusive pagamento de fatura) ficam de fora.')}
+                  </Dica>
+                </span>
+                <strong className="fds-tx-v2-res-val" style={{ color: totals.saldo >= 0 ? 'var(--ok)' : 'var(--bad)' }}>
+                  {window.FidesCalc.fmtSinal(totals.saldo)}
+                </strong>
+              </span>
+              {mostraPrevisto && (
+                <span className="fds-tx-v2-res-row is-prev">
+                  <span className="fds-tx-v2-res-lbl">Com o previsto do mês:</span>
+                  <strong className="fds-tx-v2-res-val" style={{ color: resumoMes.resultado >= 0 ? 'var(--ok)' : 'var(--bad)' }}>
+                    ≈ {window.FidesCalc.fmtSinal(resumoMes.resultado)}
+                  </strong>
+                </span>
+              )}
             </div>
           </div>
 
