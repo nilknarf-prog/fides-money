@@ -746,7 +746,7 @@ function FidesAssistant() {
       INTERNAL_ERROR:      'Algo deu errado do nosso lado. Tente novamente.',
       NETWORK:             'Sem conexão. Verifique a internet.',
       TOOL_LIMIT:          'O assistente ficou em loop. Tente reformular a pergunta.',
-      FREE_MONTHLY_LIMIT:  'Você usou toda a degustação gratuita de IA deste mês. O Premium libera mensagens ilimitadas — veja os planos no seu Perfil.',
+      FREE_MONTHLY_LIMIT:  'Você usou toda a degustação gratuita de IA deste mês. O Premium libera uso amplo da IA, com limite justo de uso — veja os planos no seu Perfil.',
       PREMIUM_REQUIRED:    'Esse recurso é exclusivo do plano Premium. Veja os planos no seu Perfil.',
     };
     return map[errCode] || 'Não consegui responder agora. Tente de novo em instantes.';

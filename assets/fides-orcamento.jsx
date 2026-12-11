@@ -1089,7 +1089,7 @@
         GEMINI_KEY_MISSING: 'O assistente está temporariamente indisponível. Tente novamente em instantes.',
         GEMINI_BAD_REQUEST: 'O assistente está temporariamente indisponível. Tente novamente em instantes.',
         NETWORK:            'Sem conexão. Verifique a internet e tente de novo.',
-        FREE_MONTHLY_LIMIT: 'Você usou toda a degustação gratuita de IA deste mês. O Premium libera análises ilimitadas — veja os planos no seu Perfil.',
+        FREE_MONTHLY_LIMIT: 'Você usou toda a degustação gratuita de IA deste mês. O Premium libera uso amplo da IA, com limite justo de uso — veja os planos no seu Perfil.',
         PREMIUM_REQUIRED:   'A Análise da IA é um recurso do plano Premium. Veja os planos no seu Perfil.',
       };
       return map[errCode] || 'Não consegui gerar a análise agora. Tente novamente em instantes.';

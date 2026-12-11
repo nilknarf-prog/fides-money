@@ -57,4 +57,15 @@ Valores de exemplo fictícios. Análises completas na pasta privada do projeto.
 - Vêm da mesma lista do sininho e de Compromissos (`computeCompromissos`), então os valores batem com essas telas. Tocar abre Compromissos.
 - Mês passado não mostra as linhas. Sem fatura nem compromisso nos próximos 30 dias, elas somem.
 - Densidade a 428×926 (dados fictícios): 1 destaque + 3 números + 2 linhas = 6 valores em R$ acima da dobra, dentro da regra.
+- Parte 2 mergeada no PR #36 (ok do dono em 11/12).
+
+## Fatia A2 (19-04) — navegação e ruído
+
+- Celular: barra de baixo própria com 5 itens e o nome de cada um: Início · Transações · + (lançar) · Compromissos (com o número de avisos) · Mais. "Mais" abre uma folha com Planejamento, Contas & cartões, Metas, Perfil, Minha renda e Sair da conta.
+- Computador (a partir de 1024 px): a lateral mostra o nome de cada tela. Entre 769 e 1023 px continua só com ícones e o nome ao passar o mouse.
+- Família saiu da navegação (a tela ainda não existe). Ordem: Visão geral, Transações, Compromissos, Planejamento, Contas & cartões, Metas.
+- Topo do celular: só o mês e o sininho. O atalho do assistente fica só no botão flutuante, o "Lançar" virou o + da barra, "Sair" e Perfil foram para "Mais". O selo "Edição de … · semana · №" saiu de todas as telas.
+- Botão do assistente: pulsa 2 vezes e para (antes pulsava sem parar); some quando a folha "Mais" está aberta.
+- Texto do Premium: "IA ilimitada" virou "uso amplo da IA, com limite justo de uso", porque existe teto de uso.
+- Verificação: Babel sem erro; telas com dados fictícios a 360, 428, 900 e 1280 px; nenhum nome cortado na barra a 360 e 428 px; sem estouro de largura.
 
