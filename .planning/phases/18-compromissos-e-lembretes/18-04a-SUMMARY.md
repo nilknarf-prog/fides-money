@@ -2,7 +2,7 @@
 phase: 18
 plan: 04a
 title: "F2-a — Perfil › Minha renda e A receber"
-status: em PR (aguarda o ok do dono e o SQL no SQL Editor)
+status: mergeado (PR #27, squash 2ac5931; SQL aplicado pelo dono em 10/12)
 date: 2026-12-10
 ---
 
