@@ -79,4 +79,12 @@ Valores de exemplo fictícios. Análises completas na pasta privada do projeto.
 - Topo compacto: "N lançamentos em <mês>." O título "Todos os lançamentos" e o texto longo saíram (a maior despesa está no atalho, o em aberto no chip).
 - O "≈" saiu de "Com o previsto do mês" (o texto já diz que é previsto).
 - Verificação: Babel sem erro; dados fictícios a 360, 428 e 1280 px; a 428×926 a lista aparece na 1ª dobra com 3 linhas inteiras; Pagas (4) + Em aberto (1) = Despesas (5); sem estouro de largura.
+- Mergeada no PR #38 (ok do dono em 11/12).
+
+## Fatia A4b — Planejamento enxuto
+
+- O seletor de mês dentro do Planejamento saiu (fica o do topo do app).
+- O resumo do mês mostra só Realizado · Planejado · Sobra (ou "Acima do planejado") e o alerta de categoria acima do limite. A explicação (gasto nas categorias com limite e sem limite) e o "Sugerir limites" ficam em "Ver a conta".
+- O card "Sobre a regra 50·30·20" começa recolhido; abre com um toque e lembra a escolha.
+- Verificação: Babel sem erro; dados fictícios a 360, 428 e 1280 px; Realizado, Planejado e Sobra fecham com as categorias; sem estouro de largura.
 
