@@ -99,3 +99,15 @@ Valores de exemplo fictícios. Análises completas na pasta privada do projeto.
 - Onde aparece: Contas & cartões, Visão geral (faixa de contas), Transações (ao lado do nome da conta) e Compromissos (fatura do cartão).
 - Correções junto: "••" sem número nas contas e "•••• 0000" nos cartões sem final cadastrado saíram; a barra de baixo do celular (A2) ficava por cima do botão Salvar das janelas de adicionar/editar, agora fica atrás delas.
 - Verificação: Babel sem erro; 16 casos de nome conferidos (inclusive "Internacional", "Next" e texto com HTML, que viram iniciais); dados fictícios a 360, 428 e 1280 px; sem estouro de largura; o botão Salvar fica visível e clicável a 428 px.
+- Mergeada no PR #40 (ok do dono em 11/12).
+
+## Fatia C1a (Phase 20) — limites pelo gasto típico (mediana)
+
+- "Sugerir limites" passou a usar a **mediana** dos últimos 6 meses, contando mês sem gasto como zero e só a partir do primeiro mês com lançamento. Antes era a média só dos meses com gasto, e um gasto anual (IPVA, seguro) virava limite mensal cheio.
+- Cada categoria mostra "mediana · média · meses usados" e tem −10% / Manter / +10% em um toque.
+- **Piso:** o limite nunca fica abaixo do que já está assumido no mês selecionado (lançamentos e parcelas do cartão da categoria, mais compromissos ativos ainda não lançados; compromisso já lançado não conta em dobro).
+- **Gasto esporádico** (mediana zero, sem nada assumido no mês) não ganha limite mensal; a tela sugere cadastrar como compromisso anual.
+- **Limite manual nunca é trocado sem aviso:** categoria que já tem limite vem desmarcada, com "Substitui seu limite de R$ X".
+- Explicação do cálculo atrás de "Como calculamos ⓘ".
+- Verificação: fixtures do plano conferidas (800/900/850 → 850; 0/0/900 → esporádica, sem limite); piso por compromisso (350 sobre mediana 200) e sem contar em dobro quando o compromisso já foi lançado; transferência nunca entra; limite existente aparece como "atual"; telas com dados fictícios a 360 e 428 px, sem estouro de largura.
+- Fica para as próximas fatias: grupos Essencial / Estilo de vida / Futuro com o conserto do grupo não salvo (C1b) e alertas no sininho de 80%, 100% e estouro projetado (C1c).

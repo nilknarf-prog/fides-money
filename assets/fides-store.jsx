@@ -64,6 +64,91 @@ function normalizeTx(row) {
 }
 
 // commitments row → UI (Fatia 2). kind: despesa | reposicao | receita.
+// ─── C1 (Phase 20): limites sugeridos pela MEDIANA ─────────────────────
+// Para cada categoria com gasto, olha até `maxMeses` meses fechados antes do
+// mês selecionado (só a partir do 1º mês com lançamento: antes disso o usuário
+// não usava o app). Mês sem gasto conta como ZERO. A mediana não se deixa puxar
+// por um mês fora da curva (a média de antes transformava um gasto anual em
+// limite mensal cheio).
+//   piso = o que já está assumido no mês selecionado nessa categoria:
+//          despesas já lançadas (parcelas do cartão incluídas) + compromissos
+//          ativos da categoria que ainda não viraram lançamento no mês.
+//   sugerido = max(mediana, piso), arredondado em reais.
+//   mediana 0 com gasto no período e piso 0 → "esporádica": sem limite mensal,
+//          vale mais como compromisso anual.
+// Fixture do plano: 800/900/850 → 850; 0/0/900 → esporádica.
+// Função pura: não escreve nada. `atual` = limite que já vale no mês (se houver).
+function __mediana(vs) {
+  const a = [...vs].sort((x, y) => x - y);
+  const n = a.length;
+  if (!n) return 0;
+  return n % 2 ? a[(n - 1) / 2] : (a[n / 2 - 1] + a[n / 2]) / 2;
+}
+function sugerirLimitesMediana({ transactions = [], categories = {}, categoryLimits = {}, commitments = [], selectedMonth, prevMonth, maxMeses = 6 }) {
+  const mesDe = (t) => (typeof txMonth === 'function' ? txMonth(t) : t.mes) || '';
+  const desp = transactions.filter(t => !t.isTransfer && t.val < 0);
+  let primeiro = null;
+  desp.forEach(t => { const m = mesDe(t); if (m && (!primeiro || m < primeiro)) primeiro = m; });
+  const meses = [];
+  let m = selectedMonth;
+  for (let i = 0; i < maxMeses; i++) {
+    m = prevMonth(m);
+    if (!primeiro || m < primeiro) break;
+    meses.push(m);
+  }
+  const setMeses = new Set(meses);
+  const porMesCat = {};   // { mes: { cat: soma } }
+  const noMes = {};       // gasto já lançado no mês selecionado, por categoria
+  desp.forEach(t => {
+    const tm = mesDe(t);
+    const v = Math.abs(t.val);
+    if (tm === selectedMonth) noMes[t.cat] = (noMes[t.cat] || 0) + v;
+    if (!setMeses.has(tm)) return;
+    porMesCat[tm] = porMesCat[tm] || {};
+    porMesCat[tm][t.cat] = (porMesCat[tm][t.cat] || 0) + v;
+  });
+  // Compromissos ativos no mês ainda sem lançamento ligado.
+  const lancadoDoCompromisso = new Set();
+  desp.forEach(t => {
+    if (t.commitmentId && (t.commitmentMonth || mesDe(t)) === selectedMonth) lancadoDoCompromisso.add(t.commitmentId);
+  });
+  const cmpNoMes = {};
+  (commitments || []).forEach(c => {
+    if (c.kind !== 'despesa' || c.paused || !c.category || !c.startMonth) return;
+    if (c.startMonth > selectedMonth || (c.endMonth && c.endMonth < selectedMonth)) return;
+    if (lancadoDoCompromisso.has(c.id)) return;
+    cmpNoMes[c.category] = (cmpNoMes[c.category] || 0) + (Number(c.amount) || 0);
+  });
+
+  const out = [];
+  const chaves = new Set([...Object.keys(categories), ...Object.keys(noMes), ...Object.keys(cmpNoMes)]);
+  chaves.forEach(cat_key => {
+    if (!categories[cat_key]) return;
+    const valores = meses.map(mm => (porMesCat[mm] || {})[cat_key] || 0);
+    const total = valores.reduce((a, b) => a + b, 0);
+    const piso = Math.round(((noMes[cat_key] || 0) + (cmpNoMes[cat_key] || 0)) * 100) / 100;
+    if (!(total > 0) && !(piso > 0)) return;
+    const mediana = __mediana(valores);
+    const media = valores.length ? total / valores.length : 0;
+    const lim = categoryLimits[cat_key];
+    const atual = lim
+      ? (lim.byMonth && lim.byMonth[selectedMonth] != null ? Number(lim.byMonth[selectedMonth])
+        : (lim.default != null ? Number(lim.default) : null))
+      : null;
+    const esporadica = !(mediana > 0) && total > 0 && !(piso > 0);
+    const c = categories[cat_key] || {};
+    out.push({
+      cat_key, label: c.label || cat_key, emoji: c.emoji || '🏷️',
+      mediana: Math.round(mediana), media: Math.round(media), meses: valores.length,
+      total: Math.round(total), piso: Math.round(piso),
+      monthly_limit: esporadica ? null : Math.round(Math.max(mediana, piso)),
+      esporadica, atual: atual != null && atual > 0 ? atual : null,
+      source: 'mediana',
+    });
+  });
+  return out.sort((a, b) => (a.esporadica - b.esporadica) || ((b.monthly_limit || 0) - (a.monthly_limit || 0)));
+}
+
 function normalizeCommitment(row) {
   return {
     id: row.id,
@@ -1764,72 +1849,11 @@ function FidesProvider({ children }) {
     }
   }, [mode, userId, categoryLimits, refreshData]);
 
-  // ─── Category limits — calcular sugestoes (Lote 6B) ────────────
-  // Para cada categoria SEM limite efetivo no mes selecionado (sem override
-  // e sem default), calcula uma sugestao SEM aplicar:
-  //   1) media dos overrides historicos da categoria (>=2 meses anteriores
-  //      com override) — fonte preferencial, source='historico'; ou
-  //   2) media dos gastos reais (transactions, is_transfer=false, valor<0)
-  //      nos ultimos 3 meses anteriores, source='gastos'; ou
-  //   3) omite a categoria, se nenhuma das duas fontes existir.
-  // Retorna array [{ cat_key, label, emoji, monthly_limit, source }].
-  // Funcao SINCRONA e pura — nao escreve no banco.
-  const computeSuggestions = React.useCallback(() => {
-    const monthsBack = [];
-    let m = selectedMonth;
-    for (let i = 0; i < 12; i++) { m = prevMonth(m); monthsBack.push(m); }
-
-    const spendByMonthCat = {};
-    transactions.forEach(t => {
-      if (t.isTransfer || t.val >= 0) return;
-      const tm = txMonth(t);
-      if (!monthsBack.includes(tm)) return;
-      spendByMonthCat[tm] = spendByMonthCat[tm] || {};
-      spendByMonthCat[tm][t.cat] = (spendByMonthCat[tm][t.cat] || 0) + Math.abs(t.val);
-    });
-
-    const suggestions = [];
-    Object.keys(categories).forEach(cat_key => {
-      const lim = categoryLimits[cat_key];
-      const hasEffective = lim && (
-        (lim.byMonth && lim.byMonth[selectedMonth] != null) ||
-        lim.default != null
-      );
-      if (hasEffective) return;
-
-      const histLimits = (lim && lim.byMonth)
-        ? monthsBack.map(mm => lim.byMonth[mm]).filter(v => v != null && v > 0)
-        : [];
-
-      let value = null;
-      let source = null;
-      if (histLimits.length >= 2) {
-        value = histLimits.reduce((a, b) => a + b, 0) / histLimits.length;
-        source = 'historico';
-      } else {
-        const last3 = monthsBack.slice(0, 3);
-        const spends = last3
-          .map(mm => (spendByMonthCat[mm] || {})[cat_key] || 0)
-          .filter(v => v > 0);
-        if (spends.length) {
-          value = spends.reduce((a, b) => a + b, 0) / spends.length;
-          source = 'gastos';
-        }
-      }
-      if (value && value > 0) {
-        const c = categories[cat_key] || {};
-        suggestions.push({
-          cat_key,
-          label: c.label || cat_key,
-          emoji: c.emoji || '🏷️',
-          monthly_limit: Math.round(value * 100) / 100,
-          source
-        });
-      }
-    });
-
-    return suggestions;
-  }, [selectedMonth, transactions, categories, categoryLimits, prevMonth]);
+  // ─── Category limits — sugestões pela mediana (C1 · Phase 20) ──
+  // Ver sugerirLimitesMediana (topo do arquivo). Não escreve no banco.
+  const computeSuggestions = React.useCallback(() => sugerirLimitesMediana({
+    transactions, categories, categoryLimits, commitments, selectedMonth, prevMonth,
+  }), [selectedMonth, transactions, categories, categoryLimits, commitments, prevMonth]);
 
   // ─── Category limits — aplicar sugestoes selecionadas (Lote 6B) ─
   // Recebe a lista (ja filtrada pelo usuario) e faz upsert no mes selecionado.

@@ -718,8 +718,8 @@
               React.createElement(window.Icon.TrendUp, { size: 17 })
             ),
             React.createElement('span', { className: 'pln-copy-opt-txt' },
-              React.createElement('span', { className: 'pln-copy-opt-main' }, 'Sugerir pela media'),
-              React.createElement('span', { className: 'pln-copy-opt-sub' }, 'Preenche categorias sem limite com base no historico')
+              React.createElement('span', { className: 'pln-copy-opt-main' }, 'Sugerir pelo gasto típico'),
+              React.createElement('span', { className: 'pln-copy-opt-sub' }, 'Mediana dos últimos meses, sem você perder o que já definiu')
             ),
             React.createElement(window.Icon.Right, { size: 16, style: { color: 'var(--muted-2)' } })
           )
@@ -728,16 +728,30 @@
     );
   }
 
-  // ─── Suggest preview sheet (Lote 6B) ───────────────────────
+  // ─── Limites sugeridos pela mediana (C1 · Phase 20) ─────────
+  // Cada linha: valor sugerido + "mediana · média · meses"; −10% / = / +10% em
+  // 1 toque, nunca abaixo do que já está assumido no mês (piso). Categoria que
+  // já tem limite vem DESMARCADA e avisa que substitui. Esporádica não tem
+  // limite mensal: sugere compromisso anual.
   function SuggestPreviewSheet(props) {
     var suggestions = props.suggestions || [];
+    var fmt = function (v) { return window.fmtBRL(v).replace(',00', ''); };
     var stPicked = React.useState(function () {
       var s = new Set();
-      suggestions.forEach(function (sug, i) { s.add(i); });
+      suggestions.forEach(function (sug, i) { if (!sug.esporadica && sug.atual == null) s.add(i); });
       return s;
     });
     var picked = stPicked[0]; var setPicked = stPicked[1];
+    var stAj = React.useState({});
+    var aj = stAj[0]; var setAj = stAj[1];
+    var stInfo = React.useState(false);
+    var info = stInfo[0]; var setInfo = stInfo[1];
 
+    function valorDe(s, i) {
+      var f = aj[i] || 0;
+      var v = Math.round((s.monthly_limit || 0) * (1 + 0.1 * f));
+      return Math.max(v, s.piso || 0);
+    }
     function toggle(i) {
       setPicked(function (p) {
         var n = new Set(p);
@@ -745,8 +759,13 @@
         return n;
       });
     }
+    function ajustar(i, f) {
+      setAj(function (a) { var n = Object.assign({}, a); n[i] = f; return n; });
+      setPicked(function (p) { var n = new Set(p); n.add(i); return n; });
+    }
 
     var pickedCount = picked.size;
+    var nMeses = suggestions.reduce(function (m, s) { return Math.max(m, s.meses || 0); }, 0);
 
     return React.createElement('div', {
       className: 'pln-sheet-backdrop', onClick: props.onClose
@@ -761,38 +780,73 @@
             style: { background: 'var(--accent-soft)', color: 'var(--accent)' }
           }, React.createElement(window.Icon.TrendUp, { size: 20 })),
           React.createElement('div', { className: 'pln-sheet-titles' },
-            React.createElement('div', { className: 'pln-sheet-eyebrow' }, 'Sugestao'),
-            React.createElement('div', { className: 'pln-sheet-title' }, 'Limites sugeridos')
+            React.createElement('div', { className: 'pln-sheet-eyebrow' }, 'Sugestão'),
+            React.createElement('div', { className: 'pln-sheet-title' }, 'Limites pelo seu gasto típico')
           ),
           React.createElement('button', {
-            className: 'pln-sheet-x', onClick: props.onClose
+            className: 'pln-sheet-x', onClick: props.onClose, 'aria-label': 'Fechar'
           }, React.createElement(window.Icon.X, { size: 16 }))
         ),
         React.createElement('div', { className: 'pln-sheet-body' },
-          React.createElement('div', { className: 'pln-field-lbl' },
-            'Selecione as categorias que deseja aplicar'
+          React.createElement('div', { className: 'pln-field-lbl pln-sug-intro' },
+            'Baseado nos últimos ' + nMeses + ' ' + (nMeses === 1 ? 'mês' : 'meses') + '. ',
+            React.createElement('button', {
+              type: 'button', className: 'pln-sug-info', 'aria-expanded': info,
+              onClick: function () { setInfo(!info); }
+            }, info ? 'Fechar ▴' : 'Como calculamos ⓘ')
           ),
+          info ? React.createElement('div', { className: 'pln-sug-explica' },
+            'Usamos a mediana: o valor do meio dos seus meses, contando mês sem gasto como zero. ',
+            'Assim um mês fora da curva não puxa o limite para cima. ',
+            'O limite nunca fica abaixo do que já está assumido no mês (lançamentos, parcelas do cartão e compromissos da categoria). ',
+            'Gasto que aparece só de vez em quando não ganha limite mensal: vale mais como compromisso anual.'
+          ) : null,
           React.createElement('div', { className: 'pln-suggest-list' },
             suggestions.map(function (s, i) {
-              var on = picked.has(i);
-              return React.createElement('button', {
-                key: s.cat_key,
-                className: 'pln-suggest-row' + (on ? ' on' : ''),
-                onClick: function () { toggle(i); }
-              },
-                React.createElement('span', { className: 'pln-suggest-check' },
-                  on ? React.createElement(window.Icon.Check, { size: 14 }) : null
-                ),
-                React.createElement('span', { className: 'pln-suggest-emoji' }, s.emoji),
-                React.createElement('span', { className: 'pln-suggest-info' },
-                  React.createElement('span', { className: 'pln-suggest-label' }, s.label),
-                  React.createElement('span', { className: 'pln-suggest-source' },
-                    s.source === 'historico'
-                      ? 'baseado no historico de limites'
-                      : 'baseado nos gastos recentes'
+              if (s.esporadica) {
+                return React.createElement('div', { key: s.cat_key, className: 'pln-suggest-row pln-sug-esp' },
+                  React.createElement('span', { className: 'pln-suggest-emoji' }, s.emoji),
+                  React.createElement('span', { className: 'pln-suggest-info' },
+                    React.createElement('span', { className: 'pln-suggest-label' }, s.label),
+                    React.createElement('span', { className: 'pln-suggest-source' },
+                      'Gasto de vez em quando (' + fmt(s.total) + ' em ' + s.meses + ' meses). Sem limite mensal: cadastre como compromisso anual em Compromissos.')
                   )
+                );
+              }
+              var on = picked.has(i);
+              var f = aj[i] || 0;
+              var v = valorDe(s, i);
+              return React.createElement('div', {
+                key: s.cat_key, className: 'pln-suggest-row pln-sug-row' + (on ? ' on' : '')
+              },
+                React.createElement('button', {
+                  type: 'button', className: 'pln-sug-pick', role: 'checkbox', 'aria-checked': on,
+                  onClick: function () { toggle(i); }
+                },
+                  React.createElement('span', { className: 'pln-suggest-check' },
+                    on ? React.createElement(window.Icon.Check, { size: 14 }) : null
+                  ),
+                  React.createElement('span', { className: 'pln-suggest-emoji' }, s.emoji),
+                  React.createElement('span', { className: 'pln-suggest-info' },
+                    React.createElement('span', { className: 'pln-suggest-label' }, s.label),
+                    React.createElement('span', { className: 'pln-suggest-source' },
+                      'mediana ' + fmt(s.mediana) + ' · média ' + fmt(s.media) + ' · ' + s.meses + (s.meses === 1 ? ' mês' : ' meses')
+                      + ((s.piso || 0) > 0 && s.piso >= s.mediana ? ' · já assumido ' + fmt(s.piso) : '')),
+                    s.atual != null
+                      ? React.createElement('span', { className: 'pln-suggest-source pln-sug-aviso' },
+                          'Substitui seu limite de ' + fmt(s.atual))
+                      : null
+                  ),
+                  React.createElement('span', { className: 'pln-suggest-value' }, fmt(v))
                 ),
-                React.createElement('span', { className: 'pln-suggest-value' }, window.fmtBRL(s.monthly_limit).replace(',00', ''))
+                React.createElement('div', { className: 'pln-sug-aj', role: 'group', 'aria-label': 'Ajustar ' + s.label },
+                  [[-1, '−10%'], [0, 'Manter'], [1, '+10%']].map(function (o) {
+                    return React.createElement('button', {
+                      key: o[0], type: 'button', className: 'pln-sug-aj-b' + (f === o[0] ? ' on' : ''),
+                      'aria-pressed': f === o[0], onClick: function () { ajustar(i, o[0]); }
+                    }, o[1]);
+                  })
+                )
               );
             })
           )
@@ -805,7 +859,10 @@
             className: 'pln-btn pln-btn-primary',
             disabled: pickedCount === 0,
             onClick: function () {
-              var selected = suggestions.filter(function (_, i) { return picked.has(i); });
+              var selected = [];
+              suggestions.forEach(function (s, i) {
+                if (picked.has(i) && !s.esporadica) selected.push(Object.assign({}, s, { monthly_limit: valorDe(s, i) }));
+              });
               props.onApply(selected);
             }
           }, 'Aplicar (' + pickedCount + ')')
