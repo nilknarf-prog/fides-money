@@ -95,7 +95,13 @@ function cmpSubtitulo(item, nomeConta) {
 }
 
 function CmpAvatar({ item, size = 34 }) {
+  const { cards } = useFides();
   if (item.kind === 'fatura') {
+    // B1: fatura do cartão mostra o logo do banco quando ele está no catálogo.
+    const card = (cards || []).find(c => c.id === item.cardId);
+    if (card && acharBanco(card.bank, card.name)) {
+      return <BankLogo bank={card.bank} name={card.name} size={size} radius={Math.round(size * 0.3)}/>;
+    }
     return (
       <span className="cmp-av cmp-av-fatura" style={{ width: size, height: size }} aria-hidden="true">
         <Icon.Card size={Math.round(size * 0.48)}/>

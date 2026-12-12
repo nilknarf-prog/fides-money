@@ -1,64 +1,6 @@
 // fides-contas.jsx — Studio "Contas & cartões" page
 
-// ─── Logos bancárias ─────────────────────────────────────────
-const BANK_MAP = {
-  nubank:      { file: 'nubank.svg',      bg: '#820AD1' },
-  bradesco:    { file: 'bradesco.svg',    bg: '#CC092F' },
-  inter:       { file: 'inter.svg',       bg: '#FF6600' },
-  bancointer:  { file: 'inter.svg',       bg: '#FF6600' },
-  c6:          { file: 'c6bank.svg',      bg: '#242424' },
-  c6bank:      { file: 'c6bank.svg',      bg: '#242424' },
-  picpay:      { file: 'picpay.svg',      bg: '#21C25E' },
-  infinitepay: { file: 'infinitepay.svg', bg: '#00B14F' },
-  infinity:    { file: 'infinitepay.svg', bg: '#00B14F' },
-  caixa:       { file: 'caixa.svg',       bg: '#005CA9' },
-  itau:        { file: 'itau.svg',        bg: '#003087' },
-  santander:   { file: 'santander.svg',   bg: '#EC0000' },
-};
-
-function BankLogo({ bank = '', name = '', size = 40 }) {
-  const key = (bank + name).toLowerCase().replace(/[\s\-_\.]/g, '');
-  const match = Object.entries(BANK_MAP).find(([k]) => key.includes(k));
-  const initials = (name || bank).trim().split(' ')
-    .map(w => w[0]).join('').slice(0, 2).toUpperCase();
-
-  if (match) {
-    const { file, bg } = match[1];
-    return (
-      <div style={{
-        width: size, height: size, borderRadius: 10,
-        background: bg, display: 'flex',
-        alignItems: 'center', justifyContent: 'center',
-        flexShrink: 0, overflow: 'hidden',
-      }}>
-        <img
-          src={`assets/banks/${file}`}
-          alt={name || bank}
-          width={size * 0.62}
-          height={size * 0.62}
-          style={{ objectFit: 'contain', filter: 'brightness(0) invert(1)' }}
-          onError={e => { e.target.style.display = 'none'; }}
-        />
-      </div>
-    );
-  }
-
-  // Fallback: iniciais com cor automática
-  const colors = ['#4F46E5','#0891B2','#059669','#D97706','#DC2626'];
-  const bg = colors[(initials.charCodeAt(0) || 0) % colors.length];
-  return (
-    <div style={{
-      width: size, height: size, borderRadius: 10,
-      background: bg, display: 'flex',
-      alignItems: 'center', justifyContent: 'center',
-      flexShrink: 0, color: '#fff',
-      fontFamily: 'var(--font-display)',
-      fontWeight: 700, fontSize: size * 0.35,
-    }}>
-      {initials || '?'}
-    </div>
-  );
-}
+// Logos bancárias: BankLogo / BancoPicker / acharBanco vêm de fides-bancos.jsx (B1).
 
 // ─── Ícones locais (não estão no Icon global) ─────────────────
 const __ctnIco = (paths) => ({ size = 16, style, className }) =>
@@ -836,6 +778,20 @@ function ContasStudio({ onAdd }) {
   const [pvEditDue,        setPvEditDue       ] = React.useState('');
   const [pvAddFechamento,  setPvAddFechamento ] = React.useState('');
   const [pvAddDue,         setPvAddDue        ] = React.useState('');
+  // B1: banco escolhido no seletor em grade (chave do catálogo; '' = outro).
+  const [bancoForm, setBancoForm] = React.useState('');
+  const bancosUsados = React.useMemo(() => {
+    const ks = [];
+    [...(accounts || []), ...(cards || [])].forEach(x => { const b = acharBanco(x.bank, x.name); if (b && !ks.includes(b.k)) ks.push(b.k); });
+    return ks;
+  }, [accounts, cards]);
+  // Ao escolher um banco, preenche o nome se ainda estiver vazio.
+  const pickBanco = (k, nome) => {
+    setBancoForm(k);
+    const el = document.querySelector('.fds-modal input[name="name"]');
+    if (el && !el.value.trim() && nome) el.value = nome;
+  };
+  const bancoDe = (x) => { const b = x && acharBanco(x.bank, x.name); return b ? b.k : ''; };
 
   async function handleAddConta(e) {
     e.preventDefault();
@@ -848,6 +804,7 @@ function ContasStudio({ onAdd }) {
       tag:     fd.get('tag')     || '',
       balance: parseFloat(fd.get('balance') || '0'),
       color:   addContaColor,
+      bank:    bancoForm || '',
     });
     if (!novoId) { window.FidesUI.toast.error('Não foi possível criar a conta. Tente de novo.'); return; }
     setAddModal(null);
@@ -863,6 +820,7 @@ function ContasStudio({ onAdd }) {
       due:           fd.get('due')       || '10',
       diaFechamento: fd.get('fechamento') || '03',
       color:         addCartaoColor,
+      bank:          bancoForm || '',
     });
     setAddModal(null);
   }
@@ -879,6 +837,7 @@ function ContasStudio({ onAdd }) {
       tag:     fd.get('tag')     || editConta.tag,
       balance: parseFloat(fd.get('balance') ?? editConta.balance),
       color:   editContaColor,
+      bank:    bancoForm || fd.get('name') || editConta.name,
     });
     if (res && res.ok === false) {
       window.FidesUI.toast.error(msgErroConta(res));
@@ -897,12 +856,13 @@ function ContasStudio({ onAdd }) {
       due:           fd.get('due')        || editCartao.due,
       diaFechamento: fd.get('fechamento') || editCartao.diaFechamento,
       color:         editCartaoColor,
+      bank:          bancoForm || fd.get('name') || editCartao.name,
     });
     setEditCartao(null);
   }
 
-  const openAddContaModal  = () => { setAddModal('conta');  setAddContaColor(BANK_COLORS[accounts.length % BANK_COLORS.length]); };
-  const openAddCartaoModal = () => { setAddModal('cartao'); setAddCartaoColor('#1A1A2E'); };
+  const openAddContaModal  = () => { setAddModal('conta');  setBancoForm(''); setAddContaColor(BANK_COLORS[accounts.length % BANK_COLORS.length]); };
+  const openAddCartaoModal = () => { setAddModal('cartao'); setBancoForm(''); setAddCartaoColor('#1A1A2E'); };
 
   async function handleConfirmDelete() {
     if (!deleteTarget) return;
@@ -1004,8 +964,12 @@ function ContasStudio({ onAdd }) {
               <button className="fds-icon-btn" onClick={() => setEditConta(null)}><Icon.X size={16}/></button>
             </div>
             <form className="fds-modal-body" onSubmit={handleEditConta} style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+              <div className="fds-field">
+                <span className="fds-field-lbl" style={{ fontSize: 12, color: 'var(--ink-3)', display: 'block', marginBottom: 2 }}>Banco</span>
+                <BancoPicker value={bancoForm} onPick={pickBanco} usados={bancosUsados}/>
+              </div>
               <div className="fds-modal-row two">
-                <label className="fds-field"><span>Nome do banco</span><input className="fds-input" name="name" defaultValue={editConta.name} required/></label>
+                <label className="fds-field"><span>Nome da conta</span><input className="fds-input" name="name" defaultValue={editConta.name} required/></label>
                 <label className="fds-field"><span>Tipo</span><select className="fds-input" name="type" defaultValue={editConta.type}><option value="corrente">Corrente</option><option value="digital">Digital</option><option value="poupança">Poupança</option></select></label>
               </div>
               <ContaFinalidadeFields accounts={accounts} conta={editConta}/>
@@ -1037,6 +1001,10 @@ function ContasStudio({ onAdd }) {
               <button className="fds-icon-btn" onClick={() => setEditCartao(null)}><Icon.X size={16}/></button>
             </div>
             <form className="fds-modal-body" onSubmit={handleEditCartao} style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+              <div className="fds-field">
+                <span className="fds-field-lbl" style={{ fontSize: 12, color: 'var(--ink-3)', display: 'block', marginBottom: 2 }}>Banco</span>
+                <BancoPicker value={bancoForm} onPick={pickBanco} usados={bancosUsados}/>
+              </div>
               <div className="fds-modal-row two">
                 <label className="fds-field"><span>Nome do cartão</span><input className="fds-input" name="name" defaultValue={editCartao.name} required/></label>
                 <label className="fds-field"><span>Últimos 4 dígitos</span><input className="fds-input" name="tag" defaultValue={editCartao.tag.replace(/[^\d]/g,'')} maxLength={4}/></label>
@@ -1079,9 +1047,13 @@ function ContasStudio({ onAdd }) {
               <button className="fds-icon-btn" onClick={() => setAddModal(null)}><Icon.X size={16}/></button>
             </div>
             <form className="fds-modal-body" onSubmit={handleAddConta} style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+              <div className="fds-field">
+                <span className="fds-field-lbl" style={{ fontSize: 12, color: 'var(--ink-3)', display: 'block', marginBottom: 2 }}>Banco</span>
+                <BancoPicker value={bancoForm} onPick={pickBanco} usados={bancosUsados}/>
+              </div>
               <div className="fds-modal-row two" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
                 <label className="fds-field">
-                  <span>Nome do banco</span>
+                  <span>Nome da conta</span>
                   <input className="fds-input" name="name" placeholder="Ex: Bradesco" required/>
                 </label>
                 <label className="fds-field">
@@ -1125,6 +1097,10 @@ function ContasStudio({ onAdd }) {
               <button className="fds-icon-btn" onClick={() => setAddModal(null)}><Icon.X size={16}/></button>
             </div>
             <form className="fds-modal-body" onSubmit={handleAddCartao} style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+              <div className="fds-field">
+                <span className="fds-field-lbl" style={{ fontSize: 12, color: 'var(--ink-3)', display: 'block', marginBottom: 2 }}>Banco</span>
+                <BancoPicker value={bancoForm} onPick={pickBanco} usados={bancosUsados}/>
+              </div>
               <div className="fds-modal-row two" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
                 <label className="fds-field">
                   <span>Nome do cartão</span>
@@ -1286,13 +1262,13 @@ function ContasStudio({ onAdd }) {
                 <div className="ctn-account-meta">
                   <div className="ctn-account-name">{a.name}</div>
                   <div className="ctn-account-tag">
-                    {acctTypeLabel(a)}{isReserva(a) ? ' · 🔒 Reserva' : acctPurpose(a) === 'investimento' ? ' · Investimento' : ''} · ••{a.tag}
+                    {acctTypeLabel(a)}{isReserva(a) ? ' · 🔒 Reserva' : acctPurpose(a) === 'investimento' ? ' · Investimento' : ''}{a.tag ? ' · ••' + a.tag : ''}
                   </div>
                 </div>
                 <DotsMenu
                   align="left"
                   items={[
-                    { id: 'edit',   label: 'Editar conta',  icon: 'Edit',  onClick: () => { setEditConta(a); setEditContaColor(a.color || '#00C37B'); } },
+                    { id: 'edit',   label: 'Editar conta',  icon: 'Edit',  onClick: () => { setEditConta(a); setBancoForm(bancoDe(a)); setEditContaColor(a.color || '#00C37B'); } },
                     ...(podeCriarCofre ? [{ id: 'cofre', label: 'Criar cofre', icon: 'Plus', onClick: () => setCofreModal({ mode: 'criar', parent: a }) }] : []),
                     { id: 'delete', label: 'Excluir conta', icon: 'Trash', danger: true, onClick: () => setDeleteTarget({ type: 'conta', id: a.id, name: a.name, cofres }) },
                   ]}
@@ -1323,7 +1299,7 @@ function ContasStudio({ onAdd }) {
                         <button className="ctn-cofre-btn" onClick={() => setCofreModal({ mode: 'resgatar', parent: a, cofre: c })}>Resgatar</button>
                         <DotsMenu
                           items={[
-                            { id: 'edit',   label: 'Editar cofre',  icon: 'Edit',  onClick: () => { setEditConta(c); setEditContaColor(c.color || '#00C37B'); } },
+                            { id: 'edit',   label: 'Editar cofre',  icon: 'Edit',  onClick: () => { setEditConta(c); setBancoForm(bancoDe(c)); setEditContaColor(c.color || '#00C37B'); } },
                             { id: 'delete', label: 'Excluir cofre', icon: 'Trash', danger: true, onClick: () => setDeleteTarget({ type: 'conta', id: c.id, name: c.name }) },
                           ]}
                         />
@@ -1448,13 +1424,13 @@ function ContasStudio({ onAdd }) {
                         ...(faturasPagaveis.length > 0 ? [
                           { id: 'pay', label: 'Pagar faturas', icon: 'Check', onClick: handlePay },
                         ] : []),
-                        { id: 'edit',   label: 'Editar cartão', icon: 'Edit',  onClick: () => { setEditCartao(c); setEditCartaoColor(c.color || '#1A1A2E'); setPvEditFechamento(String(c.diaFechamento || '')); setPvEditDue(String(c.diaVencimento || c.due || '')); } },
+                        { id: 'edit',   label: 'Editar cartão', icon: 'Edit',  onClick: () => { setEditCartao(c); setBancoForm(bancoDe(c)); setEditCartaoColor(c.color || '#1A1A2E'); setPvEditFechamento(String(c.diaFechamento || '')); setPvEditDue(String(c.diaVencimento || c.due || '')); } },
                         { id: 'delete', label: 'Excluir cartão',icon: 'Trash', danger: true, onClick: () => setDeleteTarget({ type: 'cartao', id: c.id, name: c.name }) },
                       ]}
                     />
                   </div>
                 </div>
-                <div className="ctn-card-visual-num">•••• •••• •••• {c.tag.replace(/[^\d]/g,'').slice(-4) || '0000'}</div>
+                {String(c.tag || '').replace(/[^\d]/g,'') ? <div className="ctn-card-visual-num">•••• {String(c.tag).replace(/[^\d]/g,'').slice(-4)}</div> : <div className="ctn-card-visual-num" aria-hidden="true"/>}
                 <div className="ctn-card-visual-foot" style={{ justifyContent: 'flex-end' }}>
                   <div>
                     <div className="ctn-card-visual-lbl">Vence</div>

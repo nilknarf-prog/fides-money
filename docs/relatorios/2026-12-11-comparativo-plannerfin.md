@@ -87,4 +87,15 @@ Valores de exemplo fictícios. Análises completas na pasta privada do projeto.
 - O resumo do mês mostra só Realizado · Planejado · Sobra (ou "Acima do planejado") e o alerta de categoria acima do limite. A explicação (gasto nas categorias com limite e sem limite) e o "Sugerir limites" ficam em "Ver a conta".
 - O card "Sobre a regra 50·30·20" começa recolhido; abre com um toque e lembra a escolha.
 - Verificação: Babel sem erro; dados fictícios a 360, 428 e 1280 px; Realizado, Planejado e Sobra fecham com as categorias; sem estouro de largura.
+- Mergeada no PR #39 (ok do dono em 11/12).
 
+## Fatia B1 — logos reais dos bancos
+
+- 20 logos oficiais (diretório público do Open Finance Brasil, via o acervo `rzmt/logos-bancos-br`) em `assets/banks/`, com o aviso de marcas em `assets/banks/LEIA-ME.md`. Uso só para identificar a instituição.
+- Catálogo único em `assets/fides-bancos.jsx`: chave, nome e apelidos. O casamento é por palavra inteira e sem acento: "Itaú", "itau" e "Banco Itaú" mostram o Itaú; "Internacional" não vira Inter; banco fora do catálogo vira iniciais, sem bloquear nada.
+- O logo aparece original sobre fundo branco neutro (antes era pintado de branco sobre a cor do banco). Nada é recolorido nem esticado.
+- Segurança: o endereço da imagem sai só do catálogo (chave fixa para arquivo fixo); nada do que o usuário digita entra no `src`. Os SVGs não têm script nem link externo e são carregados como imagem.
+- Seletor em grade com busca ao criar ou editar conta e cartão; os bancos que você já usa aparecem primeiro; "Outro banco" para o que não estiver na lista. Escolher um banco preenche o nome se estiver vazio. A chave vai na coluna `bank`, que já existe (sem mudança no banco).
+- Onde aparece: Contas & cartões, Visão geral (faixa de contas), Transações (ao lado do nome da conta) e Compromissos (fatura do cartão).
+- Correções junto: "••" sem número nas contas e "•••• 0000" nos cartões sem final cadastrado saíram; a barra de baixo do celular (A2) ficava por cima do botão Salvar das janelas de adicionar/editar, agora fica atrás delas.
+- Verificação: Babel sem erro; 16 casos de nome conferidos (inclusive "Internacional", "Next" e texto com HTML, que viram iniciais); dados fictícios a 360, 428 e 1280 px; sem estouro de largura; o botão Salvar fica visível e clicável a 428 px.

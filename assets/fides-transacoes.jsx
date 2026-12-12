@@ -66,9 +66,9 @@ function inferirAnoDDMM(dd, mm, modo) {
 
 function acctNameOf(id, accounts, cards) {
   var a = accounts.find(function(x) { return x.id === id; });
-  if (a) return { name: a.name, color: a.color, kind: 'conta' };
+  if (a) return { name: a.name, color: a.color, kind: 'conta', bank: a.bank };
   var c = cards.find(function(x) { return x.id === id; });
-  if (c) return { name: c.name, color: c.color || 'var(--ink-3)', kind: 'cartao' };
+  if (c) return { name: c.name, color: c.color || 'var(--ink-3)', kind: 'cartao', bank: c.bank };
   return null;
 }
 
@@ -1533,7 +1533,9 @@ function Transacoes({ variant, onAdd }) {
 
                       {acctInfo && (
                         <span className="fds-tx-v2-card-meta">
-                          {acctInfo.kind === 'cartao'
+                          {acharBanco(acctInfo.bank, acctInfo.name)
+                            ? <BankLogo bank={acctInfo.bank} name={acctInfo.name} size={16} radius={4}/>
+                            : acctInfo.kind === 'cartao'
                             ? <Icon.Card size={11}/>
                             : <span className="fds-tx-v2-card-dot" style={{ background: acctInfo.color }}/>}
                           {acctInfo.name}
