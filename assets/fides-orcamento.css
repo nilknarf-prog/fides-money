@@ -893,3 +893,28 @@
   display: inline-flex; align-items: center; min-height: 44px; margin-left: 4px;
   background: none; border: 0; padding: 0 4px; color: var(--accent); font-weight: 600; cursor: pointer;
 }
+
+/* ── C1 (Phase 20): limites pela mediana ─────────────────────── */
+.pln-sug-intro { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px; }
+.pln-sug-info {
+  background: none; border: 0; padding: 0; font: inherit; font-weight: 600;
+  color: var(--accent); cursor: pointer; text-decoration: underline; text-underline-offset: 2px;
+}
+.pln-sug-explica {
+  margin-top: 6px; padding: 10px 12px; border-radius: 10px;
+  background: var(--card-soft, var(--accent-soft)); color: var(--ink-2);
+  font-size: 12.5px; line-height: 1.5;
+}
+.pln-sug-row { flex-direction: column; align-items: stretch; gap: 8px; cursor: default; }
+.pln-sug-pick {
+  display: flex; align-items: center; gap: 10px; width: 100%;
+  background: none; border: 0; padding: 0; font: inherit; text-align: left; cursor: pointer;
+}
+.pln-sug-aviso { color: var(--warn, #B45309); font-weight: 600; }
+.pln-sug-aj { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; padding-left: 30px; }
+.pln-sug-aj-b {
+  min-height: 36px; border-radius: 9px; border: 1px solid var(--border); background: var(--card);
+  font: inherit; font-size: 12.5px; font-weight: 600; color: var(--ink-2); cursor: pointer; touch-action: manipulation;
+}
+.pln-sug-aj-b.on { border-color: var(--accent); color: var(--accent); background: var(--accent-soft); }
+.pln-sug-esp { cursor: default; background: var(--card); opacity: .92; }
