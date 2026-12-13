@@ -15,8 +15,18 @@
   var GROUP_META = {
     essencial: { label: 'Essencial',                tint: 'var(--g-essencial)', target: 50 },
     estilo:    { label: 'Estilo de vida',           tint: 'var(--g-estilo)',    target: 30 },
-    divida:    { label: 'Dívidas & investimentos',  tint: 'var(--g-divida)',    target: 20 }
+    divida:    { label: 'Futuro',                   tint: 'var(--g-divida)',    target: 20, sub: 'guardar, investir e quitar dívidas' }
   };
+
+  // C1b: o grupo `divida` aparece como "Futuro", com duas partes (sem migrar
+  // dados: o id continua `divida`). "Guardar e investir" = categoria de
+  // investimento/reserva; o resto é "Quitar dívidas".
+  function subFuturo(c) {
+    var k = String(c.cat_key || c.cat || '');
+    if (k === 'investimento') return 'investir';
+    var t = String(c.label || k).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+    return /invest|reserva|poupan|previd|guard|cofre|aplica/.test(t) ? 'investir' : 'divida';
+  }
 
   // Cooldown do botao "Analise da IA" (WR-01) — mesmos nomes/valores do chat (fides-claude.jsx:9-10)
   var COOLDOWN_NORMAL_SEC = 4;
@@ -307,6 +317,34 @@
   }
 
   // ─── Group section ─────────────────────────────────────────
+  function PlnFuturoBody(props) {
+    var g = props.g; var ctx = props.ctx;
+    var partes = [
+      { id: 'investir', titulo: 'Guardar e investir' },
+      { id: 'divida',   titulo: 'Quitar dívidas' }
+    ];
+    var fmt = function (v) { return window.fmtBRL(v); };
+    return React.createElement(React.Fragment, null, partes.map(function (p) {
+      var comLim = g.withLimit.filter(function (c) { return subFuturo(c) === p.id; });
+      var semLim = g.noLimit.filter(function (c) { return subFuturo(c) === p.id; });
+      var guardado = p.id === 'investir' ? (ctx.guardadoCofres || 0) : 0;
+      if (!comLim.length && !semLim.length && !(guardado > 0)) return null;
+      return React.createElement('div', { key: p.id, className: 'pln-futuro-parte' },
+        React.createElement('div', { className: 'pln-group-nolimit-hd pln-futuro-hd' }, p.titulo),
+        guardado > 0 ? React.createElement('div', { className: 'pln-futuro-cofre' },
+          'Guardado nos cofres este mês: ', React.createElement('b', { className: 'pln-num' }, fmt(guardado)),
+          React.createElement('span', null, ' · transferência, não conta como despesa')
+        ) : null,
+        comLim.length ? React.createElement('div', { className: 'pln-group-cats' },
+          comLim.map(function (c) { return React.createElement(PlnCategoryCard, { key: c.cat_key, c: c, ctx: ctx }); })
+        ) : null,
+        semLim.length ? React.createElement('div', { className: 'pln-group-cats' },
+          semLim.map(function (c) { return React.createElement(PlnNoLimitCard, { key: c.cat_key, c: c, onDefine: ctx.onOpenLimit }); })
+        ) : null
+      );
+    }));
+  }
+
   function PlnGroupSection(props) {
     var g = props.g;
     var ctx = props.ctx;
@@ -337,6 +375,7 @@
         React.createElement('div', { className: 'pln-group-meta' },
           React.createElement('div', { className: 'pln-group-name' },
             gm.label,
+            gm.sub ? React.createElement('span', { className: 'pln-group-subname' }, gm.sub) : null,
             React.createElement('span', { className: 'pln-group-target' },
               'meta ',
               React.createElement('b', { style: { fontWeight: 700 } }, g.target != null ? g.target : gm.target),
@@ -363,12 +402,13 @@
           style: { color: pctColor }
         }, g.limit > 0 ? Math.round(pct * 100) + '%' : '')
       ),
-      React.createElement('div', { className: 'pln-group-cats' },
+      g.id === 'divida' ? React.createElement(PlnFuturoBody, { g: g, ctx: ctx }) : null,
+      g.id === 'divida' ? null : React.createElement('div', { className: 'pln-group-cats' },
         g.withLimit.map(function (c) {
           return React.createElement(PlnCategoryCard, { key: c.cat_key, c: c, ctx: ctx });
         })
       ),
-      g.noLimit.length > 0
+      g.id !== 'divida' && g.noLimit.length > 0
         ? React.createElement(React.Fragment, null,
             React.createElement('div', { className: 'pln-group-nolimit-hd' }, 'Sem limite'),
             React.createElement('div', { className: 'pln-group-cats' },
@@ -603,7 +643,7 @@
           [
             { id: 'essencial', label: 'Essencial', tint: 'var(--g-essencial)', val: ess, set: setEss },
             { id: 'estilo',    label: 'Estilo de vida', tint: 'var(--g-estilo)', val: est, set: setEst },
-            { id: 'divida',    label: 'Dividas & invest.', tint: 'var(--g-divida)', val: div, set: setDiv },
+            { id: 'divida',    label: 'Futuro', tint: 'var(--g-divida)', val: div, set: setDiv },
           ].map(function (r) {
             return React.createElement('div', { key: r.id, className: 'pln-tgt-row' },
               React.createElement('span', { className: 'pln-tgt-dot', style: { background: r.tint } }),
@@ -1623,7 +1663,29 @@
         });
     }
 
+    // C1b: transferências de uma conta livre para um cofre (reserva ou
+    // investimento) no mês. É progresso do "Guardar e investir", mas nunca
+    // entra em despesas, no resumo do mês nem na soma das categorias. Par sem
+    // origem livre conhecida (cofre → cofre, conta mal marcada) não conta.
+    var guardadoCofres = (function () {
+      var accs = store.accounts || [];
+      var porId = {}; accs.forEach(function (a) { porId[a.id] = a; });
+      var cofre = function (a) { return a && (a.purpose === 'reserva' || a.purpose === 'investimento'); };
+      var livre = function (a) { return a && (!a.purpose || a.purpose === 'livre'); };
+      var porGrupo = {};
+      monthTransactions.forEach(function (t) { if (t.isTransfer && t.transferGroup) (porGrupo[t.transferGroup] = porGrupo[t.transferGroup] || []).push(t); });
+      var soma = 0;
+      Object.keys(porGrupo).forEach(function (k) {
+        var par = porGrupo[k];
+        var entra = par.find(function (t) { return t.val > 0; });
+        var sai = par.find(function (t) { return t.val < 0; });
+        if (entra && sai && cofre(porId[entra.acct]) && livre(porId[sai.acct])) soma += entra.val;
+      });
+      return Math.round(soma * 100) / 100;
+    })();
+
     var ctx = {
+      guardadoCofres: guardadoCofres,
       expanded: expanded,
       editing: editing,
       receita: receita,

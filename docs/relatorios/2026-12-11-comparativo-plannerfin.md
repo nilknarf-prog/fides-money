@@ -111,3 +111,12 @@ Valores de exemplo fictícios. Análises completas na pasta privada do projeto.
 - Explicação do cálculo atrás de "Como calculamos ⓘ".
 - Verificação: fixtures do plano conferidas (800/900/850 → 850; 0/0/900 → esporádica, sem limite); piso por compromisso (350 sobre mediana 200) e sem contar em dobro quando o compromisso já foi lançado; transferência nunca entra; limite existente aparece como "atual"; telas com dados fictícios a 360 e 428 px, sem estouro de largura.
 - Fica para as próximas fatias: grupos Essencial / Estilo de vida / Futuro com o conserto do grupo não salvo (C1b) e alertas no sininho de 80%, 100% e estouro projetado (C1c).
+- Mergeada no PR #41 (ok do dono em 11/12).
+
+## Fatia C1b (Phase 20) — grupo Futuro e grupo que não salvava
+
+- O terceiro grupo da regra 50·30·20 passou a se chamar **Futuro** ("guardar, investir e quitar dívidas"). Dentro dele, duas partes: **Guardar e investir** (Investimento e categorias de reserva, poupança, previdência) e **Quitar dívidas** (o resto). O id interno continua `divida`, então não houve migração de dados nem de `group_targets`.
+- "Guardar e investir" mostra **quanto foi para os cofres no mês** (transferência de uma conta livre para uma conta de reserva ou investimento). Isso é progresso, nunca despesa: não entra no total do grupo, no resumo do mês nem na soma das categorias. Transferência entre cofres ou de conta sem finalidade conhecida não conta.
+- **Bug corrigido:** mudar o grupo de uma categoria padrão não salvava (só as personalizadas gravavam). Agora grava uma linha em `user_categories` com `custom = false` (a coluna já existia; sem mudança no banco, RLS do próprio usuário). Essa linha guarda só o grupo; nome, cor e emoji continuam os do app, e a categoria continua sem poder ser excluída.
+- **Correção junto:** com a lateral de 208 px (A2), o topo do computador estourava entre 1024 e ~1400 px e o botão Sair ficava fora da tela. A busca agora encolhe primeiro.
+- Verificação: Babel sem erro; mescla de categorias conferida (padrão muda só o grupo, personalizada continua personalizada, chave desconhecida é ignorada); grupo Futuro com dados fictícios (gasto do grupo 700 sem os 200 guardados no cofre); largura do documento igual à da tela em 800, 900, 1024, 1100, 1280 e 1440 px.

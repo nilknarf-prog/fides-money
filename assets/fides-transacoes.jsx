@@ -2348,7 +2348,7 @@ function NovaTransacaoModal({ open, onClose, onSave, variant, onIrRenda }) {
                           <option key={k} value={k}>{c.emoji ? c.emoji + '  ' : ''}{c.label}</option>
                         ))}
                       </optgroup>
-                      <optgroup label="Dívidas & investimentos">
+                      <optgroup label="Futuro (guardar, investir, dívidas)">
                         {Object.entries(categories).filter(([,c]) => c.group === 'divida').map(([k,c]) => (
                           <option key={k} value={k}>{c.emoji ? c.emoji + '  ' : ''}{c.label}</option>
                         ))}

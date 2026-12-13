@@ -228,7 +228,7 @@ const BUDGET_GROUPS = [
       { cat: 'academia',    limit:   90, spent:  89.90 },
       { cat: 'assinaturas', limit:  100, spent:  61.80 },
     ] },
-  { id: 'divida', label: 'Dívidas & investimentos', target: 0.20, spent: 2150.00, limit: 1600.00,
+  { id: 'divida', label: 'Futuro', target: 0.20, spent: 2150.00, limit: 1600.00,
     cats: [
       { cat: 'divida',       limit: 1800, spent: 2150.00 },
       { cat: 'investimento', limit:  500, spent:    0 },

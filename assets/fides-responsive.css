@@ -1236,3 +1236,13 @@ img, svg, video { max-width: 100%; height: auto; }
   .fds-sb-slim-foot { align-items: stretch; }
   .fds-sb-slim-avatar { margin: 4px 8px 0; }
 }
+
+/* C1b: com a lateral de 208 px (A2), o topo estourava entre 1024 e ~1400 px
+   e o botão Sair ficava fora da tela. A busca encolhe primeiro. */
+@media (min-width: 769px) {
+  .stu-mast-l { min-width: 0; }
+  .stu-mast-r { min-width: 0; flex: 0 1 auto; }
+  .stu-mast-search { width: auto; flex: 0 1 320px; min-width: 120px; }
+  .stu-mast-search input { min-width: 0; width: 100%; }
+  .stu-mast-r > :not(.stu-mast-search) { flex-shrink: 0; }
+}

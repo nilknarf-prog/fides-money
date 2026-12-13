@@ -918,3 +918,13 @@
 }
 .pln-sug-aj-b.on { border-color: var(--accent); color: var(--accent); background: var(--accent-soft); }
 .pln-sug-esp { cursor: default; background: var(--card); opacity: .92; }
+
+/* ── C1b: grupo Futuro (guardar e investir · quitar dívidas) ─────── */
+.pln-group-subname { margin-left: 6px; font-size: 11.5px; font-weight: 500; color: var(--muted); letter-spacing: 0; }
+.pln-futuro-parte + .pln-futuro-parte { margin-top: 6px; }
+.pln-futuro-cofre {
+  margin: 2px 0 8px; padding: 8px 12px; border-radius: 10px;
+  background: var(--accent-soft); color: var(--ink-2); font-size: 12.5px; line-height: 1.45;
+}
+.pln-futuro-cofre b { color: var(--accent); }
+.pln-futuro-cofre span { color: var(--muted); }

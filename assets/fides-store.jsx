@@ -600,8 +600,23 @@ function normalizeCategory(row) {
     group: row.grp,
     tint:  row.tint,
     emoji: row.emoji,
-    custom: true,
+    custom: row.custom !== false,
   };
+}
+
+// C1b: linhas de user_categories com custom=false são só o GRUPO escolhido
+// pelo usuário para uma categoria padrão (antes mudar o grupo de uma padrão
+// não persistia). Nome, cor e emoji continuam os do código.
+function mesclarCategorias(rows) {
+  const out = { ...CATEGORIES, ...SYSTEM_CATEGORIES };
+  (rows || []).forEach(r => {
+    if (r.custom === false) {
+      if (CATEGORIES[r.cat_key] && r.grp) out[r.cat_key] = { ...CATEGORIES[r.cat_key], group: r.grp };
+      return;
+    }
+    out[r.cat_key] = normalizeCategory(r);
+  });
+  return out;
 }
 
 // ─── Goal cover Storage helpers (Supabase Storage — bucket goal-covers) ──
@@ -820,8 +835,7 @@ function FidesProvider({ children }) {
       // Isolado em try/catch para nunca quebrar o load do restante dos dados.
       try {
         if (catRes && !catRes.error) {
-          const custom = Object.fromEntries((catRes.data || []).map(r => [r.cat_key, normalizeCategory(r)]));
-          setCategories({ ...CATEGORIES, ...SYSTEM_CATEGORIES, ...custom });
+          setCategories(mesclarCategorias(catRes.data));
         } else {
           if (catRes && catRes.error) console.error('[Fides] Erro categorias:', catRes.error.message);
           setCategories({ ...CATEGORIES, ...SYSTEM_CATEGORIES });
@@ -1698,6 +1712,21 @@ function FidesProvider({ children }) {
     const prevCat = categories[id];
     if (!prevCat) return;
     setCategories(prev => prev[id] ? { ...prev, [id]: { ...prev[id], ...patch } } : prev);
+    // C1b: categoria padrão só pode mudar de grupo; grava numa linha custom=false.
+    if (mode === 'live' && userId && !prevCat.custom && patch.group !== undefined && CATEGORIES[id]) {
+      try {
+        const { error } = await window.fidesDb.from('user_categories').upsert({
+          user_id: userId, cat_key: id, label: prevCat.label, emoji: prevCat.emoji, tint: prevCat.tint,
+          grp: patch.group, custom: false,
+        }, { onConflict: 'user_id,cat_key' });
+        if (error) throw error;
+      } catch (err) {
+        console.error('[Fides] updateCategory (padrão):', err.message);
+        setCategories(prev => ({ ...prev, [id]: prevCat }));
+        window.FidesUI.toast.error('Não foi possível mudar o grupo. Tente novamente.');
+      }
+      return;
+    }
     if (mode === 'live' && userId && prevCat.custom) {
       try {
         const dbPatch = {};
@@ -1743,7 +1772,7 @@ function FidesProvider({ children }) {
     }
   }, [mode, userId, categories, transactions]);
 
-  // Mudar de grupo é só um update de `grp` (persistido apenas para custom).
+  // Mudar de grupo: custom → update de `grp`; padrão → linha custom=false (C1b).
   const moveCategory = React.useCallback((id, newGroup) => {
     updateCategory(id, { group: newGroup });
   }, [updateCategory]);
@@ -2513,7 +2542,7 @@ function MoveCatDropdown({ id, currentGroup }) {
   const groups = [
     { id: 'essencial', label: 'Essencial',        pct: '50%' },
     { id: 'estilo',    label: 'Estilo de vida',    pct: '30%' },
-    { id: 'divida',    label: 'Dívidas & invest.', pct: '20%' },
+    { id: 'divida',    label: 'Futuro',            pct: '20%' },
   ].filter(g => g.id !== currentGroup);
 
   return (
@@ -2565,7 +2594,7 @@ function CategoriaModal({ open, onClose }) {
     id: g,
     label: g === 'essencial' ? 'Essencial'
          : g === 'estilo'    ? 'Estilo de vida'
-         : g === 'divida'    ? 'Dívidas & investimentos'
+         : g === 'divida'    ? 'Futuro · guardar, investir, dívidas'
          : 'Receitas',
     cats: Object.entries(categories).filter(([, c]) => c.group === g),
   }));
@@ -2669,7 +2698,7 @@ function CategoriaModal({ open, onClose }) {
                   {[
                     ['essencial', 'Essencial',   '50%', 'var(--ok)'],
                     ['estilo',    'Estilo',      '30%', 'var(--info)'],
-                    ['divida',    'Dívidas',     '20%', 'var(--bad)'],
+                    ['divida',    'Futuro',      '20%', 'var(--bad)'],
                     ['receita',   'Receita',     '—',   'var(--ink-2)'],
                   ].map(([id, lbl, pct, color]) => (
                     <button key={id}
