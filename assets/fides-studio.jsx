@@ -919,8 +919,8 @@ function PerfilView({ onNav, foco, onFocoFeito }) {
 
 // ─── D1a (Phase 22): seções App e Dados do Perfil ───────────────
 // App: instalar (usa o pedido guardado em window.__fidesInstall pelo
-// index.html) e o fuso deste aparelho (só leitura; salvar o fuso no perfil
-// é a D1b, com SQL). Dados: exportar (em Transações) e sair da conta.
+// index.html) e o fuso (D1b: salvo em profiles.timezone e usado pela
+// fides_today() do banco; sem a coluna, mostra só o deste aparelho). Dados: exportar (em Transações) e sair da conta.
 function plataformaInstalar() {
   const ua = navigator.userAgent || '';
   const ios = /iPhone|iPad|iPod/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
@@ -957,6 +957,16 @@ function PerfilAppDados({ onNav }) {
     try { p.prompt(); const r = await p.userChoice; if (r && r.outcome === 'accepted') setInstalou(true); } catch (_) {}
     window.__fidesInstall = null; setPedido(null);
   };
+  const { fusoConta, salvarFuso } = window.useFides();
+  const [salvandoFuso, setSalvandoFuso] = React.useState(false);
+  const [erroFuso, setErroFuso] = React.useState(false);
+  const trocarFuso = async () => {
+    if (salvandoFuso || !salvarFuso) return;
+    setSalvandoFuso(true); setErroFuso(false);
+    const r = await salvarFuso(tz);
+    setSalvandoFuso(false);
+    if (!r || !r.ok) setErroFuso(true);
+  };
   const sair = async () => { if (window.fidesAuth) await window.fidesAuth.signOut(); };
   return (
     <>
@@ -979,7 +989,17 @@ function PerfilAppDados({ onNav }) {
         </div>
         <div className="prf-item">
           <div className="prf-item-t">Fuso horário</div>
-          <p className="prf-item-s">Hora de {nomeFuso(tz)} ({hora} agora). O Fides usa a hora deste aparelho para saber o que vence hoje.</p>
+          {fusoConta && tz && fusoConta !== tz ? (
+            <>
+              <p className="prf-item-s">Sua conta usa a hora de {nomeFuso(fusoConta)}, mas este aparelho está na hora de {nomeFuso(tz)} ({hora} agora). Ao pagar um compromisso, a data registrada segue a hora de {nomeFuso(fusoConta)}.</p>
+              <button type="button" className="stu-link prf-item-link" disabled={salvandoFuso} onClick={trocarFuso}>{salvandoFuso ? 'Salvando…' : `Usar a hora de ${nomeFuso(tz)}`}</button>
+              {erroFuso && <p className="prf-item-s prf-item-erro">Não deu para salvar agora. Tente de novo.</p>}
+            </>
+          ) : fusoConta ? (
+            <p className="prf-item-s">Hora de {nomeFuso(fusoConta)} ({hora} agora). Salvo na sua conta: o que vence hoje e a data dos pagamentos seguem esta hora.</p>
+          ) : (
+            <p className="prf-item-s">Hora de {nomeFuso(tz)} ({hora} agora). O Fides usa a hora deste aparelho para saber o que vence hoje.</p>
+          )}
         </div>
       </div>
       <h3 className="prf-secao">Dados</h3>

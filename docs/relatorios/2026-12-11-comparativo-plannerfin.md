@@ -208,4 +208,13 @@ Valores de exemplo fictícios. Análises completas na pasta privada do projeto.
 - Achado: `--fs-md` e `--fs-lg` são usados em Transações (títulos da análise) mas não existem; o tamanho cai para o herdado. Não corrigido aqui para não mudar a tela.
 - `Fides-app.html` (rota /teste) não carregava `tokens.css`; passa a carregar, como manda o CLAUDE.md.
 - Verificação: cada linha alterada, desfeita a troca, é igual à original (636 linhas); estilos calculados de todos os elementos e prints idênticos, antes × depois, em Visão geral, Transações, Planejamento, Contas, Compromissos, Perfil e Relatórios, a 360 e 1280 px.
+- Mergeada no PR #52 (14/12/2026). Prints antes × depois lado a lado: 0 pixel diferente.
+
+## Fatia D1b (Phase 22) — fuso de cada usuário no banco
+
+- Banco (SQL que o dono roda, com desfazer): coluna `profiles.timezone`; trava que só aceita nomes de fuso conhecidos pelo Postgres; o usuário só pode alterar esta coluna nova na própria linha; `fides_today()` passa a usar o fuso do usuário logado, com São Paulo como reserva (sem fuso salvo, sem usuário, ou erro).
+- Efeito: as 5 funções que já usam `fides_today()` desde a A0b (pagar fatura, transferir, pagar fatura real, pagar compromisso, editar compromisso) passam a datar "hoje" pelo fuso de cada pessoa. Ex.: pagar um compromisso às 23h30 de Manaus grava a data de Manaus.
+- App: na primeira vez que a conta não tem fuso, grava o deste aparelho (uma tentativa por sessão). No Perfil › App › Fuso horário: "Salvo na sua conta" ou, se o aparelho estiver em outro fuso, o botão "Usar a hora de …". Sem a coluna (SQL não rodado), o Perfil continua como na D1a e nada mais muda.
+- security-reviewer (agente): APROVADO COM RESSALVAS, todas baixas. Risco aceito: com um fuso extremo, "hoje" pode ficar 1 dia à frente ou atrás de São Paulo, só nos dados do próprio usuário. Aplicado: tentativa automática uma vez por sessão; `search_path` mais rígido na `fides_today()`.
+- Verificação: SQL testado num Postgres local (fuso Tóquio muda a data, inclusive dentro de função SECURITY DEFINER; outro usuário intacto; fuso inventado e texto longo recusados; sem usuário = São Paulo; desfazer e reaplicar funcionam). Babel sem erro; Perfil a 360 e 428 px sem estouro.
 

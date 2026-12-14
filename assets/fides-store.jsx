@@ -702,6 +702,11 @@ function extFromMime(mime) {
 
 // Sobe a capa própria do usuário para o bucket goal-covers. Path é sempre
 // <user_id>/<uuid>.<ext> — nunca o nome do arquivo do usuário (anti-traversal/colisão).
+// Fuso IANA deste aparelho (ex.: "America/Manaus"), ou '' se o navegador não informa.
+function fusoDoAparelho() {
+  try { return Intl.DateTimeFormat().resolvedOptions().timeZone || ''; } catch (_) { return ''; }
+}
+
 async function uploadGoalCover(userId, file) {
   if (!ALLOWED_MIME.includes(file.type)) throw new Error('Formato não suportado (use JPG, PNG ou WEBP).');
   if (file.size > MAX_BYTES) throw new Error('Arquivo maior que 5MB.');
@@ -771,6 +776,9 @@ function FidesProvider({ children }) {
   // deste aparelho (comportamento do PR #10), sem afetar plan nem o resto.
   const [essManual, setEssManual] = React.useState(() => ({ valor: essLocalLer(), em: null }));
   const [essDbOk, setEssDbOk]     = React.useState(false);
+  // D1b: fuso salvo na conta (profiles.timezone), lido pela fides_today() do
+  // banco. undefined = coluna ainda não existe (SQL não aplicado) ou não lido.
+  const [fusoConta, setFusoConta] = React.useState(undefined);
   const [categoryModalOpen, setCategoryModalOpen] = React.useState(false);
   const [selectedMonth, setSelectedMonth]         = React.useState(function() {
     var now = new Date();
@@ -881,6 +889,24 @@ function FidesProvider({ children }) {
           if (essRes.error) console.warn('[Fides] essenciais_mes indisponível:', essRes.error.message);
         }
       } catch (e) { console.warn('[Fides] essenciais_mes:', e && e.message); }
+      // D1b: fuso da conta num select SEPARADO (sem a coluna, nada mais é
+      // afetado). Conta sem fuso salvo recebe o deste aparelho uma vez.
+      try {
+        const tzRes = await window.fidesDb.from('profiles').select('timezone').eq('id', uid).single();
+        if (!tzRes.error && tzRes.data) {
+          let salvo = tzRes.data.timezone || null;
+          const aqui = fusoDoAparelho();
+          let tentou = false;
+          try { tentou = sessionStorage.getItem('fides_fuso_tentou') === aqui; } catch (_) {}
+          if (!salvo && aqui && !tentou) {
+            try { sessionStorage.setItem('fides_fuso_tentou', aqui); } catch (_) {}
+            const up = await window.fidesDb.from('profiles').update({ timezone: aqui }).eq('id', uid);
+            if (!up.error) salvo = aqui;
+            else console.warn('[Fides] timezone não salvo:', up.error.message);
+          }
+          setFusoConta(salvo);
+        } else setFusoConta(undefined);
+      } catch (e) { console.warn('[Fides] timezone:', e && e.message); }
       // card_invoices isolado: sem a tabela, o pagamento segue o fluxo antigo.
       try {
         const invRes = await window.fidesDb.from('card_invoices').select('*').eq('user_id', uid);
@@ -2010,6 +2036,15 @@ function FidesProvider({ children }) {
     return { ok: true };
   }, [mode, userId, essDbOk]);
 
+  // D1b: troca o fuso salvo na conta pelo informado (ex.: o deste aparelho).
+  const salvarFuso = React.useCallback(async (tz) => {
+    if (mode !== 'live' || !userId || fusoConta === undefined || !tz) return { ok: false };
+    const { error } = await window.fidesDb.from('profiles').update({ timezone: tz }).eq('id', userId);
+    if (error) return { ok: false, message: error.message };
+    setFusoConta(tz);
+    return { ok: true };
+  }, [mode, userId, fusoConta]);
+
   const setGroupTargets = React.useCallback(async (patch) => {
     const next = { ...groupTargets, ...patch };
     next.essencial = Math.max(0, Number(next.essencial) || 0);
@@ -2470,6 +2505,8 @@ function FidesProvider({ children }) {
     // Transactions
     transactions, addTransaction, addTransactions, payCartaoFatura, transferFunds,
     updateTransaction, deleteTransaction,
+    // D1b: fuso da conta
+    fusoConta, salvarFuso,
     // Accounts
     accounts, addAccount, updateAccount, deleteAccount,
     // Saldos por finalidade: saldoLivre, saldoReserva, saldoInvestido, saldoTotal
