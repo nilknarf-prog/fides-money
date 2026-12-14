@@ -46,6 +46,7 @@ const NAV = [
   { id: 'transacoes',  label: 'Transações',   icon: Icon.Receipt },
   { id: 'compromissos', label: 'Compromissos', icon: Icon.Calendar },
   { id: 'orcamento',   label: 'Planejamento', icon: Icon.Pie },
+  { id: 'relatorios',  label: 'Relatórios',   icon: Icon.Bars },
   { id: 'contas',      label: 'Contas & cartões', icon: Icon.Wallet },
   { id: 'metas',       label: 'Metas',        icon: Icon.Goal },
 ];
