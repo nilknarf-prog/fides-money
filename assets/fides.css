@@ -151,7 +151,7 @@ input[type="checkbox"], input[type="radio"] {
 
 .fds-sb-section { padding: 0 4px; display: flex; flex-direction: column; gap: 8px; }
 .fds-sb-section-label {
-  font-size: 10.5px; font-weight: 600; letter-spacing: 0.08em;
+  font-size: var(--fs-10-5); font-weight: 600; letter-spacing: 0.08em;
   text-transform: uppercase; color: var(--muted-2);
   padding-left: 8px;
 }
@@ -168,11 +168,11 @@ input[type="checkbox"], input[type="radio"] {
 .fds-workspace-mark {
   width: 28px; height: 28px; border-radius: 6px;
   display: flex; align-items: center; justify-content: center;
-  color: white; font-size: 11px; font-weight: 600;
+  color: white; font-size: var(--fs-xs); font-weight: 600;
 }
 .fds-workspace-meta { flex: 1; min-width: 0; }
-.fds-workspace-name { font-size: 13px; font-weight: 550; color: var(--ink); }
-.fds-workspace-plan { font-size: 11px; color: var(--muted); margin-top: 1px; }
+.fds-workspace-name { font-size: var(--fs-13); font-weight: 550; color: var(--ink); }
+.fds-workspace-plan { font-size: var(--fs-xs); color: var(--muted); margin-top: 1px; }
 
 .fds-sb-nav { display: flex; flex-direction: column; gap: 1px; padding: 0 0; flex: 1; }
 .fds-nav-item {
@@ -181,7 +181,7 @@ input[type="checkbox"], input[type="radio"] {
   border-radius: 8px;
   background: transparent; border: 0;
   color: var(--ink-2);
-  font-size: 13.5px; font-weight: 500;
+  font-size: var(--fs-ui); font-weight: 500;
   cursor: pointer;
   text-align: left;
   transition: all 0.15s;
@@ -199,7 +199,7 @@ input[type="checkbox"], input[type="radio"] {
 }
 .fds-nav-item > span:nth-child(2) { flex: 1; }
 .fds-nav-badge {
-  background: var(--bad); color: white; font-size: 10px;
+  background: var(--bad); color: white; font-size: var(--fs-10);
   font-weight: 600;
   padding: 1px 6px; border-radius: 999px; min-width: 16px;
   text-align: center;
@@ -213,8 +213,8 @@ input[type="checkbox"], input[type="radio"] {
   border-radius: 10px;
   display: flex; gap: 8px; align-items: flex-start;
 }
-.fds-hint-t { font-size: 11.5px; font-weight: 600; color: var(--ink); }
-.fds-hint-s { font-size: 10.5px; color: var(--muted); margin-top: 2px; line-height: 1.4; }
+.fds-hint-t { font-size: var(--fs-11-5); font-weight: 600; color: var(--ink); }
+.fds-hint-s { font-size: var(--fs-10-5); color: var(--muted); margin-top: 2px; line-height: 1.4; }
 
 .fds-sb-user {
   display: flex; align-items: center; gap: 10px;
@@ -226,10 +226,10 @@ input[type="checkbox"], input[type="radio"] {
   width: 28px; height: 28px; border-radius: 50%;
   background: linear-gradient(135deg, var(--accent), var(--accent-2));
   color: white; display: flex; align-items: center; justify-content: center;
-  font-size: 11px; font-weight: 600;
+  font-size: var(--fs-xs); font-weight: 600;
 }
-.fds-user-name { font-size: 12.5px; font-weight: 550; color: var(--ink); }
-.fds-user-sub { font-size: 10.5px; color: var(--muted); }
+.fds-user-name { font-size: var(--fs-sm); font-weight: 550; color: var(--ink); }
+.fds-user-sub { font-size: var(--fs-10-5); color: var(--muted); }
 
 /* ─── Topbar ─── */
 .fds-top {
@@ -246,12 +246,12 @@ input[type="checkbox"], input[type="radio"] {
   font-family: var(--hero-family);
   font-weight: var(--hero-weight);
   font-style: var(--hero-style);
-  font-size: 28px;
+  font-size: var(--fs-h2);
   letter-spacing: var(--hero-tracking);
   color: var(--ink);
   margin: 0;
 }
-.fds-top-sub { font-size: 13px; color: var(--muted); margin: 2px 0 0; }
+.fds-top-sub { font-size: var(--fs-13); color: var(--muted); margin: 2px 0 0; }
 
 .fds-search {
   display: flex; align-items: center; gap: 8px;
@@ -262,12 +262,12 @@ input[type="checkbox"], input[type="radio"] {
 }
 .fds-search input {
   flex: 1; border: 0; outline: 0; background: transparent;
-  font-family: inherit; font-size: 13px;
+  font-family: inherit; font-size: var(--fs-13);
   color: var(--ink);
 }
 .fds-search input::placeholder { color: var(--muted); }
 .fds-kbd {
-  font-family: var(--font-mono); font-size: 10.5px;
+  font-family: var(--font-mono); font-size: var(--fs-10-5);
   padding: 1px 6px; border: 1px solid var(--border-strong);
   border-radius: 4px; color: var(--muted);
   background: var(--bg-elev);
@@ -294,7 +294,7 @@ input[type="checkbox"], input[type="radio"] {
   background: var(--card);
   border: 1px solid var(--border);
   border-radius: 8px;
-  font-size: 13px;
+  font-size: var(--fs-13);
   color: var(--ink-2);
   cursor: pointer;
   transition: all 0.15s;
@@ -306,10 +306,10 @@ input[type="checkbox"], input[type="radio"] {
   padding: 8px 14px; border-radius: 8px; border: 0;
   background: var(--ink);
   color: white;
-  font-family: inherit; font-size: 13px; font-weight: 550;
+  font-family: inherit; font-size: var(--fs-13); font-weight: 550;
   cursor: pointer;
   transition: all 0.15s;
-  box-shadow: 0 1px 0 rgba(255,255,255,0.12) inset, 0 1px 2px rgba(0,0,0,0.2);
+  box-shadow: 0 1px 0 rgba(var(--white-rgb), 0.12) inset, 0 1px 2px rgba(var(--black-rgb), 0.2);
 }
 .fds-btn-primary:hover { background: var(--ink-2); transform: translateY(-0.5px); }
 .fds-btn-primary:active { transform: translateY(0); }
@@ -319,7 +319,7 @@ input[type="checkbox"], input[type="radio"] {
   padding: 7px 13px; border-radius: 8px;
   background: var(--card); border: 1px solid var(--border-strong);
   color: var(--ink);
-  font-family: inherit; font-size: 13px; font-weight: 550;
+  font-family: inherit; font-size: var(--fs-13); font-weight: 550;
   cursor: pointer;
   transition: all 0.15s;
 }
@@ -330,7 +330,7 @@ input[type="checkbox"], input[type="radio"] {
   padding: 6px 10px; border-radius: 7px;
   background: transparent; border: 1px solid var(--border);
   color: var(--ink-2);
-  font-family: inherit; font-size: 12.5px; font-weight: 500;
+  font-family: inherit; font-size: var(--fs-sm); font-weight: 500;
   cursor: pointer;
   transition: all 0.15s;
 }
@@ -364,13 +364,13 @@ input[type="checkbox"], input[type="radio"] {
   padding: 18px 20px 12px;
 }
 .fds-h3 {
-  font-size: 15px; font-weight: 600; color: var(--ink);
+  font-size: var(--fs-body); font-weight: 600; color: var(--ink);
   margin: 0; letter-spacing: -0.005em;
 }
-.fds-card-sub { font-size: 12.5px; color: var(--muted); margin: 3px 0 0; }
+.fds-card-sub { font-size: var(--fs-sm); color: var(--muted); margin: 3px 0 0; }
 .fds-link {
   background: transparent; border: 0; color: var(--ink-2);
-  font-family: inherit; font-size: 12.5px; font-weight: 500;
+  font-family: inherit; font-size: var(--fs-sm); font-weight: 500;
   cursor: pointer; padding: 4px 6px;
   display: inline-flex; align-items: center; gap: 3px;
   border-radius: 6px;
@@ -418,7 +418,7 @@ input[type="checkbox"], input[type="radio"] {
 
 .fds-hero-eyebrow {
   display: inline-flex; align-items: center; gap: 6px;
-  font-size: 11px; font-weight: 600; letter-spacing: 0.06em;
+  font-size: var(--fs-xs); font-weight: 600; letter-spacing: 0.06em;
   text-transform: uppercase;
   color: var(--muted);
 }
@@ -439,7 +439,7 @@ input[type="checkbox"], input[type="radio"] {
   color: var(--ink);
 }
 .fds-hero-amount .cur {
-  font-size: 22px; color: var(--muted); font-weight: 500;
+  font-size: var(--fs-h3); color: var(--muted); font-weight: 500;
   margin-right: 4px;
   font-family: var(--font-sans);
 }
@@ -456,19 +456,19 @@ input[type="checkbox"], input[type="radio"] {
   font-family: var(--hero-family);
   font-style: var(--hero-style);
   font-weight: var(--hero-weight);
-  font-size: 28px;
+  font-size: var(--fs-h2);
   color: var(--muted);
   letter-spacing: var(--hero-tracking);
 }
 
 .fds-hero-meta {
   display: flex; align-items: center; gap: 10px;
-  font-size: 12.5px; color: var(--muted);
+  font-size: var(--fs-sm); color: var(--muted);
   flex-wrap: wrap;
 }
 .fds-delta {
   display: inline-flex; align-items: center; gap: 3px;
-  font-weight: 600; font-size: 12px;
+  font-weight: 600; font-size: var(--fs-12);
   padding: 2px 7px; border-radius: 999px;
 }
 .fds-delta.up { color: var(--ok); background: var(--ok-soft); }
@@ -477,7 +477,7 @@ input[type="checkbox"], input[type="radio"] {
 .fds-hero-spark { margin-top: auto; color: var(--accent); }
 .fds-spark-axis {
   display: flex; justify-content: space-between;
-  font-size: 10px; color: var(--muted); margin-top: 6px;
+  font-size: var(--fs-10); color: var(--muted); margin-top: 6px;
   text-transform: uppercase; letter-spacing: 0.06em;
 }
 
@@ -503,38 +503,38 @@ input[type="checkbox"], input[type="radio"] {
   display: flex; align-items: center; gap: 8px;
 }
 .fds-kpi-label {
-  font-size: 11.5px; font-weight: 500;
+  font-size: var(--fs-11-5); font-weight: 500;
   color: var(--muted);
   letter-spacing: 0.01em;
   flex: 1;
 }
 .fds-kpi-delta {
   display: inline-flex; align-items: center; gap: 2px;
-  font-size: 10.5px; font-weight: 600;
+  font-size: var(--fs-10-5); font-weight: 600;
   padding: 2px 6px; border-radius: 999px;
 }
 .fds-kpi-delta.up { color: var(--ok); background: var(--ok-soft); }
 .fds-kpi-delta.down { color: var(--bad); background: var(--bad-soft); }
 .fds-kpi-amount {
   font-family: var(--font-sans);
-  font-size: 22px; font-weight: 600;
+  font-size: var(--fs-h3); font-weight: 600;
   letter-spacing: -0.02em;
   line-height: 1.1;
 }
 .fds-app[data-variant="v1"] .fds-kpi-amount {
   font-family: var(--font-serif); font-style: italic; font-weight: 400;
-  font-size: 28px;
+  font-size: var(--fs-h2);
   letter-spacing: -0.01em;
 }
 .fds-kpi-spark { color: var(--accent); margin-top: 4px; }
 
 .fds-kpi-goal { margin-top: 6px; color: var(--info); display: flex; flex-direction: column; gap: 5px; }
-.fds-kpi-goal-meta { font-size: 11px; color: var(--muted); display: flex; justify-content: space-between; }
+.fds-kpi-goal-meta { font-size: var(--fs-xs); color: var(--muted); display: flex; justify-content: space-between; }
 
 .fds-kpi-pending { margin-top: 4px; display: flex; flex-direction: column; gap: 4px; }
 .fds-pending-list {
   display: flex; align-items: center; gap: 6px;
-  font-size: 11.5px; color: var(--ink-2);
+  font-size: var(--fs-11-5); color: var(--ink-2);
 }
 .fds-pending-list .dot { width: 6px; height: 6px; border-radius: 50%; flex: none; }
 .fds-pending-list .amt { margin-left: auto; font-variant-numeric: tabular-nums; font-weight: 550; color: var(--ok); }
@@ -542,7 +542,7 @@ input[type="checkbox"], input[type="radio"] {
 
 .fds-tag {
   display: inline-flex; align-items: center; gap: 3px;
-  font-size: 10px; font-weight: 600;
+  font-size: var(--fs-10); font-weight: 600;
   padding: 2px 7px; border-radius: 999px;
 }
 .fds-tag.warn { color: var(--warn); background: var(--warn-soft); }
@@ -564,7 +564,7 @@ input[type="checkbox"], input[type="radio"] {
 }
 .fds-tabs button {
   padding: 5px 12px; border: 0; background: transparent;
-  font-family: inherit; font-size: 12px; font-weight: 500;
+  font-family: inherit; font-size: var(--fs-12); font-weight: 500;
   color: var(--muted);
   border-radius: 6px; cursor: pointer;
   transition: all 0.15s;
@@ -585,7 +585,7 @@ input[type="checkbox"], input[type="radio"] {
 }
 .fds-legend .lg {
   display: inline-flex; align-items: center; gap: 6px;
-  font-size: 12px; font-weight: 500; color: var(--ink-2);
+  font-size: var(--fs-12); font-weight: 500; color: var(--ink-2);
 }
 .fds-legend .lg .dot { width: 8px; height: 8px; border-radius: 2px; }
 .fds-legend .lg .lg-v { color: var(--muted); margin-left: 4px; font-variant-numeric: tabular-nums; }
@@ -612,26 +612,26 @@ input[type="checkbox"], input[type="radio"] {
   align-items: center; justify-content: center;
   pointer-events: none;
 }
-.fds-donut-label { font-size: 10.5px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.08em; font-weight: 600; }
+.fds-donut-label { font-size: var(--fs-10-5); color: var(--muted); text-transform: uppercase; letter-spacing: 0.08em; font-weight: 600; }
 .fds-donut-value {
-  font-family: var(--font-sans); font-size: 18px; font-weight: 600;
+  font-family: var(--font-sans); font-size: var(--fs-h4); font-weight: 600;
   color: var(--ink); margin-top: 2px;
   letter-spacing: -0.01em;
   font-variant-numeric: tabular-nums;
 }
 .fds-app[data-variant="v1"] .fds-donut-value {
-  font-family: var(--font-serif); font-style: italic; font-weight: 400; font-size: 22px;
+  font-family: var(--font-serif); font-style: italic; font-weight: 400; font-size: var(--fs-h3);
 }
 .fds-cats-list { flex: 1; display: flex; flex-direction: column; gap: 8px; }
 .fds-cat-row {
   display: flex; align-items: center; gap: 9px;
-  font-size: 12.5px;
+  font-size: var(--fs-sm);
 }
 .fds-cat-dot {
   width: 8px; height: 8px; border-radius: 50%; flex: none;
 }
 .fds-cat-lbl { flex: 1; color: var(--ink-2); font-weight: 500; }
-.fds-cat-pct { color: var(--muted); font-size: 11px; min-width: 28px; text-align: right; }
+.fds-cat-pct { color: var(--muted); font-size: var(--fs-xs); min-width: 28px; text-align: right; }
 .fds-cat-val { color: var(--ink); font-weight: 550; min-width: 76px; text-align: right; font-variant-numeric: tabular-nums; }
 
 /* Recent transactions card */
@@ -646,22 +646,22 @@ input[type="checkbox"], input[type="radio"] {
 .fds-recent-mark {
   width: 32px; height: 32px; border-radius: 8px;
   display: flex; align-items: center; justify-content: center;
-  font-size: 12px; font-weight: 600;
+  font-size: var(--fs-12); font-weight: 600;
   flex: none;
 }
 .fds-recent-meta { flex: 1; min-width: 0; }
 .fds-recent-desc {
-  font-size: 12.5px; font-weight: 550; color: var(--ink);
+  font-size: var(--fs-sm); font-weight: 550; color: var(--ink);
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
 .fds-recent-sub {
-  font-size: 11px; color: var(--muted);
+  font-size: var(--fs-xs); color: var(--muted);
   display: flex; align-items: center; gap: 6px;
   margin-top: 1px;
 }
 .fds-bullet { color: var(--border-strong); }
 .fds-recent-amt {
-  font-size: 12.5px; font-weight: 600;
+  font-size: var(--fs-sm); font-weight: 600;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
@@ -670,7 +670,7 @@ input[type="checkbox"], input[type="radio"] {
 
 .fds-mini-tag {
   display: inline-flex; align-items: center; gap: 3px;
-  font-size: 9.5px; font-weight: 600;
+  font-size: var(--fs-9-5); font-weight: 600;
   padding: 1px 6px; border-radius: 4px;
   text-transform: lowercase;
   letter-spacing: 0.01em;
@@ -685,11 +685,11 @@ input[type="checkbox"], input[type="radio"] {
 .fds-budget-row { display: flex; flex-direction: column; gap: 4px; padding: 4px; }
 .fds-budget-row-head {
   display: flex; align-items: center; gap: 8px;
-  font-size: 12.5px;
+  font-size: var(--fs-sm);
 }
 .fds-budget-lbl { flex: 1; color: var(--ink); font-weight: 550; }
 .fds-budget-pct {
-  font-weight: 600; font-size: 11.5px;
+  font-weight: 600; font-size: var(--fs-11-5);
   padding: 1px 7px; border-radius: 999px;
 }
 .fds-budget-pct.ok   { color: var(--ok); background: var(--ok-soft); }
@@ -697,7 +697,7 @@ input[type="checkbox"], input[type="radio"] {
 .fds-budget-pct.over { color: var(--bad); background: var(--bad-soft); }
 .fds-budget-meta {
   display: flex; justify-content: space-between;
-  font-size: 11px; color: var(--ink-2); margin-top: 2px;
+  font-size: var(--fs-xs); color: var(--ink-2); margin-top: 2px;
   font-variant-numeric: tabular-nums;
 }
 
@@ -719,10 +719,10 @@ input[type="checkbox"], input[type="radio"] {
   color: white; flex: none;
 }
 .fds-account-meta { flex: 1; min-width: 0; }
-.fds-account-name { font-size: 13px; font-weight: 550; color: var(--ink); }
-.fds-account-tag { font-size: 11px; color: var(--muted); margin-top: 1px; }
+.fds-account-name { font-size: var(--fs-13); font-weight: 550; color: var(--ink); }
+.fds-account-tag { font-size: var(--fs-xs); color: var(--muted); margin-top: 1px; }
 .fds-account-bal { display: flex; align-items: center; gap: 10px; color: var(--accent); }
-.fds-account-bal > div:first-child { font-size: 13px; font-weight: 600; color: var(--ink); font-variant-numeric: tabular-nums; }
+.fds-account-bal > div:first-child { font-size: var(--fs-13); font-weight: 600; color: var(--ink); font-variant-numeric: tabular-nums; }
 
 .fds-card-list { padding: 4px 16px 16px; display: flex; flex-direction: column; gap: 14px; }
 .fds-cc { display: flex; flex-direction: column; gap: 7px; }
@@ -733,19 +733,19 @@ input[type="checkbox"], input[type="radio"] {
   display: flex; align-items: center; justify-content: center;
   color: var(--ink-2);
 }
-.fds-cc-name { font-size: 12.5px; font-weight: 550; color: var(--ink); flex: 1; }
-.fds-cc-tag { font-size: 11px; color: var(--muted); font-family: var(--font-mono); }
+.fds-cc-name { font-size: var(--fs-sm); font-weight: 550; color: var(--ink); flex: 1; }
+.fds-cc-tag { font-size: var(--fs-xs); color: var(--muted); font-family: var(--font-mono); }
 .fds-cc-amount {
-  font-family: var(--font-sans); font-size: 20px; font-weight: 600;
+  font-family: var(--font-sans); font-size: var(--fs-20); font-weight: 600;
   color: var(--ink); letter-spacing: -0.01em;
   font-variant-numeric: tabular-nums;
 }
 .fds-app[data-variant="v1"] .fds-cc-amount {
-  font-family: var(--font-serif); font-style: italic; font-weight: 400; font-size: 24px;
+  font-family: var(--font-serif); font-style: italic; font-weight: 400; font-size: var(--fs-24);
 }
 .fds-cc-meta {
   display: flex; justify-content: space-between;
-  font-size: 11px; color: var(--muted);
+  font-size: var(--fs-xs); color: var(--muted);
 }
 
 /* ═════════════════════════════════════════════════════════════
@@ -761,20 +761,20 @@ input[type="checkbox"], input[type="radio"] {
 .fds-tx-kpi-head { display: flex; align-items: center; gap: 8px; }
 .fds-tx-kpi-amt {
   font-family: var(--font-sans);
-  font-size: 22px; font-weight: 600; letter-spacing: -0.02em;
+  font-size: var(--fs-h3); font-weight: 600; letter-spacing: -0.02em;
   font-variant-numeric: tabular-nums;
   line-height: 1.1;
 }
 .fds-app[data-variant="v1"] .fds-tx-kpi-amt {
-  font-family: var(--font-serif); font-style: italic; font-weight: 400; font-size: 28px;
+  font-family: var(--font-serif); font-style: italic; font-weight: 400; font-size: var(--fs-h2);
 }
 .fds-tx-kpi-pending {
   display: flex; align-items: center; justify-content: space-between;
-  font-size: 11.5px; color: var(--warn);
+  font-size: var(--fs-11-5); color: var(--warn);
   background: var(--warn-soft);
   padding: 4px 8px; border-radius: 6px; margin-top: 4px;
 }
-.fds-link-sm { font-size: 11.5px; font-weight: 600; color: var(--warn); }
+.fds-link-sm { font-size: var(--fs-11-5); font-weight: 600; color: var(--warn); }
 
 /* Filters */
 .fds-tx-filters { padding: 14px 18px; display: flex; flex-direction: column; gap: 12px; }
@@ -786,7 +786,7 @@ input[type="checkbox"], input[type="radio"] {
   background: var(--card-soft);
   border: 1px solid var(--border);
   border-radius: 7px;
-  font-size: 12.5px; color: var(--ink-2);
+  font-size: var(--fs-sm); color: var(--ink-2);
   cursor: pointer;
 }
 
@@ -799,7 +799,7 @@ input[type="checkbox"], input[type="radio"] {
 }
 .fds-month {
   padding: 4px 8px; border: 0; background: transparent;
-  font-family: inherit; font-size: 11.5px; font-weight: 500;
+  font-family: inherit; font-size: var(--fs-11-5); font-weight: 500;
   color: var(--muted);
   border-radius: 5px; cursor: pointer;
   min-width: 26px;
@@ -824,7 +824,7 @@ input[type="checkbox"], input[type="radio"] {
   background: var(--card);
   border: 1px solid var(--border);
   border-radius: 999px;
-  font-family: inherit; font-size: 12px; font-weight: 500;
+  font-family: inherit; font-size: var(--fs-12); font-weight: 500;
   color: var(--ink-2);
   cursor: pointer;
   transition: all 0.15s;
@@ -834,13 +834,13 @@ input[type="checkbox"], input[type="radio"] {
   background: var(--ink); color: white; border-color: var(--ink);
 }
 .fds-chip-count {
-  font-size: 10.5px; font-weight: 600;
+  font-size: var(--fs-10-5); font-weight: 600;
   padding: 0 5px; border-radius: 999px;
   background: var(--card-soft);
   color: var(--muted);
 }
 .fds-chip.on .fds-chip-count {
-  background: rgba(255,255,255,0.18); color: rgba(255,255,255,0.8);
+  background: rgba(var(--white-rgb), 0.18); color: rgba(var(--white-rgb), 0.8);
 }
 .fds-chip-sep { width: 1px; height: 16px; background: var(--border); margin: 0 4px; }
 
@@ -853,7 +853,7 @@ input[type="checkbox"], input[type="radio"] {
 }
 .fds-tx-search input {
   flex: 1; border: 0; outline: 0; background: transparent;
-  font-family: inherit; font-size: 12.5px; color: var(--ink);
+  font-family: inherit; font-size: var(--fs-sm); color: var(--ink);
 }
 .fds-tx-search input::placeholder { color: var(--muted); }
 .fds-tx-search button { border: 0; background: transparent; color: var(--muted); cursor: pointer; padding: 2px; }
@@ -867,18 +867,18 @@ input[type="checkbox"], input[type="radio"] {
   background: var(--card-soft);
 }
 .fds-tx-bulk { display: flex; align-items: center; gap: 10px; }
-.fds-tx-bulk-info { display: flex; align-items: center; gap: 10px; font-size: 12.5px; color: var(--ink); font-weight: 500; }
+.fds-tx-bulk-info { display: flex; align-items: center; gap: 10px; font-size: var(--fs-sm); color: var(--ink); font-weight: 500; }
 .fds-tx-bulk-act {
   border: 0; background: var(--card); padding: 3px 9px;
-  border-radius: 5px; font-size: 11.5px; font-weight: 500;
+  border-radius: 5px; font-size: var(--fs-11-5); font-weight: 500;
   color: var(--ink-2); cursor: pointer;
   border: 1px solid var(--border);
 }
 .fds-tx-bulk-act:hover { border-color: var(--border-strong); }
 .fds-tx-bulk-act.danger { color: var(--bad); }
 
-.fds-tx-count { font-size: 12.5px; color: var(--muted); }
-.fds-tx-sum { font-size: 12.5px; color: var(--muted); }
+.fds-tx-count { font-size: var(--fs-sm); color: var(--muted); }
+.fds-tx-sum { font-size: var(--fs-sm); color: var(--muted); }
 
 .fds-cbx {
   appearance: none; -webkit-appearance: none;
@@ -904,11 +904,11 @@ input[type="checkbox"], input[type="radio"] {
 .fds-tx-table {
   width: 100%;
   border-collapse: collapse;
-  font-size: 13px;
+  font-size: var(--fs-13);
 }
 .fds-tx-table thead th {
   text-align: left; padding: 10px 16px;
-  font-size: 10.5px; font-weight: 600;
+  font-size: var(--fs-10-5); font-weight: 600;
   text-transform: uppercase; letter-spacing: 0.06em;
   color: var(--muted);
   border-bottom: 1px solid var(--border);
@@ -926,7 +926,7 @@ input[type="checkbox"], input[type="radio"] {
 
 .fds-tx-date { font-variant-numeric: tabular-nums; }
 .fds-tx-date > div:first-child { font-weight: 550; }
-.fds-tx-year-small { font-size: 10.5px; }
+.fds-tx-year-small { font-size: var(--fs-10-5); }
 
 .fds-tx-desc { display: flex; align-items: center; gap: 8px; }
 .fds-tx-desc-main { font-weight: 550; }
@@ -937,7 +937,7 @@ input[type="checkbox"], input[type="radio"] {
   background: var(--card-soft);
   border: 1px solid var(--border);
   border-radius: 999px;
-  font-size: 11.5px; font-weight: 500;
+  font-size: var(--fs-11-5); font-weight: 500;
   color: var(--ink-2);
 }
 .fds-acct-mark-sm { width: 8px; height: 8px; border-radius: 2px; flex: none; }
@@ -946,7 +946,7 @@ input[type="checkbox"], input[type="radio"] {
   display: inline-flex; align-items: center; gap: 4px;
   padding: 3px 9px;
   border-radius: 999px;
-  font-size: 11px; font-weight: 600;
+  font-size: var(--fs-xs); font-weight: 600;
 }
 .fds-status.pago { color: var(--ok); background: var(--ok-soft); }
 .fds-status.pendente { color: var(--warn); background: var(--warn-soft); }
@@ -972,7 +972,7 @@ input[type="checkbox"], input[type="radio"] {
 .fds-tx-foot {
   display: flex; align-items: center; justify-content: space-between;
   padding: 12px 18px;
-  font-size: 12.5px; color: var(--muted);
+  font-size: var(--fs-sm); color: var(--muted);
   background: var(--card-soft);
   border-top: 1px solid var(--border);
 }
@@ -982,7 +982,7 @@ input[type="checkbox"], input[type="radio"] {
   border: 1px solid var(--border);
   background: var(--card);
   border-radius: 6px;
-  font-family: inherit; font-size: 12px; font-weight: 500;
+  font-family: inherit; font-size: var(--fs-12); font-weight: 500;
   color: var(--ink-2); cursor: pointer;
   padding: 0 6px;
   display: flex; align-items: center; justify-content: center;
@@ -1051,13 +1051,13 @@ input[type="checkbox"], input[type="radio"] {
   padding: 18px 20px 0;
 }
 .fds-modal-eyebrow {
-  font-size: 10.5px; font-weight: 600; text-transform: uppercase;
+  font-size: var(--fs-10-5); font-weight: 600; text-transform: uppercase;
   letter-spacing: 0.08em; color: var(--accent); margin-bottom: 2px;
 }
 .fds-modal-title {
   font-family: var(--hero-family); font-style: var(--hero-style);
   font-weight: var(--hero-weight);
-  font-size: 26px; letter-spacing: var(--hero-tracking);
+  font-size: var(--fs-26); letter-spacing: var(--hero-tracking);
   color: var(--ink); margin: 0;
 }
 
@@ -1075,7 +1075,7 @@ input[type="checkbox"], input[type="radio"] {
 .fds-seg button {
   display: flex; align-items: center; justify-content: center; gap: 6px;
   padding: 8px; border: 0; background: transparent;
-  font-family: inherit; font-size: 13px; font-weight: 500;
+  font-family: inherit; font-size: var(--fs-13); font-weight: 500;
   color: var(--muted);
   border-radius: 7px; cursor: pointer;
   transition: all 0.15s;
@@ -1093,7 +1093,7 @@ input[type="checkbox"], input[type="radio"] {
 
 .fds-field { display: flex; flex-direction: column; gap: 5px; }
 .fds-field > span:first-child {
-  font-size: 11.5px; font-weight: 500;
+  font-size: var(--fs-11-5); font-weight: 500;
   color: var(--ink-2);
 }
 
@@ -1102,7 +1102,7 @@ input[type="checkbox"], input[type="radio"] {
   background: var(--bg-elev);
   border: 1px solid var(--border);
   border-radius: 8px;
-  font-family: inherit; font-size: 13.5px;
+  font-family: inherit; font-size: var(--fs-ui);
   color: var(--ink);
   outline: 0;
   transition: all 0.15s;
@@ -1117,12 +1117,12 @@ input[type="checkbox"], input[type="radio"] {
 }
 .fds-input-money:focus-within { border-color: var(--ink); box-shadow: 0 0 0 3px color-mix(in oklab, var(--ink) 10%, transparent); }
 .fds-input-money .prefix {
-  font-size: 13px; color: var(--muted); margin-right: 6px;
+  font-size: var(--fs-13); color: var(--muted); margin-right: 6px;
   font-family: var(--font-mono);
 }
 .fds-input-money .fds-input {
   border: 0; padding: 8px 0; flex: 1;
-  font-family: var(--font-mono); font-size: 16px; font-weight: 600;
+  font-family: var(--font-mono); font-size: var(--fs-16); font-weight: 600;
   font-variant-numeric: tabular-nums;
 }
 .fds-input-money .fds-input:focus { box-shadow: none; }
@@ -1145,7 +1145,7 @@ input[type="checkbox"], input[type="radio"] {
 .fds-toggle {
   display: flex; align-items: center; gap: 10px;
   cursor: pointer;
-  font-size: 13px; color: var(--ink);
+  font-size: var(--fs-13); color: var(--ink);
 }
 .fds-toggle input { display: none; }
 .fds-toggle-sw {
@@ -1159,7 +1159,7 @@ input[type="checkbox"], input[type="radio"] {
   content: ''; position: absolute; left: 2px; top: 2px;
   width: 14px; height: 14px; border-radius: 50%;
   background: white;
-  box-shadow: 0 1px 2px rgba(0,0,0,0.2);
+  box-shadow: 0 1px 2px rgba(var(--black-rgb), 0.2);
   transition: transform 0.2s;
 }
 .fds-toggle input:checked + .fds-toggle-sw { background: var(--ink); }
@@ -1173,7 +1173,7 @@ input[type="checkbox"], input[type="radio"] {
   padding: 8px 10px;
 }
 .fds-preview-eyebrow {
-  font-size: 10px; font-weight: 600; text-transform: uppercase;
+  font-size: var(--fs-10); font-weight: 600; text-transform: uppercase;
   letter-spacing: 0.08em; color: var(--muted); padding: 2px 4px 6px;
 }
 .fds-preview-row {
@@ -1194,7 +1194,7 @@ input[type="checkbox"], input[type="radio"] {
    ═════════════════════════════════════════════════════════════ */
 .fds-app[data-variant="v3"] .fds-btn-primary {
   background: var(--ink);
-  box-shadow: 0 1px 0 rgba(255,255,255,0.12) inset, 0 2px 8px rgba(0,0,0,0.18);
+  box-shadow: 0 1px 0 rgba(var(--white-rgb), 0.12) inset, 0 2px 8px rgba(var(--black-rgb), 0.18);
 }
 .fds-app[data-variant="v3"] .fds-nav-item.on::before {
   background: linear-gradient(180deg, var(--accent) 0%, var(--accent-2) 100%);
@@ -1215,7 +1215,7 @@ input[type="checkbox"], input[type="radio"] {
    V2 — Ledger
    ═════════════════════════════════════════════════════════════ */
 .fds-app[data-variant="v2"] .fds-card {
-  box-shadow: 0 1px 0 rgba(0,0,0,0.02), 0 1px 3px rgba(0,0,0,0.03);
+  box-shadow: 0 1px 0 rgba(var(--black-rgb), 0.02), 0 1px 3px rgba(var(--black-rgb), 0.03);
 }
 .fds-app[data-variant="v2"] .fds-hero-main {
   background: var(--card);

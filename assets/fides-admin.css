@@ -123,7 +123,7 @@
   background: var(--bad-soft);
   color: var(--bad);
   display: flex; align-items: center; justify-content: center;
-  font-size: 22px; font-weight: 800;
+  font-size: var(--fs-h3); font-weight: 800;
 }
 .fda-denied-card h1 { font-size: var(--fs-h3); font-weight: 800; margin: 0 0 8px; color: var(--ink); }
 .fda-denied-card p { color: var(--ink-3); font-size: var(--fs-ui); line-height: 1.5; margin: 0 0 20px; }
@@ -142,8 +142,8 @@
   transition: all .15s ease;
 }
 .fda-btn:hover { background: var(--card-soft); border-color: var(--accent); color: var(--accent); }
-.fda-btn.fda-btn-primary { background: var(--accent); border-color: var(--accent); color: #fff; width: 100%; padding: 11px; margin-top: 22px; }
-.fda-btn.fda-btn-primary:hover { background: var(--accent-2); color: #fff; }
+.fda-btn.fda-btn-primary { background: var(--accent); border-color: var(--accent); color: var(--white); width: 100%; padding: 11px; margin-top: 22px; }
+.fda-btn.fda-btn-primary:hover { background: var(--accent-2); color: var(--white); }
 .fda-btn.fda-btn-primary:disabled,
 .fda-btn:disabled { opacity: .45; cursor: not-allowed; }
 .fda-btn.fda-btn-primary:disabled:hover { background: var(--accent); }
@@ -159,8 +159,8 @@
   flex-direction: column;
   padding: 20px 0;
 }
-.fda-logo { padding: 0 20px 18px; border-bottom: 1px solid rgba(255,255,255,.12); }
-.fda-logo .fda-brand { font-weight: 800; font-size: var(--fs-h4); letter-spacing: var(--tracking-tight); color: #fff; }
+.fda-logo { padding: 0 20px 18px; border-bottom: 1px solid rgba(var(--white-rgb), .12); }
+.fda-logo .fda-brand { font-weight: 800; font-size: var(--fs-h4); letter-spacing: var(--tracking-tight); color: var(--white); }
 .fda-logo .fda-brand .tick { color: var(--accent-bright); }
 .fda-logo .fda-env { font-size: var(--fs-xs); letter-spacing: var(--tracking-eyebrow); text-transform: uppercase; color: #9DB8A4; margin-top: 2px; }
 .fda-nav { padding: 14px 10px; display: flex; flex-direction: column; gap: 2px; flex: 1; }
@@ -170,16 +170,16 @@
   padding: 9px 12px; border-radius: var(--radius-sm); font-size: var(--fs-ui); font-weight: 600;
   text-align: left; transition: all .15s ease; font-family: inherit; cursor: pointer;
 }
-.fda-nav button:hover { background: rgba(255,255,255,.08); color: #fff; }
-.fda-nav button.active { background: var(--accent-bright); color: #fff; }
+.fda-nav button:hover { background: rgba(var(--white-rgb), .08); color: var(--white); }
+.fda-nav button.active { background: var(--accent-bright); color: var(--white); }
 .fda-nav button.fda-soon { opacity: .45; cursor: default; }
 .fda-nav button.fda-soon:hover { background: transparent; color: #C8D6CB; }
-.fda-nav .fda-soon-pill { margin-left: auto; font-size: 9.5px; border: 1px solid rgba(255,255,255,.25); border-radius: 999px; padding: 1px 7px; }
+.fda-nav .fda-soon-pill { margin-left: auto; font-size: var(--fs-9-5); border: 1px solid rgba(var(--white-rgb), .25); border-radius: 999px; padding: 1px 7px; }
 .fda-admin-who {
   margin: 0 10px; padding: 10px 12px; border-radius: var(--radius-sm);
-  background: rgba(255,255,255,.06); font-size: var(--fs-sm);
+  background: rgba(var(--white-rgb), .06); font-size: var(--fs-sm);
 }
-.fda-admin-who .who { font-weight: 700; color: #fff; word-break: break-all; }
+.fda-admin-who .who { font-weight: 700; color: var(--white); word-break: break-all; }
 .fda-admin-who .fda-signout {
   color: #9DB8A4; font-size: var(--fs-xs); background: none; border: 0; padding: 0; margin-top: 3px;
   text-decoration: underline; cursor: pointer; font-family: inherit;
@@ -243,7 +243,7 @@ table.fda-table tbody tr:hover { background: var(--card-soft); }
 /* ─── Modal Alterar Plano (custom, previa antes do ConfirmDialog fides-ui) ── */
 .fda-modal-backdrop {
   position: fixed; inset: 0; z-index: 9990;
-  background: rgba(15,26,20,.45);
+  background: rgba(var(--ink-rgb), .45);
   display: flex; align-items: center; justify-content: center; padding: 20px;
 }
 .fda-modal {

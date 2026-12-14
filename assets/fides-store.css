@@ -13,7 +13,7 @@
   position: relative;
   background: transparent; border: 0;
   font-family: inherit;
-  font-size: 13px; font-weight: 550;
+  font-size: var(--fs-13); font-weight: 550;
   color: var(--muted);
   padding: 12px 14px 11px;
   cursor: pointer;
@@ -36,7 +36,7 @@
   border: 1px solid var(--border);
   padding: 1px 6px;
   border-radius: 999px;
-  font-size: 10px;
+  font-size: var(--fs-10);
   font-weight: 600;
   color: var(--muted);
 }
@@ -59,7 +59,7 @@
   border: 1px dashed color-mix(in oklab, var(--accent) 35%, var(--border));
   border-radius: 10px;
   padding: 11px 14px;
-  font-family: inherit; font-size: 13px;
+  font-family: inherit; font-size: var(--fs-13);
   color: var(--accent);
   cursor: pointer;
   transition: all 0.15s;
@@ -95,7 +95,7 @@
 }
 .fds-studio .cat-create-name {
   font-family: var(--font-display);
-  font-weight: 600; font-size: 20px;
+  font-weight: 600; font-size: var(--fs-20);
   letter-spacing: -0.02em;
   color: var(--ink);
   border: 0; outline: 0;
@@ -105,7 +105,7 @@
 }
 .fds-studio .cat-create-name::placeholder { color: var(--muted-2); }
 .fds-studio .cat-create-meta {
-  font-size: 12px; color: var(--muted);
+  font-size: var(--fs-12); color: var(--muted);
   margin-top: 2px;
 }
 .fds-studio .cat-create-meta strong { color: var(--ink-2); font-weight: 600; }
@@ -117,7 +117,7 @@
   display: flex; flex-direction: column; gap: 8px;
 }
 .fds-studio .cat-create-lbl {
-  font-size: 10.5px; font-weight: 600;
+  font-size: var(--fs-10-5); font-weight: 600;
   text-transform: uppercase; letter-spacing: 0.08em;
   color: var(--muted);
 }
@@ -136,7 +136,7 @@
   background: transparent; border: 0;
   width: 100%; aspect-ratio: 1;
   border-radius: 8px;
-  font-size: 18px; line-height: 1;
+  font-size: var(--fs-h4); line-height: 1;
   cursor: pointer;
   display: flex; align-items: center; justify-content: center;
   transition: background 0.12s, transform 0.12s;
@@ -190,11 +190,11 @@
 .fds-studio .cat-group-opt:hover { border-color: var(--border-strong); }
 .fds-studio .cat-group-pct {
   font-family: var(--font-display);
-  font-weight: 700; font-size: 14px;
+  font-weight: 700; font-size: var(--fs-14);
   letter-spacing: -0.02em;
 }
 .fds-studio .cat-group-lbl {
-  font-size: 12px; color: var(--ink); font-weight: 550;
+  font-size: var(--fs-12); color: var(--ink); font-weight: 550;
 }
 
 /* Categories grid */
@@ -215,7 +215,7 @@
 }
 .fds-studio .cat-card:hover { border-color: var(--border-strong); }
 @media (hover: hover) {
-  .fds-studio .cat-card:hover { transform: translateY(-1px); box-shadow: 0 1px 0 rgba(15,26,20,.04), 0 6px 16px -10px rgba(45,90,61,.16); }
+  .fds-studio .cat-card:hover { transform: translateY(-1px); box-shadow: 0 1px 0 rgba(var(--ink-rgb), .04), 0 6px 16px -10px rgba(var(--accent-rgb), .16); }
 }
 .fds-studio .cat-card:active { transform: scale(0.98); }
 @media (prefers-reduced-motion: reduce) {
@@ -223,11 +223,11 @@
 }
 .fds-studio .cat-card-meta { flex: 1; min-width: 0; }
 .fds-studio .cat-card-name {
-  font-size: 13.5px; font-weight: 550;
+  font-size: var(--fs-ui); font-weight: 550;
   color: var(--ink);
 }
 .fds-studio .cat-card-sub {
-  font-size: 11px; color: var(--muted);
+  font-size: var(--fs-xs); color: var(--muted);
   margin-top: 1px;
 }
 .fds-studio .cat-card-del {
@@ -263,7 +263,7 @@
   margin-left: 8px;
   background: var(--accent);
   color: white;
-  font-size: 9.5px; font-weight: 700;
+  font-size: var(--fs-9-5); font-weight: 700;
   letter-spacing: 0.06em;
   text-transform: uppercase;
   padding: 1px 6px;
@@ -277,7 +277,7 @@
 .fds-studio .parc-active-tag {
   background: var(--accent);
   color: white;
-  font-size: 10px; font-weight: 700;
+  font-size: var(--fs-10); font-weight: 700;
   padding: 2px 7px;
   border-radius: 999px;
   letter-spacing: 0.02em;
@@ -301,7 +301,7 @@
   border-radius: 8px;
   padding: 7px 10px;
   font-family: inherit;
-  font-size: 12.5px; font-weight: 600;
+  font-size: var(--fs-sm); font-weight: 600;
   color: var(--ink-2);
   cursor: pointer;
   font-variant-numeric: tabular-nums;
@@ -332,7 +332,7 @@
   background: transparent; border: 0;
   width: 28px;
   font-family: inherit;
-  font-size: 15px; font-weight: 600;
+  font-size: var(--fs-body); font-weight: 600;
   color: var(--ink-2);
   cursor: pointer;
   transition: background 0.12s;
@@ -343,7 +343,7 @@
   min-width: 32px;
   display: flex; align-items: center; justify-content: center;
   font-family: var(--font-display);
-  font-size: 13px; font-weight: 700;
+  font-size: var(--fs-13); font-weight: 700;
   color: var(--ink);
   font-variant-numeric: tabular-nums;
   background: var(--card-soft);
@@ -364,19 +364,19 @@
   font-family: var(--font-display);
 }
 .fds-studio .parc-preview-n {
-  font-size: 13px; font-weight: 600;
+  font-size: var(--fs-13); font-weight: 600;
   opacity: 0.85;
   font-variant-numeric: tabular-nums;
 }
 .fds-studio .parc-preview-amt strong {
-  font-size: 19px; font-weight: 700;
+  font-size: var(--fs-19); font-weight: 700;
   letter-spacing: -0.02em;
   font-variant-numeric: tabular-nums;
   color: var(--accent-2);
 }
 .fds-studio .parc-preview-meta {
   margin-top: 3px;
-  font-size: 11.5px;
+  font-size: var(--fs-11-5);
   color: var(--ink-2);
   line-height: 1.4;
 }
@@ -384,7 +384,7 @@
   background: var(--card-soft);
   border-color: var(--border);
   color: var(--muted);
-  font-size: 12.5px;
+  font-size: var(--fs-sm);
   display: flex; align-items: center; justify-content: center;
   font-style: italic;
 }
@@ -416,7 +416,7 @@
   background: var(--card);
   border: 1px solid var(--border);
   border-radius: 10px;
-  box-shadow: 0 4px 16px rgba(0,0,0,0.12);
+  box-shadow: 0 4px 16px rgba(var(--black-rgb), 0.12);
   min-width: 180px;
   padding: 4px;
   display: flex;
@@ -434,7 +434,7 @@
   background: none;
   cursor: pointer;
   text-align: left;
-  font-size: 13px;
+  font-size: var(--fs-13);
   color: var(--ink);
   touch-action: manipulation;
   -webkit-tap-highlight-color: transparent;
@@ -443,4 +443,4 @@
   transition: background 0.12s;
 }
 .fds-studio .cat-move-dd-item:hover { background: var(--card-soft); }
-.fds-studio .cat-move-dd-item .pct { font-size: 11px; color: var(--ink-3); font-family: var(--font-mono); }
+.fds-studio .cat-move-dd-item .pct { font-size: var(--fs-xs); color: var(--ink-3); font-family: var(--font-mono); }
