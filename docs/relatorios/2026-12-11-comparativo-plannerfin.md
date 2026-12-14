@@ -139,4 +139,13 @@ Valores de exemplo fictícios. Análises completas na pasta privada do projeto.
 - Os números saem de duas funções puras (`relatorioOndeFoi`, `relatorioOQueVem`) para o assistente reusar na C2c com o mesmo resultado.
 - Sem mudança no banco nem em `api/`.
 - Verificação: Babel sem erro; dados fictícios conferidos à mão (mediana 810 → ▲ 390; soma das linhas = despesas lançadas; transferência e mês seguinte fora); largura do documento igual à da tela em 360, 428 e 1280 px; no celular as parcelas viram lista para não cortar valores.
+- Mergeada no PR #44 (ok do dono em 13/12).
+
+## Fatia C2c (Phase 21) — "onde foi?" no assistente
+
+- Nova ferramenta de leitura `consultar_onde_foi({mes?})`. Ela roda no navegador, com as mesmas funções da tela Relatórios, então o assistente e a tela dão o mesmo número.
+- Devolve as 5 maiores categorias e "outras", % da renda, típico e diferença, e "o que vem aí" (30 dias de Compromissos e parcelas do cartão dos próximos 3 meses).
+- Segurança: só usa dados já carregados do próprio usuário (sem consulta nova ao banco). O único parâmetro é o mês, validado (formato AAAA-MM, de 12 meses atrás até o mês que vem). Os textos escritos pelo usuário vão cortados, como nas outras ferramentas. É leitura, disponível também no plano gratuito, fora das ferramentas que pedem confirmação.
+- Revisão de segurança (security-reviewer): **APROVADO**, só com observações baixas. A do texto do plano gratuito foi corrigida neste PR.
+- Verificação: `node --check` no `api/assistant.js`; Babel sem erro; executor testado com dados fictícios (mês padrão, mês fora do alcance e mês inválido).
 

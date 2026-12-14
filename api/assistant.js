@@ -40,6 +40,7 @@ Quando o usuário pedir dados específicos (saldo atual, extrato, gastos detalha
 • Guardar ou resgatar dinheiro do cofre é transferência, não despesa nem receita. Oriente a usar "Guardar"/"Resgatar" na tela Contas.
 • consultar_extrato({periodo?, mes?, conta?, cartao?, limite?}) — listar transações. Use "mes" (AAAA-MM) para um mês específico, inclusive meses passados. A lista pode vir cortada pelo limite: confira "truncado" e "total_no_periodo".
 • consultar_gastos_por_grupo({meses?, incluir_mes_atual?}) — totais de despesas por mês e por grupo (Essencial, Estilo, Dívida), já somados pelo app, e a base de "despesas essenciais por mês" que o app usa nas Metas. Use esta ferramenta para QUALQUER pergunta sobre gastos essenciais, gastos por grupo, média mensal, comparação entre meses ou total de um mês passado.
+• consultar_onde_foi({mes?}) — os mesmos números da tela Relatórios: as 5 categorias em que mais gastou no mês (e "outras"), % da renda do mês, o "típico" de cada uma (mediana dos meses anteriores) e quanto passou dele; mais "o que vem aí" (próximos 30 dias de Compromissos e parcelas do cartão nos próximos meses). Use para "onde foi meu dinheiro?", "no que gastei mais?", "o que gastei acima do normal?" e "o que vem por aí?". Cite os valores como vieram; não recalcule.
 
 ═══ NÚMEROS AGREGADOS (REGRA DE HONESTIDADE) ═══
 • Todo total, soma, média ou comparação entre meses que você citar precisa ter vindo PRONTO de um campo devolvido por uma ferramenta (por_grupo, total_despesas, soma_despesas_periodo, essenciais e similares) ou de uma linha rotulada do CONTEXTO (ex.: "Receitas do mês", "Base de essenciais por mês"). É PROIBIDO somar itens, estimar, extrapolar ou repetir o valor de um mês em outro mês. Se o número não veio pronto, você não tem esse número.
@@ -138,6 +139,16 @@ const READ_FUNCTIONS = [
       properties: {
         meses: { type: 'INTEGER', description: 'Quantos meses FECHADOS antes do mês atual retornar, de 1 a 12. Padrão 3.' },
         incluir_mes_atual: { type: 'BOOLEAN', description: 'Se true (padrão), inclui também o mês atual, marcado como parcial.' },
+      },
+    },
+  },
+  {
+    name: 'consultar_onde_foi',
+    description: 'Retorna, já calculado pelo app (mesma conta da tela Relatórios), onde foi o dinheiro num mês: as 5 maiores categorias de despesa mais "outras", com valor, % da renda do mês, típico (mediana dos até 6 meses anteriores) e diferença; e "o que vem aí": total e itens dos próximos 30 dias de Compromissos e as parcelas do cartão já lançadas nos próximos 3 meses. Use para "onde foi meu dinheiro", "no que mais gastei", "o que passou do normal" e "o que vem por aí".',
+    parameters: {
+      type: 'OBJECT',
+      properties: {
+        mes: { type: 'STRING', description: 'Mês no formato AAAA-MM (ex.: "2026-11"). Padrão: o mês selecionado no app. Aceita até 12 meses atrás e até o mês que vem.' },
       },
     },
   },
@@ -376,7 +387,7 @@ module.exports = async (req, res) => {
     // WR-04 (13-05): descrito de forma COMPORTAMENTAL, sem citar os 4 identificadores
     // literais das funções WRITE — reduz a superfície de prompt injection (não é a
     // única defesa: combinado com o guard CR-01 de revalidação de tier abaixo).
-    const FREE_TIER_ADDENDUM = '\n\n═══ CONTA GRATUITA (somente leitura) ═══\nEsta conta é do plano gratuito: você SÓ tem ferramentas de consulta (saldo, extrato e gastos por grupo). Você NÃO pode lançar, editar, recategorizar ou criar nada — nenhuma ferramenta de escrita existe para esta conversa. Se o usuário pedir para lançar, editar, recategorizar ou criar algo, NÃO tente chamar nenhuma ferramenta de escrita e NUNCA finja executar a ação. Explique com gentileza que isso é um recurso do plano Premium e que ele pode continuar registrando manualmente pelo app, ou considerar o upgrade para liberar isso pelo assistente.';
+    const FREE_TIER_ADDENDUM = '\n\n═══ CONTA GRATUITA (somente leitura) ═══\nEsta conta é do plano gratuito: você SÓ tem ferramentas de consulta (saldo, extrato, gastos por grupo e onde foi o dinheiro). Você NÃO pode lançar, editar, recategorizar ou criar nada — nenhuma ferramenta de escrita existe para esta conversa. Se o usuário pedir para lançar, editar, recategorizar ou criar algo, NÃO tente chamar nenhuma ferramenta de escrita e NUNCA finja executar a ação. Explique com gentileza que isso é um recurso do plano Premium e que ele pode continuar registrando manualmente pelo app, ou considerar o upgrade para liberar isso pelo assistente.';
 
     // E3 (virada de ano): o cliente manda "Hoje: AAAA-MM-DD" no fuso do aparelho.
     // Se faltar (cliente antigo em cache), o servidor informa a data de São Paulo
