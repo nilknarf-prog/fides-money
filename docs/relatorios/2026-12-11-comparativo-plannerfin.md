@@ -196,4 +196,16 @@ Valores de exemplo fictícios. Análises completas na pasta privada do projeto.
 - Dados: "Exportar lançamentos" leva a Transações, onde a exportação já existe; "Sair da conta".
 - Sem banco e sem `api/`. Tema escuro fica fora (decisão do dono, D10). Salvar o fuso no perfil e usar no banco é a D1b, com SQL que o dono roda.
 - Verificação: Babel sem erro; largura igual à da tela em 360, 428 e 1280 px; fuso Manaus emulado mostra "Hora de Manaus".
+- Mergeada no PR #51 (14/12/2026), junto com a troca de "Vire Premium" por "Seja Premium".
+
+## Fatia B2b — cores e tamanhos de fonte em tokens
+
+- Objetivo: preparar o terreno para ajustes visuais futuros sem mexer na tela agora. Cada cor ou tamanho de fonte escrito "solto" nos CSS passa a apontar para um token em `assets/tokens.css`.
+- Tamanhos: os que já existiam na escala (11 → `--fs-xs`, 12,5 → `--fs-sm`, 13,5 → `--fs-ui`, 15 → `--fs-body`, 18/22/28/36/40 → títulos) usam o token; os demais ganharam "tamanhos herdados" (`--fs-9` … `--fs-34`) com o mesmo valor. Para enxugar a escala depois, basta mudar só o `tokens.css`.
+- Cores: transparências com as cores da marca viram `rgba(var(--ink-rgb), .04)` e semelhantes; branco vira `var(--white)`. Tokens novos só no `tokens.css`, nenhum tema os redefine.
+- Números (`node scripts/contar-tokens.js`): cores soltas 164 → 28; tamanhos soltos 553 → 26. O que sobrou são temas antigos do `fides.css`, o painel admin, cores de alerta das contas e tamanhos em rem/clamp.
+- Divergência com o plano: o aceite pedia "no máximo 9 tamanhos de fonte" E "diferença de pixels < 1%". Hoje existem ~28 tamanhos em uso; juntar em 9 muda a tela. Esta fatia fez só a parte sem mudança visual; a redução fica para quando o dono quiser.
+- Achado: `--fs-md` e `--fs-lg` são usados em Transações (títulos da análise) mas não existem; o tamanho cai para o herdado. Não corrigido aqui para não mudar a tela.
+- `Fides-app.html` (rota /teste) não carregava `tokens.css`; passa a carregar, como manda o CLAUDE.md.
+- Verificação: cada linha alterada, desfeita a troca, é igual à original (636 linhas); estilos calculados de todos os elementos e prints idênticos, antes × depois, em Visão geral, Transações, Planejamento, Contas, Compromissos, Perfil e Relatórios, a 360 e 1280 px.
 

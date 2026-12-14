@@ -20,10 +20,10 @@
   max-width: 280px;
   max-height: 320px;
   overflow-y: auto;
-  background: var(--card, #fff);
+  background: var(--card, var(--white));
   border: 1px solid var(--border);
   border-radius: 12px;
-  box-shadow: 0 8px 24px -8px rgba(0,0,0,.18);
+  box-shadow: 0 8px 24px -8px rgba(var(--black-rgb), .18);
   padding: 4px;
   display: flex;
   flex-direction: column;
@@ -34,7 +34,7 @@
   min-width: 200px;
 }
 .fds-cat-picker-head {
-  font-size: 10.5px;
+  font-size: var(--fs-10-5);
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: .07em;
@@ -50,7 +50,7 @@
   border: 0;
   background: transparent;
   font-family: inherit;
-  font-size: 13px;
+  font-size: var(--fs-13);
   color: var(--ink);
   border-radius: 8px;
   cursor: pointer;
@@ -61,7 +61,7 @@
 .fds-cat-picker-item.on   { background: var(--accent-soft); color: var(--accent); font-weight: 600; }
 .fds-cat-picker-item .fds-chip-count {
   margin-left: auto;
-  font-size: 11px;
+  font-size: var(--fs-xs);
   color: var(--muted);
 }
 
@@ -72,10 +72,10 @@
   right: calc(100% + 4px);
   z-index: 200;
   min-width: 200px;
-  background: var(--card, #fff);
+  background: var(--card, var(--white));
   border: 1px solid var(--border);
   border-radius: 12px;
-  box-shadow: 0 8px 24px -8px rgba(0,0,0,.18);
+  box-shadow: 0 8px 24px -8px rgba(var(--black-rgb), .18);
   padding: 4px;
   display: flex;
   flex-direction: column;
@@ -89,7 +89,7 @@
   border: 0;
   background: transparent;
   font-family: inherit;
-  font-size: 13px;
+  font-size: var(--fs-13);
   color: var(--ink);
   border-radius: 8px;
   cursor: pointer;
@@ -183,7 +183,7 @@ img, svg, video { max-width: 100%; height: auto; }
 
   /* Masthead: reduz padding e fonte */
   .stu-mast { padding: 20px 24px 14px; gap: 12px; }
-  .stu-mast-title { font-size: 28px; }
+  .stu-mast-title { font-size: var(--fs-h2); }
   .stu-mast-search { width: 220px; }
 
   /* Page: padding menor */
@@ -341,9 +341,9 @@ img, svg, video { max-width: 100%; height: auto; }
   .stu-mast-l { gap: 2px; }
   .stu-mast-brand { gap: 10px; }
   .stu-mast-divider { height: 26px; }
-  .stu-mast-title { font-size: 20px; letter-spacing: -0.02em; }
-  .stu-mast-eyebrow { font-size: 9.5px; }
-  .stu-mast-issue { font-size: 11px; }
+  .stu-mast-title { font-size: var(--fs-20); letter-spacing: -0.02em; }
+  .stu-mast-eyebrow { font-size: var(--fs-9-5); }
+  .stu-mast-issue { font-size: var(--fs-xs); }
 
   /* Esconde search no masthead */
   .stu-mast-search { display: none !important; }
@@ -393,7 +393,7 @@ img, svg, video { max-width: 100%; height: auto; }
     max-width: 100%;
   }
 
-  .stu-hero-lede { font-size: 13.5px; }
+  .stu-hero-lede { font-size: var(--fs-ui); }
 
   /* Metric strip: 2×2 grid — sem scroll horizontal */
   .stu-hero-strip {
@@ -414,13 +414,13 @@ img, svg, video { max-width: 100%; height: auto; }
   /* Separadores escondidos no grid */
   .stu-metric-sep { display: none !important; }
 
-  .stu-metric-val { font-size: 17px; }
+  .stu-metric-val { font-size: var(--fs-17); }
 
   /* ── 6. CHAPTER MARKS ─────────────────────────────────────── */
   .stu-chapter { flex-wrap: wrap; gap: 6px; margin: 12px 0 2px; }
   .stu-chapter-l { gap: 10px; }
-  .stu-chapter-title { font-size: 17px; }
-  .stu-chapter-caption { font-size: 11.5px; }
+  .stu-chapter-title { font-size: var(--fs-17); }
+  .stu-chapter-caption { font-size: var(--fs-11-5); }
 
   /* ── 7. DASHBOARD HERO: 2 col → 1 col ────────────────────── */
   .fds-hero {
@@ -433,8 +433,8 @@ img, svg, video { max-width: 100%; height: auto; }
   .fds-hero-amount.v2 .int,
   .fds-hero-amount.v3 .int { font-size: clamp(40px, 12vw, 64px); }
 
-  .fds-hero-amount .cur { font-size: 15px; }
-  .fds-hero-amount .dec { font-size: 20px; }
+  .fds-hero-amount .cur { font-size: var(--fs-body); }
+  .fds-hero-amount .dec { font-size: var(--fs-20); }
 
   /* Hero: colapsa o layout de 2 colunas (main + kpis) para 1 coluna no mobile */
   .fds-hero { grid-template-columns: 1fr; }
@@ -461,14 +461,14 @@ img, svg, video { max-width: 100%; height: auto; }
 
   /* ── 11. ORCAMENTO REGRA 50/30/20: 3 → 1 col ─────────────── */
   .fds-studio .orc-rule { grid-template-columns: 1fr; gap: 10px; }
-  .fds-studio .orc-rule-pct { font-size: 40px; }
+  .fds-studio .orc-rule-pct { font-size: var(--fs-hero); }
 
   /* ── 12. METAS ────────────────────────────────────────────── */
   .fds-studio .met-grid { grid-template-columns: 1fr; }
   .fds-studio .met-tips { grid-template-columns: 1fr; }
   .fds-studio .vcard { border-radius: 14px; }
   .fds-studio .vcard-body { padding: 16px; }
-  .fds-studio .met-card-int { font-size: 26px; }
+  .fds-studio .met-card-int { font-size: var(--fs-26); }
 
   /* Done goals: card layout on mobile */
   .fds-studio .met-done-list { overflow: visible; }
@@ -482,10 +482,10 @@ img, svg, video { max-width: 100%; height: auto; }
     gap: 2px 10px;
     padding: 12px 14px;
   }
-  .fds-studio .met-done-emoji { grid-area: emoji; align-self: center; font-size: 22px; }
-  .fds-studio .met-done-name  { grid-area: name;  align-self: end; font-size: 13.5px; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .fds-studio .met-done-val   { grid-area: val;   align-self: start; font-size: 12.5px; }
-  .fds-studio .met-done-date  { grid-area: date;  align-self: start; font-size: 11px; }
+  .fds-studio .met-done-emoji { grid-area: emoji; align-self: center; font-size: var(--fs-h3); }
+  .fds-studio .met-done-name  { grid-area: name;  align-self: end; font-size: var(--fs-ui); min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .fds-studio .met-done-val   { grid-area: val;   align-self: start; font-size: var(--fs-sm); }
+  .fds-studio .met-done-date  { grid-area: date;  align-self: start; font-size: var(--fs-xs); }
   .fds-studio .met-done-tag   { grid-area: tag;   align-self: end; }
 
   /* ── 13. TX KPIs: 4 → 2 col ──────────────────────────────── */
@@ -584,7 +584,7 @@ img, svg, video { max-width: 100%; height: auto; }
     grid-row: 1;
     text-align: right;
     white-space: nowrap;
-    font-size: 13px;
+    font-size: var(--fs-13);
     align-self: center;
     font-weight: 600;
   }
@@ -621,7 +621,7 @@ img, svg, video { max-width: 100%; height: auto; }
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
-    font-size: 13px;
+    font-size: var(--fs-13);
     font-weight: 550;
     flex-shrink: 1;
     min-width: 0;
@@ -629,7 +629,7 @@ img, svg, video { max-width: 100%; height: auto; }
 
   /* Pill de categoria: reduzida no mobile */
   .fds-tx-table .fds-cat-pill {
-    font-size: 10.5px;
+    font-size: var(--fs-10-5);
     padding: 2px 7px;
     white-space: nowrap;
     max-width: 100px;
@@ -640,7 +640,7 @@ img, svg, video { max-width: 100%; height: auto; }
 
   /* Conta pill ao lado da categoria */
   .fds-tx-table .fds-acct-pill {
-    font-size: 10.5px;
+    font-size: var(--fs-10-5);
     padding: 2px 7px;
     white-space: nowrap;
     max-width: 90px;
@@ -651,7 +651,7 @@ img, svg, video { max-width: 100%; height: auto; }
 
   /* Status: fonte menor no mobile */
   .fds-tx-table .fds-status {
-    font-size: 10.5px;
+    font-size: var(--fs-10-5);
     padding: 2px 7px;
     white-space: nowrap;
   }
@@ -662,20 +662,20 @@ img, svg, video { max-width: 100%; height: auto; }
     gap: 8px;
     padding: 10px 12px;
   }
-  .stu-tx-date { font-size: 14px; }
-  .stu-tx-desc { font-size: 13px; flex-wrap: nowrap; overflow: hidden; }
+  .stu-tx-date { font-size: var(--fs-14); }
+  .stu-tx-desc { font-size: var(--fs-13); flex-wrap: nowrap; overflow: hidden; }
   .stu-tx-desc .fds-mini-tag { display: none; }
   .stu-tx-sub { display: flex; flex-wrap: nowrap; gap: 4px; overflow: hidden; margin-top: 2px; }
-  .stu-tx-sub .fds-cat-pill  { font-size: 10px; padding: 2px 6px; white-space: nowrap; flex-shrink: 0; max-width: 90px; overflow: hidden; text-overflow: ellipsis; }
+  .stu-tx-sub .fds-cat-pill  { font-size: var(--fs-10); padding: 2px 6px; white-space: nowrap; flex-shrink: 0; max-width: 90px; overflow: hidden; text-overflow: ellipsis; }
   .stu-tx-sub .fds-acct-pill { display: none; }
   .stu-tx-sub .fds-status {
-    font-size: 10px;
+    font-size: var(--fs-10);
     padding: 2px 6px;
     white-space: nowrap;
     flex-shrink: 0;
     overflow: visible;
   }
-  .stu-tx-amt { font-size: 13px; white-space: nowrap; }
+  .stu-tx-amt { font-size: var(--fs-13); white-space: nowrap; }
 
   /* Filtros de transações */
   .fds-tx-filters { padding: 10px 12px; gap: 8px; }
@@ -747,7 +747,7 @@ img, svg, video { max-width: 100%; height: auto; }
   .fds-studio .orc-cats-group {
     min-width: 0;
     padding: 10px 14px 6px;
-    font-size: 12px;
+    font-size: var(--fs-12);
   }
   .fds-studio .orc-cats-group-meta { display: none; }
 
@@ -772,17 +772,17 @@ img, svg, video { max-width: 100%; height: auto; }
   .fds-studio .orc-cat-cell-act   { grid-area: act; align-self: start; justify-content: flex-end; }
 
   /* Mini labels above each stat value */
-  .fds-studio .orc-cat-cell-plan::before { content: "Orçado"; display: block; font-size: 9px; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); }
-  .fds-studio .orc-cat-cell-spent::before { content: "Gasto"; display: block; font-size: 9px; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); }
-  .fds-studio .orc-cat-cell-rest::before { content: "Restante"; display: block; font-size: 9px; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); }
+  .fds-studio .orc-cat-cell-plan::before { content: "Orçado"; display: block; font-size: var(--fs-9); font-weight: 700; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); }
+  .fds-studio .orc-cat-cell-spent::before { content: "Gasto"; display: block; font-size: var(--fs-9); font-weight: 700; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); }
+  .fds-studio .orc-cat-cell-rest::before { content: "Restante"; display: block; font-size: var(--fs-9); font-weight: 700; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); }
 
   /* Scale down numeric values in the secondary row */
-  .fds-studio .orc-cat-plan-val { font-size: 12.5px; }
-  .fds-studio .orc-cat-cell-spent .orc-cat-spent-val { font-size: 12.5px; }
-  .fds-studio .orc-cat-cell-rest { font-size: 12.5px; }
+  .fds-studio .orc-cat-plan-val { font-size: var(--fs-sm); }
+  .fds-studio .orc-cat-cell-spent .orc-cat-spent-val { font-size: var(--fs-sm); }
+  .fds-studio .orc-cat-cell-rest { font-size: var(--fs-sm); }
   /* 19-03a: 16 px evita o zoom automático do iPhone ao tocar no campo */
-  .fds-studio .orc-cat-edit-input { width: 72px; font-size: 16px; }
-  .fds-studio .vcard-saldo-input { font-size: 16px; }
+  .fds-studio .orc-cat-edit-input { width: 72px; font-size: var(--fs-16); }
+  .fds-studio .vcard-saldo-input { font-size: var(--fs-16); }
 
   /* Detail expand: normal padding */
   .fds-studio .orc-cat-detail { padding: 10px 14px 14px; }
@@ -807,7 +807,7 @@ img, svg, video { max-width: 100%; height: auto; }
     gap: 12px;
     padding-top: 14px;
   }
-  .fds-studio .orc-history-foot-val { font-size: 15px; }
+  .fds-studio .orc-history-foot-val { font-size: var(--fs-body); }
 
   /* ── 16. CONTAS DISTRIBUIÇÃO ──────────────────────────────── */
   .fds-studio .ctn-dist-row {
@@ -815,7 +815,7 @@ img, svg, video { max-width: 100%; height: auto; }
     gap: 8px;
     min-width: 0;
   }
-  .fds-studio .ctn-dist-name { font-size: 13px; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .fds-studio .ctn-dist-name { font-size: var(--fs-13); min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   /* Oculta coluna de barra de progresso inline (muito estreita) */
   .fds-studio .ctn-dist-track { display: none; }
 
@@ -851,13 +851,13 @@ img, svg, video { max-width: 100%; height: auto; }
   .fds-modal-row.two { grid-template-columns: 1fr; }
   .fds-modal-body { padding: 14px 16px; }
   .fds-modal-head { padding: 16px 16px 0; }
-  .fds-modal-title { font-size: 22px; }
+  .fds-modal-title { font-size: var(--fs-h3); }
   .fds-modal-foot { padding: 12px 16px; }
 
   /* Previne auto-zoom do iOS em inputs dentro de modais */
   .fds-modal input,
   .fds-modal select,
-  .fds-modal textarea { font-size: 16px; }
+  .fds-modal textarea { font-size: var(--fs-16); }
 
   /* ── 20. TOPBAR CLÁSSICO (fds-top) ───────────────────────── */
   .fds-top {
@@ -865,9 +865,9 @@ img, svg, video { max-width: 100%; height: auto; }
     flex-wrap: wrap;
     gap: 8px;
   }
-  .fds-top-title { font-size: 20px; }
+  .fds-top-title { font-size: var(--fs-20); }
   .fds-top .fds-search { display: none !important; }
-  .fds-top .fds-period { font-size: 12px; padding: 5px 8px; }
+  .fds-top .fds-period { font-size: var(--fs-12); padding: 5px 8px; }
   .fds-top-r { gap: 6px; flex-wrap: wrap; }
 
   /* ── 21. TAMANHOS DE TOQUE MÍNIMOS ───────────────────────── */
@@ -890,7 +890,7 @@ img, svg, video { max-width: 100%; height: auto; }
   .fds-studio .ctn-account-bal { font-size: clamp(20px, 6vw, 26px); }
   .fds-studio .ctn-account-stats { grid-template-columns: 1fr 1fr 1fr; gap: 10px; }
   .fds-studio .ctn-card-visual { min-height: 160px; }
-  .fds-studio .ctn-card-visual-num { font-size: 16px; }
+  .fds-studio .ctn-card-visual-num { font-size: var(--fs-16); }
   /* Sparkline: scale down so bal-row doesn't overflow */
   .fds-studio .ctn-account-spark svg { width: 120px !important; }
   .fds-studio .ctn-account-bal-row { gap: 10px; }
@@ -914,7 +914,7 @@ img, svg, video { max-width: 100%; height: auto; }
 
   /* ── 24. ACCT SLIM ────────────────────────────────────────── */
   .stu-acct { padding: 12px; }
-  .stu-acct-bal { font-size: 17px; }
+  .stu-acct-bal { font-size: var(--fs-17); }
 
   /* ── 25. MISC ─────────────────────────────────────────────── */
   /* Picker do masthead: posição fixa centrada para escapar do overflow */
@@ -933,14 +933,14 @@ img, svg, video { max-width: 100%; height: auto; }
     display: block;
     position: fixed;
     inset: 0;
-    background: rgba(0,0,0,0.25);
+    background: rgba(var(--black-rgb), 0.25);
     z-index: 9998;
   }
   .fds-notif-backdrop {
     display: block;
     position: fixed;
     inset: 0;
-    background: rgba(0,0,0,0.15);
+    background: rgba(var(--black-rgb), 0.15);
     z-index: 9998;
   }
 
@@ -1063,10 +1063,10 @@ img, svg, video { max-width: 100%; height: auto; }
   .stu-hero,
   .met-hero { padding: 14px 14px 12px; border-radius: 12px; }
   .stu-hero-headline { font-size: clamp(18px, 6vw, 24px); }
-  .stu-hero-lede { font-size: 13px; line-height: 1.55; }
+  .stu-hero-lede { font-size: var(--fs-13); line-height: 1.55; }
 
   /* ── Masthead ─────────────────────────────────────────────── */
-  .stu-mast-title { font-size: 17px; }
+  .stu-mast-title { font-size: var(--fs-17); }
 
   /* ── Metas: met-card-stats 3 → 2 cols ────────────────────── */
   .fds-studio .met-card-stats { grid-template-columns: 1fr 1fr; }
@@ -1074,43 +1074,43 @@ img, svg, video { max-width: 100%; height: auto; }
   /* ── Metas: met-tips agora 1 col (já definido em 768px) ───── */
 
   /* ── Orcamento: regra pct: ainda menor ───────────────────── */
-  .fds-studio .orc-rule-pct { font-size: 34px; }
+  .fds-studio .orc-rule-pct { font-size: var(--fs-34); }
 
   /* ── Picker: 4 → 3 cols para caber melhor ────────────────── */
   .fds-studio .stu-mast-picker-grid { grid-template-columns: repeat(3, 1fr); }
 
   /* ── Metric strip: even tighter on XS ───────────────────── */
   .stu-metric { min-width: 96px; }
-  .stu-metric-val { font-size: 15px; }
+  .stu-metric-val { font-size: var(--fs-body); }
 
   /* ── Tabs: fonte menor para evitar texto cortado ─────────── */
-  .fds-tabs button { font-size: 10px; padding: 5px 8px; }
+  .fds-tabs button { font-size: var(--fs-10); padding: 5px 8px; }
   .fds-tabs { gap: 2px; }
 
   /* ── Chapter mark: texto menor ───────────────────────────── */
-  .stu-chapter-title { font-size: 15px; }
-  .stu-chapter-roman { font-size: 12px; padding: 5px 8px; }
+  .stu-chapter-title { font-size: var(--fs-body); }
+  .stu-chapter-roman { font-size: var(--fs-12); padding: 5px 8px; }
 
   /* ── Card head: fonte menor ───────────────────────────────── */
-  .fds-h3 { font-size: 14px; }
-  .fds-card-sub { font-size: 11.5px; }
+  .fds-h3 { font-size: var(--fs-14); }
+  .fds-card-sub { font-size: var(--fs-11-5); }
 
   /* ── Contas account card ──────────────────────────────────── */
-  .fds-studio .ctn-account-bal { font-size: 22px; }
+  .fds-studio .ctn-account-bal { font-size: var(--fs-h3); }
   .fds-studio .ctn-account-stats { grid-template-columns: 1fr 1fr; }
 
   /* ── Sparkline: oculta em telas muito pequenas ────────────── */
   .fds-studio .ctn-account-spark { display: none; }
 
   /* ── Orc-cat-row: simplifica ainda mais ──────────────────── */
-  .fds-studio .orc-cat-cell-name { font-size: 12.5px; }
+  .fds-studio .orc-cat-cell-name { font-size: var(--fs-sm); }
   .fds-studio .orc-cat-plan-val,
   .fds-studio .orc-cat-cell-spent .orc-cat-spent-val,
-  .fds-studio .orc-cat-cell-rest { font-size: 12px; }
+  .fds-studio .orc-cat-cell-rest { font-size: var(--fs-12); }
 
   /* ── Met-done-row: fonte menor ───────────────────────────── */
-  .fds-studio .met-done-name { font-size: 13px; }
-  .fds-studio .met-done-val  { font-size: 12px; }
+  .fds-studio .met-done-name { font-size: var(--fs-13); }
+  .fds-studio .met-done-val  { font-size: var(--fs-12); }
 
   /* ── OVERFLOW ELIMINATION AT 480px ─────────────────────── */
 
@@ -1177,14 +1177,14 @@ img, svg, video { max-width: 100%; height: auto; }
   .fds-tabbar-item.on { color: var(--accent); }
   .fds-tabbar-ic { position: relative; display: grid; place-items: center; width: 44px; height: 28px; border-radius: 14px; }
   .fds-tabbar-item.on .fds-tabbar-ic { background: color-mix(in oklab, var(--accent) 12%, transparent); }
-  .fds-tabbar-lbl { font-size: 11px; font-weight: 600; line-height: 1.1; max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .fds-tabbar-lbl { font-size: var(--fs-xs); font-weight: 600; line-height: 1.1; max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .fds-tabbar-badge {
     position: absolute; top: -3px; right: 2px; min-width: 16px; padding: 1px 4px; border-radius: 999px;
-    background: var(--bad); color: #fff; font-size: 10px; font-weight: 700; line-height: 14px; text-align: center;
+    background: var(--bad); color: var(--white); font-size: var(--fs-10); font-weight: 700; line-height: 14px; text-align: center;
   }
   .fds-tabbar-add-c {
     display: grid; place-items: center; width: 46px; height: 46px; border-radius: 16px;
-    background: var(--accent); color: #fff; box-shadow: 0 6px 16px -6px var(--accent);
+    background: var(--accent); color: var(--white); box-shadow: 0 6px 16px -6px var(--accent);
   }
   .fds-tabbar-add:focus-visible .fds-tabbar-add-c,
   .fds-tabbar-item:focus-visible .fds-tabbar-ic { outline: 2px solid var(--accent); outline-offset: 2px; }
@@ -1194,12 +1194,12 @@ img, svg, video { max-width: 100%; height: auto; }
   .fds-mais-sheet {
     position: absolute; left: 8px; right: 8px; bottom: calc(var(--fds-bottom-ui) + 8px);
     display: grid; gap: 2px; padding: 8px;
-    background: var(--card, #fff); border: 1px solid var(--border); border-radius: 18px;
+    background: var(--card, var(--white)); border: 1px solid var(--border); border-radius: 18px;
     box-shadow: 0 18px 40px -16px rgba(15, 23, 20, .35);
   }
   .fds-mais-row {
     display: flex; align-items: center; gap: 12px; min-height: 48px; padding: 0 14px;
-    background: none; border: 0; border-radius: 12px; font: inherit; font-size: 15px; font-weight: 600;
+    background: none; border: 0; border-radius: 12px; font: inherit; font-size: var(--fs-body); font-weight: 600;
     color: var(--ink); text-align: left; cursor: pointer;
   }
   .fds-mais-row svg { color: var(--ink-3); }
@@ -1226,7 +1226,7 @@ img, svg, video { max-width: 100%; height: auto; }
   .fds-sb-slim-nav { gap: 2px; }
   .fds-sb-slim-item {
     width: 100%; height: 40px; justify-content: flex-start; gap: 12px; padding: 0 12px;
-    font: inherit; font-size: 14px; font-weight: 500;
+    font: inherit; font-size: var(--fs-14); font-weight: 500;
   }
   .fds-sb-slim-item.on { font-weight: 600; }
   .fds-sb-slim-item.on::before { left: -12px; }

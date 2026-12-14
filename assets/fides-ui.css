@@ -22,9 +22,9 @@
   border-radius: 12px;
   background: var(--card);
   border: 1px solid var(--border);
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.12);
+  box-shadow: 0 8px 24px rgba(var(--black-rgb),  0.12);
   font-family: var(--font-display);
-  font-size: 14px;
+  font-size: var(--fs-14);
   line-height: 1.4;
   color: var(--ink);
   animation: fui-toast-in 180ms ease-out;
@@ -52,7 +52,7 @@
   background: transparent;
   border: 0;
   border-radius: 8px;
-  font-size: 18px;
+  font-size: var(--fs-h4);
   line-height: 1;
   color: var(--ink-2);
   cursor: pointer;
@@ -60,7 +60,7 @@
   -webkit-tap-highlight-color: transparent;
 }
 
-.fui-toast-close:active { background: rgba(0, 0, 0, 0.06); }
+.fui-toast-close:active { background: rgba(var(--black-rgb),  0.06); }
 .fui-toast-action {
   flex: 0 0 auto;
   min-height: 36px;
@@ -99,7 +99,7 @@
   background: var(--card);
   border-radius: 16px;
   padding: 20px;
-  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.24);
+  box-shadow: 0 24px 64px rgba(var(--black-rgb),  0.24);
   font-family: var(--font-display);
   animation: fui-dialog-in 200ms cubic-bezier(0.2, 0.8, 0.2, 1);
 }
@@ -111,14 +111,14 @@
 
 .fui-dialog-title {
   margin: 0 0 8px;
-  font-size: 18px;
+  font-size: var(--fs-h4);
   font-weight: 700;
   color: var(--ink);
   line-height: 1.3;
 }
 
 .fui-dialog-message {
-  font-size: 15px;
+  font-size: var(--fs-body);
   line-height: 1.5;
   color: var(--ink-2);
   margin-bottom: 20px;
@@ -135,7 +135,7 @@
   padding: 0 18px;
   border-radius: 10px;
   font-family: var(--font-display);
-  font-size: 15px;
+  font-size: var(--fs-body);
   font-weight: 600;
   cursor: pointer;
   touch-action: manipulation;
@@ -151,23 +151,23 @@
   color: var(--ink-2);
   border-color: var(--border);
 }
-.fui-btn-ghost:active { background: rgba(0, 0, 0, 0.04); }
+.fui-btn-ghost:active { background: rgba(var(--black-rgb),  0.04); }
 
 .fui-btn-primary {
   background: var(--accent);
-  color: #fff;
+  color: var(--white);
 }
 .fui-btn-primary:active { filter: brightness(0.95); }
 
 .fui-btn-danger {
   background: var(--bad);
-  color: #fff;
+  color: var(--white);
 }
 .fui-btn-danger:active { filter: brightness(0.95); }
 
 @media (min-width: 768px) {
   .fui-dialog { max-width: 420px; padding: 24px; }
-  .fui-dialog-title { font-size: 20px; }
+  .fui-dialog-title { font-size: var(--fs-20); }
 }
 
 /* ===== Dica (ⓘ) ===== */
@@ -187,11 +187,11 @@
 .fds-dica-box button { touch-action: manipulation; }
 .fds-dica-scrim { position: fixed; inset: 0; background: rgba(15, 23, 42, .32); z-index: 9998; }
 .fds-dica-box {
-  position: fixed; z-index: 9999; background: var(--surface, #fff); color: var(--ink, #111);
-  box-shadow: 0 12px 40px rgba(15, 23, 42, .22); font-size: 15px; line-height: 1.45;
+  position: fixed; z-index: 9999; background: var(--surface, var(--white)); color: var(--ink, #111);
+  box-shadow: 0 12px 40px rgba(15, 23, 42, .22); font-size: var(--fs-body); line-height: 1.45;
   text-align: left; font-weight: 400; letter-spacing: 0; text-transform: none;
 }
-.fds-dica-box.is-pop { width: 300px; border-radius: 14px; padding: 14px 16px; font-size: 14px; }
+.fds-dica-box.is-pop { width: 300px; border-radius: 14px; padding: 14px 16px; font-size: var(--fs-14); }
 .fds-dica-box.is-sheet {
   left: 0; right: 0; bottom: 0; border-radius: 18px 18px 0 0;
   padding: 18px 20px calc(18px + env(safe-area-inset-bottom));
@@ -200,9 +200,9 @@
 .fds-dica-txt { color: var(--ink, #111); }
 .fds-dica-ok {
   margin-top: 12px; min-height: 44px; width: 100%; border: 0; border-radius: 10px;
-  background: var(--ink, #111); color: #fff; font-weight: 600; font-size: 15px; cursor: pointer;
+  background: var(--ink, #111); color: var(--white); font-weight: 600; font-size: var(--fs-body); cursor: pointer;
 }
-.fds-dica-box.is-pop .fds-dica-ok { min-height: 36px; width: auto; padding: 0 16px; font-size: 14px; }
+.fds-dica-box.is-pop .fds-dica-ok { min-height: 36px; width: auto; padding: 0 16px; font-size: var(--fs-14); }
 
 /* ─── Gráficos (19-03b / A1): linha fixa do mês tocado e tabela para leitor de tela ─── */
 .fds-chart { position: relative; width: 100%; }
@@ -211,7 +211,7 @@
   display: flex; flex-wrap: wrap; gap: 4px 14px; align-items: baseline;
   margin-top: 6px; padding: 8px 10px; border-radius: 10px;
   background: var(--card-soft, #EDEFE9); color: var(--ink-2, #233028);
-  font-size: 13px; line-height: 1.35; font-variant-numeric: tabular-nums;
+  font-size: var(--fs-13); line-height: 1.35; font-variant-numeric: tabular-nums;
 }
 .fds-chart-linha > b:first-child { text-transform: uppercase; letter-spacing: .02em; }
 .fds-chart-linha .v { color: var(--ink, #0F1A14); }
@@ -227,15 +227,15 @@
 .fds-bank-logo {
   display: inline-flex; align-items: center; justify-content: center;
   flex-shrink: 0; overflow: hidden;
-  background: #fff;
-  box-shadow: inset 0 0 0 1px rgba(0,0,0,.08);
+  background: var(--white);
+  box-shadow: inset 0 0 0 1px rgba(var(--black-rgb), .08);
 }
 .fds-bank-logo img { display: block; object-fit: contain; }
 .fds-bank-ini {
-  color: #fff; box-shadow: none;
+  color: var(--white); box-shadow: none;
   font-family: var(--font-display); font-weight: 700; line-height: 1;
 }
-.fds-banco-outro { color: var(--ink-3); font-size: 18px; font-weight: 600; }
+.fds-banco-outro { color: var(--ink-3); font-size: var(--fs-h4); font-weight: 600; }
 .fds-banco-picker { display: flex; flex-direction: column; gap: 8px; }
 .fds-banco-grade {
   display: grid; grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); gap: 6px;
@@ -246,7 +246,7 @@
   display: flex; flex-direction: column; align-items: center; gap: 4px;
   padding: 8px 4px; min-height: 72px;
   border: 1px solid var(--border); border-radius: 10px; background: var(--card);
-  font: inherit; font-size: 11px; line-height: 1.2; color: var(--ink-2); text-align: center;
+  font: inherit; font-size: var(--fs-xs); line-height: 1.2; color: var(--ink-2); text-align: center;
   cursor: pointer; touch-action: manipulation;
 }
 .fds-banco-op span:last-child { overflow-wrap: anywhere; }

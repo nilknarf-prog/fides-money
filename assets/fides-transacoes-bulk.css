@@ -11,7 +11,7 @@
   background: var(--card);
   border: 1px solid var(--border);
   border-radius: 16px;
-  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.18);
+  box-shadow: 0 12px 40px rgba(var(--black-rgb),  0.18);
   padding: 12px 14px;
   font-family: var(--font-display);
   transform: translateX(-50%) translateY(140%);
@@ -37,7 +37,7 @@
 }
 
 .fdt-bulk-count {
-  font-size: 14px;
+  font-size: var(--fs-14);
   font-weight: 600;
   color: var(--ink);
   min-width: 0;
@@ -57,7 +57,7 @@
   background: transparent;
   border: 0;
   border-radius: 10px;
-  font-size: 22px;
+  font-size: var(--fs-h3);
   line-height: 1;
   color: var(--ink-2);
   cursor: pointer;
@@ -65,7 +65,7 @@
   -webkit-tap-highlight-color: transparent;
 }
 
-.fdt-bulk-clear:active { background: rgba(0, 0, 0, 0.06); }
+.fdt-bulk-clear:active { background: rgba(var(--black-rgb),  0.06); }
 
 /* Linha 3: grid 2x2 de acoes */
 .fdt-bulk-actions {
@@ -85,7 +85,7 @@
   border: 1px solid var(--border);
   border-radius: 12px;
   font-family: var(--font-display);
-  font-size: 14px;
+  font-size: var(--fs-14);
   font-weight: 600;
   color: var(--ink);
   cursor: pointer;
@@ -107,12 +107,12 @@
   background: var(--card);
   border: 1px solid var(--border);
   border-radius: 14px;
-  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.18);
+  box-shadow: 0 12px 40px rgba(var(--black-rgb),  0.18);
   padding: 8px;
 }
 
 .fdt-bulk-catmenu-head {
-  font-size: 12px;
+  font-size: var(--fs-12);
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.04em;
@@ -137,7 +137,7 @@
   border: 0;
   border-radius: 10px;
   font-family: var(--font-display);
-  font-size: 14px;
+  font-size: var(--fs-14);
   color: var(--ink);
   text-align: left;
   cursor: pointer;

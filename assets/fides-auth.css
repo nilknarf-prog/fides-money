@@ -70,7 +70,7 @@
 .fa-wordmark {
   font-family: inherit;
   font-weight: 700;
-  font-size: 30px;
+  font-size: var(--fs-30);
   letter-spacing: -0.035em;
   color: var(--ink);
   line-height: 1;
@@ -78,7 +78,7 @@
 }
 .fa-eyebrow {
   display: flex; align-items: center; gap: 10px;
-  font-size: 10.5px;
+  font-size: var(--fs-10-5);
   font-weight: 600;
   text-transform: uppercase;
   letter-spacing: 0.14em;
@@ -99,9 +99,9 @@
   display: flex; flex-direction: column;
   gap: 14px;
   box-shadow:
-    0 1px 0 rgba(15,26,20,0.04),
+    0 1px 0 rgba(var(--ink-rgb), 0.04),
     0 18px 40px -22px color-mix(in srgb, var(--accent) 22%, transparent),
-    0 4px 12px -6px rgba(15,26,20,0.05);
+    0 4px 12px -6px rgba(var(--ink-rgb), 0.05);
   position: relative;
 }
 
@@ -120,7 +120,7 @@
 .fa-tab {
   display: flex; align-items: center; justify-content: center;
   font-family: inherit;
-  font-size: 13.5px; font-weight: 600;
+  font-size: var(--fs-ui); font-weight: 600;
   color: var(--muted);
   background: transparent;
   border: 0;
@@ -132,7 +132,7 @@
   -webkit-tap-highlight-color: transparent;
   white-space: nowrap;
 }
-.fa-tab.on { color: #FFFFFF; }
+.fa-tab.on { color: var(--white); }
 .fa-tab-thumb {
   position: absolute;
   top: 4px; left: 4px; bottom: 4px;
@@ -144,7 +144,7 @@
     color-mix(in srgb, var(--accent) 70%, black 30%) 100%);
   box-shadow:
     0 1px 2px color-mix(in srgb, var(--accent) 35%, transparent),
-    inset 0 1px 0 rgba(255,255,255,0.18);
+    inset 0 1px 0 rgba(var(--white-rgb), 0.18);
   z-index: 1;
   transition: transform 0.28s cubic-bezier(0.4, 1.2, 0.5, 1);
 }
@@ -175,14 +175,14 @@
 }
 .fa-mode-title strong {
   font-family: inherit;
-  font-size: 15px;
+  font-size: var(--fs-body);
   font-weight: 700;
   letter-spacing: -0.018em;
   color: var(--ink);
 }
 .fa-mode-title em {
   font-style: normal;
-  font-size: 12px;
+  font-size: var(--fs-12);
   font-weight: 500;
   color: var(--ink-3);
   line-height: 1.35;
@@ -198,7 +198,7 @@
   gap: 6px;
 }
 .fa-field-label {
-  font-size: 12px;
+  font-size: var(--fs-12);
   font-weight: 600;
   color: var(--ink-3);
   letter-spacing: 0.005em;
@@ -209,7 +209,7 @@
   width: 100%;
 }
 .fa-forgot {
-  font-size: 11.5px;
+  font-size: var(--fs-11-5);
   font-weight: 600;
   color: var(--accent);
   cursor: pointer;
@@ -263,7 +263,7 @@
   border: 0;
   outline: none;
   font-family: inherit;
-  font-size: 16px; /* 16px evita auto-zoom no iOS */
+  font-size: var(--fs-16); /* 16px evita auto-zoom no iOS */
   font-weight: 500;
   color: var(--ink);
   letter-spacing: -0.005em;
@@ -295,7 +295,7 @@
   gap: 10px;
   padding: 11px 13px;
   border-radius: 12px;
-  font-size: 13px;
+  font-size: var(--fs-13);
   line-height: 1.4;
   font-weight: 500;
   border: 1px solid;
@@ -306,7 +306,7 @@
   flex: none;
   border-radius: 50%;
   display: flex; align-items: center; justify-content: center;
-  color: #FFFFFF;
+  color: var(--white);
   margin-top: 1px;
 }
 .fa-msg-body { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
@@ -339,11 +339,11 @@
     var(--accent-bright) 0%,
     var(--accent) 60%,
     color-mix(in srgb, var(--accent) 70%, black 30%) 100%);
-  color: #FFFFFF;
+  color: var(--white);
   border: 0;
   border-radius: 12px;
   font-family: inherit;
-  font-size: 15px;
+  font-size: var(--fs-body);
   font-weight: 700;
   letter-spacing: -0.01em;
   display: flex; align-items: center; justify-content: center;
@@ -351,7 +351,7 @@
   cursor: pointer;
   position: relative;
   box-shadow:
-    inset 0 1px 0 rgba(255,255,255,0.18),
+    inset 0 1px 0 rgba(var(--white-rgb), 0.18),
     0 2px 6px color-mix(in srgb, var(--accent) 22%, transparent),
     0 8px 24px -10px color-mix(in srgb, var(--accent-bright) 50%, transparent);
   transition: transform 0.1s, box-shadow 0.15s, opacity 0.15s;
@@ -382,7 +382,7 @@
 }
 .fa-or em {
   font-style: normal;
-  font-size: 10.5px; font-weight: 600;
+  font-size: var(--fs-10-5); font-weight: 600;
   text-transform: uppercase;
   letter-spacing: 0.12em;
   color: var(--muted);
@@ -404,7 +404,7 @@
   border: 1px solid var(--border);
   border-radius: 11px;
   font-family: inherit;
-  font-size: 13.5px;
+  font-size: var(--fs-ui);
   font-weight: 600;
   color: var(--ink);
   cursor: pointer;
@@ -421,7 +421,7 @@
 /* ─── Foot ─── */
 .fa-foot {
   text-align: center;
-  font-size: 13px;
+  font-size: var(--fs-13);
   font-weight: 500;
   color: var(--ink-3);
   padding: 2px 0 0;
@@ -443,7 +443,7 @@
 
 .fa-legal {
   text-align: center;
-  font-size: 11px;
+  font-size: var(--fs-xs);
   font-weight: 500;
   color: var(--muted);
   letter-spacing: 0.01em;

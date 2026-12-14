@@ -5,7 +5,7 @@
  * importe num CSS module. Os mesmos nomes de variável são
  * usados pelos componentes do canvas.
  *
- * Última atualização: 17 mai 2026
+ * Última atualização: 14 dez 2026 (B2b: tamanhos herdados e cores-base)
  * ──────────────────────────────────────────────────────────── */
 
 :root {
@@ -45,6 +45,15 @@
   --info:      #2C5282;
   --info-soft: #DCE6F2;
 
+  /* Cores-base fixas para transparências e texto sobre cor (B2b).
+   * Uso: rgba(var(--ink-rgb), .04). Não mudam com o tema. */
+  --white:        #FFFFFF;
+  --white-rgb:    255, 255, 255;
+  --black-rgb:    0, 0, 0;
+  --ink-rgb:      15, 26, 20;   /* = --ink */
+  --accent-rgb:   45, 90, 61;   /* = --accent */
+  --accent-2-rgb: 31, 64, 41;   /* = --accent-2 */
+
   /* ─── Raios e elevações ─────────────────────────────────── */
   --radius-pill:   999px;
   --radius-sm:     8px;
@@ -66,6 +75,29 @@
   --fs-ui:       13.5px; /* texto de UI base */
   --fs-sm:       12.5px;
   --fs-xs:       11px;   /* labels, captions */
+
+  /* Tamanhos herdados (B2b, 14 dez 2026): valores que já existiam soltos nos
+   * CSS e viraram token sem mudar nada na tela. Para enxugar a escala depois,
+   * basta apontar um destes para um tamanho da escala acima, só aqui. */
+  --fs-9:    9px;
+  --fs-9-5:  9.5px;
+  --fs-10:   10px;
+  --fs-10-5: 10.5px;
+  --fs-11-5: 11.5px;
+  --fs-12:   12px;
+  --fs-13:   13px;
+  --fs-14:   14px;
+  --fs-14-5: 14.5px;
+  --fs-16:   16px;
+  --fs-17:   17px;
+  --fs-19:   19px;
+  --fs-20:   20px;
+  --fs-21:   21px;
+  --fs-24:   24px;
+  --fs-26:   26px;
+  --fs-30:   30px;
+  --fs-32:   32px;
+  --fs-34:   34px;
 
   --tracking-tight:   -0.03em;
   --tracking-display: -0.025em;
