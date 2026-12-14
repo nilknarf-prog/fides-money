@@ -38,6 +38,7 @@
 .cmp-nrow-body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
 .cmp-nrow-t { font-size: 13px; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .cmp-nrow-s { font-size: 11.5px; color: var(--ink-3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cmp-nrow-s-quebra { white-space: normal; overflow: visible; }
 .cmp-nrow-r { display: flex; flex-direction: column; align-items: flex-end; gap: 4px; flex: none; }
 
 .cmp-valor { font-family: var(--font-mono); font-size: 13.5px; font-weight: 600; white-space: nowrap; color: var(--ink); }
@@ -57,6 +58,11 @@
   border-radius: 50%;
 }
 .cmp-av-fatura { background: var(--ink); color: #fff; }
+.cmp-lim-av {
+  width: 32px; height: 32px; flex: none; border-radius: 50%;
+  display: inline-flex; align-items: center; justify-content: center;
+  background: var(--card-soft); font-size: 16px;
+}
 
 .cmp-mais {
   display: flex; align-items: center; gap: 8px; width: 100%; min-height: 44px;

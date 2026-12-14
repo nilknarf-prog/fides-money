@@ -128,8 +128,20 @@ function useNomeConta() {
 }
 
 // ─── Sininho ─────────────────────────────────────────────────────────
+// C1c: um aviso de limite vira linha do sininho.
+const LIM_NIVEL = {
+  estourou: { tone: 'bad',  selo: 'Passou' },
+  quase:    { tone: 'warn', selo: 'Quase' },
+  ritmo:    { tone: 'info', selo: 'Vai passar' },
+};
+function limSubtitulo(a) {
+  if (a.nivel === 'estourou') return `Passou ${fmtBRL(a.spent - a.limit)} do limite de ${fmtBRL(a.limit)}`;
+  if (a.nivel === 'quase') return `${a.pct}% do limite de ${fmtBRL(a.limit)}`;
+  return `Nesse ritmo, fecha o mês em ${fmtBRL(a.projetado)} (limite de ${fmtBRL(a.limit)})`;
+}
+
 function AvisosBell({ onNav }) {
-  const { compromissos } = useFides();
+  const { compromissos, alertasLimite, setSelectedMonth } = useFides();
   const nomeConta = useNomeConta();
   const [open, setOpen] = React.useState(false);
   const panelRef = React.useRef(null);
@@ -154,7 +166,9 @@ function AvisosBell({ onNav }) {
   }, [open]);
 
   const c = compromissos || { itens: [], avisos: [], nAvisos: 0 };
-  const n = c.nAvisos || 0;
+  const lims = alertasLimite || [];
+  const nCmp = c.nAvisos || 0;
+  const n = nCmp + lims.length;
   // No painel: tudo o que acende o sino, agrupado; o resto da janela de 30 dias vira uma linha.
   const avisos = c.avisos || [];
   const resto = (c.itens || []).filter(i => i.dias > i.lembrar);
@@ -163,7 +177,12 @@ function AvisosBell({ onNav }) {
     .map(g => ({ ...g, itens: avisos.filter(i => i.grupo === g.id) }))
     .filter(g => g.itens.length > 0);
   const irPara = () => { setOpen(false); onNav && onNav('compromissos'); };
-  const titulo = n === 0 ? 'Avisos: tudo em dia' : `Avisos: ${n} compromisso${n > 1 ? 's' : ''} pedindo atenção`;
+  const irLimites = () => {
+    setOpen(false);
+    if (lims[0] && setSelectedMonth) setSelectedMonth(lims[0].mes);
+    onNav && onNav('orcamento');
+  };
+  const titulo = n === 0 ? 'Avisos: tudo em dia' : `Avisos: ${n} ${n > 1 ? 'itens pedindo' : 'item pedindo'} atenção`;
 
   return (
     <div style={{ position: 'relative' }}>
@@ -191,7 +210,7 @@ function AvisosBell({ onNav }) {
                 <span className="cmp-vazio-ic"><Icon.Check size={16}/></span>
                 <div>
                   <p className="cmp-vazio-t">Tudo em dia</p>
-                  <p className="cmp-vazio-l">Nada atrasado e nada vencendo nos próximos 7 dias.</p>
+                  <p className="cmp-vazio-l">Nada atrasado, nada vencendo nos próximos 7 dias e nenhum limite apertado.</p>
                 </div>
               </div>
             ) : (
@@ -214,6 +233,27 @@ function AvisosBell({ onNav }) {
                     ))}
                   </div>
                 ))}
+                {lims.length > 0 && (
+                  <div>
+                    <div className="cmp-grupo cmp-tone-warn">Limites do mês</div>
+                    {lims.map(a => {
+                      const nv = LIM_NIVEL[a.nivel];
+                      return (
+                        <button key={'lim-' + a.key} type="button" className="cmp-nrow" onClick={irLimites}>
+                          <span className="cmp-lim-av" aria-hidden="true">{a.emoji || '🏷️'}</span>
+                          <span className="cmp-nrow-body">
+                            <span className="cmp-nrow-t">{a.label}</span>
+                            <span className="cmp-nrow-s cmp-nrow-s-quebra">{limSubtitulo(a)}</span>
+                          </span>
+                          <span className="cmp-nrow-r">
+                            <span className="cmp-valor">{fmtBRL(a.spent)}</span>
+                            <span className={`cmp-selo cmp-selo-${nv.tone}`}>{nv.selo}</span>
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
               </div>
             )}
             {resto.length > 0 && (
