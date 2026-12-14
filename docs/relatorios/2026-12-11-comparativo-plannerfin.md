@@ -156,4 +156,16 @@ Valores de exemplo fictícios. Análises completas na pasta privada do projeto.
 - Regras, nesta ordem, com cada lançamento contando uma vez só: assinaturas (marcadas como assinatura ou na categoria Assinaturas); juros e tarifas (descrição com juros, tarifa, IOF, anuidade, multa, encargos, mora, rotativo); pequenas recorrências (mesma descrição, até R$ 60 cada, 4 vezes ou mais no mês). Depois, por categoria: acima do típico (o excesso sobre a mediana, descontando o que já entrou nas regras anteriores) e "Outros" com mais de 10% das despesas.
 - Transferências e pagamento de fatura nunca entram. Nenhuma notificação nova. Sem banco e sem `api/`.
 - Verificação: Babel sem erro; regras testadas com dados fictícios (transferência com "juros" na descrição fica fora; 3 cafés não viram recorrência; restaurante de R$ 70 não é "pequeno"; categoria dentro da folga não aparece; nada contado duas vezes); largura do documento igual à da tela em 360, 428 e 1280 px.
+- Mergeada no PR #46 (ok do dono em 14/12).
 
+## Fatia B2a — ícones das categorias (descartada)
+
+- O PR #47 trocava o emoji das 26 categorias padrão por ícones desenhados num círculo suave. O dono viu os prints e preferiu os emojis ("a tela de relatórios com os emojis me parece bem mais agradável"). PR fechado sem merge; nada mudou no site. Regra daqui para frente: categorias com emoji.
+
+## Fatia C4 — por dia até o salário
+
+- Linha nova sob o herói da Visão geral, só no mês de hoje: "Dá para gastar R$ X por dia até o salário de DD/MM", com ⓘ que mostra a conta.
+- Conta pelo caixa, não pelo salário futuro: dinheiro livre de hoje (sem cofres), menos tudo o que vence antes do salário (contas em aberto e atrasadas, faturas, contas fixas e cofres a repor), dividido pelos dias de hoje até a véspera do salário, arredondado para baixo. Extras a receber não entram.
+- Salário = próxima renda base de Minha renda ainda não recebida, a partir de amanhã. Sem renda cadastrada, a linha some. Se as contas passam do caixa, a linha vira aviso com o valor que falta. Sem "≈".
+- Função pura `porDiaAteSalario` em `fides-store.jsx` (reaproveita `ocorrenciasPrevistas` e `computeCompromissos`). Sem banco e sem `api/`.
+- Verificação: Babel sem erro; fixture do plano (300 livres, salário dia 28, hoje dia 10) dá R$ 16/dia; conta no dia 20 sai e a do dia 29 (depois do salário) não; salário já recebido pula para o mês seguinte; renda extra sozinha não gera linha; sem renda a linha some; largura do documento igual à da tela em 360, 428 e 1280 px.
