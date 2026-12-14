@@ -187,4 +187,13 @@ Valores de exemplo fictícios. Análises completas na pasta privada do projeto.
 - `sw.js`, service worker só da casca: guarda em cache uma única página, `offline.html`. Com internet, abrir o app vai sempre à rede (nada muda). Sem internet, mostra "Sem conexão" com "Tentar de novo" e recarrega sozinho quando a conexão volta. Nunca guarda dados nem telas com saldo, então nunca mostra saldo velho.
 - `vercel.json`: `sw.js` sem cache (atualiza na hora) e tipo correto para o manifest.
 - Verificação: no Chromium, o manifest não tem erros, a instalação não tem pendências (`getInstallabilityErrors` vazio), o service worker fica ativo com escopo `/`, o cache tem só `offline.html`, sem rede aparece "Sem conexão" e, com a rede de volta, o app abre normal. Instalação em iPhone e Android de verdade fica para o dono conferir (sem aparelho aqui).
+- Mergeada no PR #50 (ok do dono em 14/12).
+
+## Fatia D1a (Phase 22) — Perfil em seções
+
+- O Perfil ganha três seções: **Conta** (nome e plano, como antes), **App** e **Dados**. Minha renda continua em primeiro.
+- App: "Instalar o Fides". Quando o navegador oferece a instalação (Chrome/Android), aparece "Instalar agora"; no iPhone, a instrução do Safari; aberto já como app, "Pronto: você está usando o Fides instalado". E o fuso horário deste aparelho, só para conferir (ex.: "Hora de Manaus").
+- Dados: "Exportar lançamentos" leva a Transações, onde a exportação já existe; "Sair da conta".
+- Sem banco e sem `api/`. Tema escuro fica fora (decisão do dono, D10). Salvar o fuso no perfil e usar no banco é a D1b, com SQL que o dono roda.
+- Verificação: Babel sem erro; largura igual à da tela em 360, 428 e 1280 px; fuso Manaus emulado mostra "Hora de Manaus".
 
