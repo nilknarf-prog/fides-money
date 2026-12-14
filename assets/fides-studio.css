@@ -970,3 +970,10 @@
 .stu-prox-s.is-late { color: var(--bad); }
 .stu-prox-v { font-family: var(--font-display); font-weight: 600; font-size: 15px; font-variant-numeric: tabular-nums; white-space: nowrap; }
 @media (min-width: 901px) { .stu-prox { grid-template-columns: 1fr 1fr; } }
+
+/* ─── C4 (Phase 24): por dia até o salário, logo abaixo do herói ─── */
+.stu-pordia {
+  display: block; margin: 0 0 2px;
+  font-size: 15px; line-height: 1.5; color: var(--ink-2, var(--ink));
+}
+.stu-pordia .stu-num { white-space: nowrap; }

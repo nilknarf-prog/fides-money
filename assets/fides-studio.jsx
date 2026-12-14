@@ -1071,7 +1071,7 @@ function PrimeirosPassos({ pp, onNav, onIrRenda }) {
 
 function DashboardStudio({ onAdd, onNav }) {
   const { transactions, accounts, cards, goals, monthTransactions, prevMonthTransactions, virtualRecurringRevenue, resumoMes, resumoDoMes, faturasDoCartaoCompleto, categories, spendByCategory, budgetGroups, openCategoryModal, selectedMonth, monthLabel, prevMonth, isEmpty, saldoLivre, saldoReserva, saldoInvestido,
-          previsao, temRendaPrevista, linkCommitmentPayment, rendaBase, compromissos } = useFides();
+          previsao, temRendaPrevista, linkCommitmentPayment, rendaBase, compromissos, porDiaSalario } = useFides();
   // F2-b: "Ligar?" em andamento (chave da sugestão) — hook antes dos returns.
   const [ligando, setLigando] = React.useState(null);
   // 19-06 (A3): a conta do topo fica recolhida; abre em "Ver a conta".
@@ -1149,6 +1149,9 @@ function DashboardStudio({ onAdd, onNav }) {
     const d = Math.min(dia, new Date(yy, mm, 0).getDate());
     return `${String(d).padStart(2, '0')}/${mes.slice(5, 7)}`;
   };
+  // C4: só no mês de hoje (a conta parte do caixa de hoje).
+  const porDia = (!passado && selectedMonth === C.ym(new Date()) && porDiaSalario) ? porDiaSalario : null;
+  const ddmmISO = (iso) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}`;
   const valorHero = passado ? saldoProjetado : (saldoProjetado < 0 ? saldoProjetado : livre);
   const sgn = C.fmtSinal;
   const corSinal = (v) => (v < 0 ? 'var(--bad)' : 'var(--ok)');
@@ -1305,6 +1308,16 @@ function DashboardStudio({ onAdd, onNav }) {
             </span>
           )}
         </> : <>
+          {porDia && (
+            <span className="stu-pordia">
+              {porDia.caixa > 0
+                ? <>Dá para gastar <strong className="stu-num">R$ {porDia.porDia.toLocaleString('pt-BR')} por dia</strong> até o salário de {ddmmISO(porDia.salarioISO)}.</>
+                : <>As contas que vencem antes do salário de {ddmmISO(porDia.salarioISO)} passam do que você tem livre hoje em <strong className="stu-num" style={{ color: 'var(--bad)' }}>{fmtBRL(-porDia.caixa)}</strong>.</>}
+              <Dica titulo="Por dia até o salário">
+                Parte do dinheiro livre que você tem hoje nas contas, sem os cofres ({fmtBRL(porDia.livreHoje)}), tira {porDia.nContas === 1 ? 'a conta' : `as ${porDia.nContas} contas`} que {porDia.nContas === 1 ? 'vence' : 'vencem'} antes do salário ({fmtBRL(porDia.contas)}: contas em aberto, faturas, contas fixas e cofres a repor) e divide pelos {porDia.dias} {porDia.dias === 1 ? 'dia' : 'dias'} que faltam. Não conta o salário nem extras que ainda não caíram. O salário vem de <button type="button" className="stu-link" onClick={irRenda}>Minha renda</button>.
+              </Dica>
+            </span>
+          )}
           <button type="button" className="stu-verconta" aria-expanded={verConta} onClick={() => setVerConta(v => !v)}>
             {verConta ? 'Esconder a conta' : 'Ver a conta'}
             <span className="stu-verconta-seta" aria-hidden="true">{verConta ? '▴' : '▾'}</span>

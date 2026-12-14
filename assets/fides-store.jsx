@@ -478,6 +478,37 @@ function ocorrenciasPrevistas({ commitments, transactions, hojeISO, ateMes }) {
   previstos.sort((a, b) => a.vencISO.localeCompare(b.vencISO));
   return { previstos, sugestoes, atrasadas };
 }
+// C4 (Phase 24): quanto dá por dia até o próximo salário.
+// Usa o CAIXA, não o salário futuro: dinheiro livre de hoje (sem cofres)
+// menos tudo o que vence ANTES do salário (contas em aberto, atrasadas,
+// faturas, contas fixas e reposição de cofre), dividido pelos dias que faltam
+// (de hoje até a véspera do salário). Salário = próxima renda BASE de
+// Minha renda ainda não recebida, a partir de amanhã. Sem renda: null.
+// Extras a receber antes do salário NÃO entram (conservador).
+function porDiaAteSalario({ commitments = [], transactions = [], cardList = [], faturasDoCartao, hojeISO,
+                            saldoLivre = 0, foraDoLivre = [] }) {
+  if (!hojeISO) return null;
+  const base = {};
+  (commitments || []).forEach(c => { if (c && c.kind === 'receita' && (c.incomeClass || 'base') === 'base') base[c.id] = c; });
+  if (!Object.keys(base).length) return null;
+  const { previstos } = ocorrenciasPrevistas({ commitments, transactions, hojeISO, ateMes: somarMeses(hojeISO.slice(0, 7), 2) });
+  const sal = previstos.find(p => p.tipo === 'receita' && base[p.commitmentId] && !p.fora && p.dias >= 1);
+  if (!sal) return null;
+  const dias = sal.dias;
+  const cmp = computeCompromissos({ transactions, cardList, faturasDoCartao: faturasDoCartao || (() => []),
+                                    hojeISO, horizonte: dias - 1, commitments });
+  const fora = new Set(foraDoLivre || []);
+  const contas = cmp.itens.filter(i => i.vencISO < sal.vencISO && !(i.kind === 'tx' && fora.has(i.acct)));
+  const totalContas = contas.reduce((s, i) => s + i.valor, 0);
+  const caixa = (Number(saldoLivre) || 0) - totalContas;
+  const r2 = (v) => Math.round(v * 100) / 100;
+  return {
+    salarioISO: sal.vencISO, titulo: sal.titulo, dias,
+    livreHoje: r2(Number(saldoLivre) || 0), contas: r2(totalContas), nContas: contas.length,
+    caixa: r2(caixa),
+    porDia: caixa > 0 ? Math.floor(caixa / dias) : 0,
+  };
+}
 // F2-c (18-04c, D14): renda BASE do mês para o % 50/30/20. Soma as receitas
 // base (Minha renda) que valem no mês: recebida → o valor que caiu; ainda
 // não → o previsto. Extras ficam fora. null = nenhuma renda base no mês
@@ -2411,6 +2442,12 @@ function FidesProvider({ children }) {
     hojeISO: diaHoje,
     commitments,
   }), [transactions, cards, mode, faturasDoCartao, diaHoje, commitments]);
+  // C4: por dia até o salário (sempre sobre hoje).
+  const porDiaSalario = React.useMemo(() => porDiaAteSalario({
+    commitments, transactions, cardList: mode === 'live' ? cards : CARDS, faturasDoCartao,
+    hojeISO: diaHoje, saldoLivre: balances.saldoLivre,
+    foraDoLivre: (accounts || []).filter(a => !isLivre(a)).map(a => a.id),
+  }), [commitments, transactions, cards, mode, faturasDoCartao, diaHoje, balances.saldoLivre, accounts]);
   // C1c: avisos de limite do mês de hoje (sininho).
   const alertasLimite = React.useMemo(() => alertasLimites({
     transactions, categories, categoryLimits, hojeISO: diaHoje,
@@ -2444,7 +2481,7 @@ function FidesProvider({ children }) {
     essenciaisManual: essManual.valor, essenciaisManualEm: essManual.em, setEssenciaisManual,
     // Category limits (Lote 3)
     categoryLimits, categoryUsage, setCategoryLimit, removeCategoryLimit,
-    alertasLimite,
+    alertasLimite, porDiaSalario,
     // Category limits — copiar/sugerir (Lote 6 / 6B)
     copyLimitsFromMonth, computeSuggestions, applySuggestions,
     // Profile
@@ -2503,7 +2540,7 @@ function useFides() {
     addCategory: () => {}, updateCategory: () => {}, deleteCategory: () => {}, moveCategory: () => {},
     plannedOverrides: {}, setPlanned: () => {},
     essenciaisManual: null, essenciaisManualEm: null, setEssenciaisManual: async () => ({ ok: true }),
-    categoryLimits: {}, categoryUsage: [], alertasLimite: [],
+    categoryLimits: {}, categoryUsage: [], alertasLimite: [], porDiaSalario: null,
     setCategoryLimit: () => {}, removeCategoryLimit: () => {},
     groupTargets: { essencial: 0.50, estilo: 0.30, divida: 0.20 },
     setGroupTargets: async () => {}, resetGroupTargets: async () => {},
