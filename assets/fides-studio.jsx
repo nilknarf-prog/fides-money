@@ -832,6 +832,8 @@ function PerfilView({ onNav, foco, onFocoFeito }) {
     // F2 (18-04a): Minha renda (salários e extras previstos). Descoberta
     // (PR-A, D5): é o 1º card do Perfil; com foco, rola até ele e destaca.
     window.MinhaRendaCard ? React.createElement(window.MinhaRendaCard, { onNav: onNav, foco: foco, onFocoFeito: onFocoFeito }) : null,
+    // D1a (Phase 22): Perfil em seções — Conta, App, Dados.
+    React.createElement('h3', { className: 'prf-secao' }, 'Conta'),
     React.createElement('div', { className: 'prf-card' },
       React.createElement('div', { className: 'prf-avatar' },
         React.createElement('span', { className: 'prf-avatar-initials' },
@@ -846,7 +848,7 @@ function PerfilView({ onNav, foco, onFocoFeito }) {
             type: 'button',
             className: 'fds-btn-primary prf-upgrade-btn',
             onClick: function () { setUpgradeOpen(true); }
-          }, '✨ Vire Premium')
+          }, '✨ Seja Premium')
         : null,
       // WA-OPTIN-01 (AC-01, camada 1 do gating): só renderiza para premium — o
       // free segue vendo apenas o "Vire Premium" acima. Store ainda não expõe
@@ -907,10 +909,91 @@ function PerfilView({ onNav, foco, onFocoFeito }) {
         onClick: handleSave
       }, saving ? 'Salvando…' : 'Salvar')
     ),
+    React.createElement(PerfilAppDados, { onNav: onNav }),
     React.createElement(UpgradeModal, {
       open: upgradeOpen,
       onClose: function () { setUpgradeOpen(false); }
     })
+  );
+}
+
+// ─── D1a (Phase 22): seções App e Dados do Perfil ───────────────
+// App: instalar (usa o pedido guardado em window.__fidesInstall pelo
+// index.html) e o fuso deste aparelho (só leitura; salvar o fuso no perfil
+// é a D1b, com SQL). Dados: exportar (em Transações) e sair da conta.
+function plataformaInstalar() {
+  const ua = navigator.userAgent || '';
+  const ios = /iPhone|iPad|iPod/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  const instalado = (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) || navigator.standalone === true;
+  return { ios, instalado };
+}
+function nomeFuso(tz) {
+  const nomes = {
+    'America/Manaus': 'Manaus', 'America/Sao_Paulo': 'Brasília / São Paulo', 'America/Fortaleza': 'Fortaleza',
+    'America/Recife': 'Recife', 'America/Bahia': 'Salvador', 'America/Belem': 'Belém', 'America/Cuiaba': 'Cuiabá',
+    'America/Campo_Grande': 'Campo Grande', 'America/Porto_Velho': 'Porto Velho', 'America/Boa_Vista': 'Boa Vista',
+    'America/Rio_Branco': 'Rio Branco', 'America/Noronha': 'Fernando de Noronha', 'America/Araguaina': 'Araguaína',
+    'America/Maceio': 'Maceió', 'America/Santarem': 'Santarém',
+  };
+  return nomes[tz] || tz || 'desconhecido';
+}
+function PerfilAppDados({ onNav }) {
+  const [pedido, setPedido] = React.useState(() => window.__fidesInstall || null);
+  const [instalou, setInstalou] = React.useState(false);
+  React.useEffect(() => {
+    const pronto = () => setPedido(window.__fidesInstall || null);
+    const feito = () => { setInstalou(true); setPedido(null); };
+    window.addEventListener('fides:install-pronto', pronto);
+    window.addEventListener('appinstalled', feito);
+    return () => { window.removeEventListener('fides:install-pronto', pronto); window.removeEventListener('appinstalled', feito); };
+  }, []);
+  const { ios, instalado } = plataformaInstalar();
+  let tz = '';
+  try { tz = Intl.DateTimeFormat().resolvedOptions().timeZone || ''; } catch (_) { tz = ''; }
+  const agora = new Date();
+  const hora = `${String(agora.getHours()).padStart(2, '0')}:${String(agora.getMinutes()).padStart(2, '0')}`;
+  const instalar = async () => {
+    const p = pedido; if (!p) return;
+    try { p.prompt(); const r = await p.userChoice; if (r && r.outcome === 'accepted') setInstalou(true); } catch (_) {}
+    window.__fidesInstall = null; setPedido(null);
+  };
+  const sair = async () => { if (window.fidesAuth) await window.fidesAuth.signOut(); };
+  return (
+    <>
+      <h3 className="prf-secao">App</h3>
+      <div className="prf-card prf-lista">
+        <div className="prf-item">
+          <div className="prf-item-t">Instalar o Fides</div>
+          {instalado || instalou ? (
+            <p className="prf-item-s">Pronto: você está usando o Fides instalado.</p>
+          ) : pedido ? (
+            <>
+              <p className="prf-item-s">Abre em tela cheia, com o ícone na tela inicial.</p>
+              <button type="button" className="fds-btn-primary prf-item-btn" onClick={instalar}>Instalar agora</button>
+            </>
+          ) : ios ? (
+            <p className="prf-item-s">No Safari, toque em <strong>Compartilhar</strong> e depois em <strong>Adicionar à Tela de Início</strong>.</p>
+          ) : (
+            <p className="prf-item-s">No Chrome, abra o menu <strong>⋮</strong> e toque em <strong>Instalar app</strong> (ou "Adicionar à tela inicial").</p>
+          )}
+        </div>
+        <div className="prf-item">
+          <div className="prf-item-t">Fuso horário</div>
+          <p className="prf-item-s">Hora de {nomeFuso(tz)} ({hora} agora). O Fides usa a hora deste aparelho para saber o que vence hoje.</p>
+        </div>
+      </div>
+      <h3 className="prf-secao">Dados</h3>
+      <div className="prf-card prf-lista">
+        <div className="prf-item">
+          <div className="prf-item-t">Exportar lançamentos</div>
+          <p className="prf-item-s">Baixe seus lançamentos em planilha (CSV) ou OFX pela tela de Transações.</p>
+          <button type="button" className="stu-link prf-item-link" onClick={() => onNav && onNav('transacoes')}>Ir para Transações</button>
+        </div>
+        <div className="prf-item">
+          <button type="button" className="prf-sair" onClick={sair}>Sair da conta</button>
+        </div>
+      </div>
+    </>
   );
 }
 
@@ -932,7 +1015,7 @@ function UpgradeModal({ open, onClose }) {
       onClick: function (e) { e.stopPropagation(); }
     },
       React.createElement('div', { className: 'fds-modal-head' },
-        React.createElement('div', { className: 'fds-modal-title' }, 'Vire Premium'),
+        React.createElement('div', { className: 'fds-modal-title' }, 'Seja Premium'),
         React.createElement('button', { className: 'fds-icon-btn', onClick: requestClose },
           React.createElement(Icon.X, { size: 16 })
         )
