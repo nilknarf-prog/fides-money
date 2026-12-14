@@ -8,6 +8,18 @@
 <title>Fides Money</title>
 <meta name="theme-color" content="#2D5A3D"/>
 <link rel="icon" type="image/svg+xml" href="assets/favicon.svg" />
+<!-- D2 (Phase 24): instalar como app. Service worker só da casca (sw.js). -->
+<link rel="manifest" href="/manifest.webmanifest"/>
+<link rel="apple-touch-icon" href="/assets/app/apple-touch-icon.png"/>
+<meta name="apple-mobile-web-app-title" content="Fides"/>
+<meta name="mobile-web-app-capable" content="yes"/>
+<script>
+  if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
+    window.addEventListener('load', function () {
+      navigator.serviceWorker.register('/sw.js', { scope: '/' }).catch(function (e) { console.warn('[Fides] SW', e); });
+    });
+  }
+</script>
 
 <!-- Configuração de ambiente -->
 <script src="/fides-config.js"></script>
