@@ -120,6 +120,42 @@ const CATEGORIES = {
   emprestimo:  { label: 'Empréstimo',  group: 'divida',    tint: '#7F1D1D', emoji: '🏦' },
 };
 
+// B2a (24-B2): ícones vetoriais das categorias PADRÃO. Categoria criada pelo
+// usuário continua com o emoji que ele escolheu. Traço 24×24, cor = tint.
+const CAT_ICONS = {
+  salario:      <><rect x="3" y="6" width="18" height="13" rx="2"/><circle cx="12" cy="12.5" r="2.6"/><path d="M6 9.5h.01M18 15.5h.01"/></>,
+  freelance:    <><rect x="3" y="7" width="18" height="12" rx="2"/><path d="M9 7V5h6v2M3 12h18"/></>,
+  mercado:      <><path d="M3 4h2l2.2 10.5h10.6L20 7H6.2"/><circle cx="9" cy="19" r="1.4"/><circle cx="17" cy="19" r="1.4"/></>,
+  alimentacao:  <><path d="M7 3v8M5 3v5a2 2 0 004 0V3M7 11v10M17 3c-2 1.5-2.5 4-2.5 7h2.5v11"/></>,
+  combustivel:  <><rect x="4" y="3" width="10" height="18" rx="1.5"/><path d="M4 10h10M14 8l3 2v7a1.5 1.5 0 003 0V9l-3-3"/></>,
+  carro:        <><path d="M5 16V12l2-5h10l2 5v4M3 16h18v2H3z"/><circle cx="7.5" cy="14" r=".6"/><circle cx="16.5" cy="14" r=".6"/></>,
+  celular:      <><rect x="7" y="2.5" width="10" height="19" rx="2.2"/><path d="M11 18.5h2"/></>,
+  saude:        <><path d="M12 20s-7-4.4-7-10a4 4 0 017-2.6A4 4 0 0119 10c0 5.6-7 10-7 10z"/><path d="M12 10v4M10 12h4"/></>,
+  casa:         <><path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/><path d="M10 20v-5h4v5"/></>,
+  educacao:     <><path d="M4 5.5A2 2 0 016 4h13v15H6a2 2 0 00-2 2V5.5z"/><path d="M4 19a2 2 0 012-2h13"/></>,
+  pets:         <><circle cx="6.5" cy="10" r="1.7"/><circle cx="10" cy="6" r="1.7"/><circle cx="14" cy="6" r="1.7"/><circle cx="17.5" cy="10" r="1.7"/><path d="M12 12c-3 0-5 3.5-5 5.5 0 1.5 1.3 2 2.5 2 1 0 1.7-.5 2.5-.5s1.5.5 2.5.5c1.2 0 2.5-.5 2.5-2 0-2-2-5.5-5-5.5z"/></>,
+  casa_deco:    <><path d="M5 11V8a2 2 0 012-2h10a2 2 0 012 2v3"/><path d="M3 13a2 2 0 014 0v2h10v-2a2 2 0 014 0v5H3v-5zM6 18v2M18 18v2"/></>,
+  compras:      <><path d="M5 8h14l-1 12H6L5 8z"/><path d="M9 8V6a3 3 0 016 0v2"/></>,
+  lazer:        <><rect x="3" y="8" width="18" height="10" rx="4"/><path d="M8 11v4M6 13h4M15.5 12h.01M17.5 14h.01"/></>,
+  academia:     <><path d="M3 10v4M6 8v8M18 8v8M21 10v4M6 12h12"/></>,
+  assinaturas:  <><rect x="3" y="5" width="18" height="12" rx="2"/><path d="M10.5 8.8l4 2.2-4 2.2zM8 20h8"/></>,
+  viagem:       <><path d="M10.5 13.5L3 11l1.5-1.5 8 1 4.5-4.5a1.8 1.8 0 012.5 2.5L15 13l1 8-1.5 1.5-2.5-7.5-3.5 3.5V21L7 22l-1-3-3-1 1.5-1.5H7z"/></>,
+  presentes:    <><rect x="4" y="9" width="16" height="11" rx="1"/><path d="M3 9h18M12 9v11M12 9c-1.5-3-5-3.5-5-1.5S10 9 12 9zm0 0c1.5-3 5-3.5 5-1.5S14 9 12 9z"/></>,
+  vestuario:    <><path d="M9 3l3 2 3-2 5 3-2 4-2-1v12H8V9l-2 1-2-4 5-3z"/></>,
+  beleza:       <><circle cx="7" cy="17" r="2.5"/><circle cx="17" cy="17" r="2.5"/><path d="M8.8 15.2L18 4M15.2 15.2L6 4"/></>,
+  eletronicos:  <><rect x="4" y="5" width="16" height="11" rx="1.5"/><path d="M2 19h20"/></>,
+  outros:       <><path d="M3 7.5L12 3l9 4.5v9L12 21l-9-4.5v-9z"/><path d="M3 7.5l9 4.5 9-4.5M12 12v9"/></>,
+  divida:       <><rect x="3" y="6" width="18" height="12" rx="2"/><path d="M3 10h18M7 15h3"/></>,
+  investimento: <><path d="M3 17l6-6 4 4 8-8"/><path d="M14 7h7v7"/></>,
+  emprestimo:   <><path d="M3 10l9-6 9 6M5 10v8M9.5 10v8M14.5 10v8M19 10v8M3 20h18"/></>,
+  transferencia:<><path d="M4 8h14l-3-3M20 16H6l3 3"/></>,
+};
+// Categoria do app (não custom) com ícone próprio → vetor; senão null (emoji).
+function iconeDaCategoria(key, cat) {
+  if (cat && cat.custom === true) return null;
+  return CAT_ICONS[key] ? CAT_ICONS[key] : null;
+}
+
 // Emoji palette for the category creator picker
 const EMOJI_PALETTE = [
   '🛒','🍽️','🍔','☕','⛽','🚗','🚕','🚌','🚲','📱','💻','🖥️',

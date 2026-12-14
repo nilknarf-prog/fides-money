@@ -2538,30 +2538,35 @@ function useFides() {
 }
 
 // ─── <CategoryAvatar/> ────────────────────────────────────────
-function CategoryAvatar({ cat, size = 32, categories: categoriesProp }) {
+function CategoryAvatar({ cat, size = 32, categories: categoriesProp, info }) {
   const ctx  = React.useContext(FidesStoreContext);
   const cats = categoriesProp || ctx?.categories || CATEGORIES;
-  const c    = cats[cat] || { label: cat || '?', tint: '#888', emoji: null };
-  const radius = Math.max(6, size * 0.28);
+  const c    = info || cats[cat] || { label: cat || '?', tint: '#888', emoji: null };
+  const tint = c.tint || '#888';
+  // B2a: categoria padrão → ícone vetorial em círculo suave; criada pelo usuário → emoji.
+  const vetor = typeof iconeDaCategoria === 'function' ? iconeDaCategoria(cat, c) : null;
   return (
-    <span className="fds-cat-avatar"
+    <span className="fds-cat-avatar" aria-hidden="true"
           style={{
             width: size, height: size,
-            borderRadius: radius,
-            background: c.tint + '1A',
-            border: `1px solid ${c.tint}33`,
+            borderRadius: '50%',
+            background: `color-mix(in srgb, ${tint} 13%, transparent)`,
+            color: tint,
             display: 'inline-flex',
             alignItems: 'center', justifyContent: 'center',
-            fontSize: Math.round(size * 0.52),
+            fontSize: Math.round(size * 0.5),
             lineHeight: 1,
             flex: 'none',
-            fontFamily: '"Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",system-ui,sans-serif',
+            fontFamily: vetor ? 'inherit' : '"Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",system-ui,sans-serif',
           }}>
-      {c.emoji || (
-        <span style={{ color: c.tint, fontSize: size * 0.42, fontWeight: 600, fontFamily: 'inherit' }}>
+      {vetor ? (
+        <svg width={Math.round(size * 0.56)} height={Math.round(size * 0.56)} viewBox="0 0 24 24" fill="none"
+             stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">{vetor}</svg>
+      ) : (c.emoji || (
+        <span style={{ fontSize: size * 0.42, fontWeight: 600, fontFamily: 'inherit' }}>
           {(c.label || '?')[0]}
         </span>
-      )}
+      ))}
     </span>
   );
 }

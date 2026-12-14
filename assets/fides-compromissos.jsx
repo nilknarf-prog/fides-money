@@ -240,7 +240,7 @@ function AvisosBell({ onNav }) {
                       const nv = LIM_NIVEL[a.nivel];
                       return (
                         <button key={'lim-' + a.key} type="button" className="cmp-nrow" onClick={irLimites}>
-                          <span className="cmp-lim-av" aria-hidden="true">{a.emoji || '🏷️'}</span>
+                          <CategoryAvatar cat={a.key} size={32}/>
                           <span className="cmp-nrow-body">
                             <span className="cmp-nrow-t">{a.label}</span>
                             <span className="cmp-nrow-s cmp-nrow-s-quebra">{limSubtitulo(a)}</span>
@@ -577,7 +577,7 @@ function CmpFormSheet({ sheet, onClose }) {
             <label className="fds-field"><span>Categoria</span>
               <select className="fds-input" style={cmpInput} value={cat} onChange={e => setCat(e.target.value)}>
                 {!receita && <option value="">Outros</option>}
-                {catOpts.map(([k, c]) => <option key={k} value={k}>{c.emoji ? c.emoji + ' ' : ''}{c.label}</option>)}
+                {catOpts.map(([k, c]) => <option key={k} value={k}>{c.custom && c.emoji ? c.emoji + ' ' : ''}{c.label}</option>)}
               </select>
             </label>
           )}

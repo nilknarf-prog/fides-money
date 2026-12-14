@@ -498,13 +498,7 @@
       },
         React.createElement('div', { className: 'pln-sheet-grip' }),
         React.createElement('div', { className: 'pln-sheet-head' },
-          React.createElement('span', {
-            className: 'pln-sheet-emoji',
-            style: {
-              background: catInfo.tint + '1A',
-              border: '1px solid ' + catInfo.tint + '33'
-            }
-          }, catInfo.emoji || '🏷️'),
+          React.createElement(window.CategoryAvatar, { cat: cat, size: 40 }),
           React.createElement('div', { className: 'pln-sheet-titles' },
             React.createElement('div', { className: 'pln-sheet-eyebrow' },
               currentLimit > 0 ? 'Editar limite' : 'Novo limite'
@@ -845,7 +839,7 @@
             suggestions.map(function (s, i) {
               if (s.esporadica) {
                 return React.createElement('div', { key: s.cat_key, className: 'pln-suggest-row pln-sug-esp' },
-                  React.createElement('span', { className: 'pln-suggest-emoji' }, s.emoji),
+                  React.createElement(window.CategoryAvatar, { cat: s.cat_key, size: 28 }),
                   React.createElement('span', { className: 'pln-suggest-info' },
                     React.createElement('span', { className: 'pln-suggest-label' }, s.label),
                     React.createElement('span', { className: 'pln-suggest-source' },
@@ -866,7 +860,7 @@
                   React.createElement('span', { className: 'pln-suggest-check' },
                     on ? React.createElement(window.Icon.Check, { size: 14 }) : null
                   ),
-                  React.createElement('span', { className: 'pln-suggest-emoji' }, s.emoji),
+                  React.createElement(window.CategoryAvatar, { cat: s.cat_key, size: 28 }),
                   React.createElement('span', { className: 'pln-suggest-info' },
                     React.createElement('span', { className: 'pln-suggest-label' }, s.label),
                     React.createElement('span', { className: 'pln-suggest-source' },

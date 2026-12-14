@@ -7,12 +7,13 @@
 
 .rel-lista { display: flex; flex-direction: column; gap: 14px; }
 .rel-linha-top { display: flex; align-items: center; gap: 8px; }
-.rel-linha-ic { width: 22px; text-align: center; flex: none; }
+.rel-linha-ic { width: 24px; height: 24px; flex: none; display: inline-flex; }
+.rel-outras-ic { width: 24px; height: 24px; border-radius: 50%; background: var(--card-soft); color: var(--ink-3); display: inline-flex; align-items: center; justify-content: center; }
 .rel-linha-nome { flex: 1; min-width: 0; font-size: 14px; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .rel-linha-val { font-family: var(--font-mono); font-size: 13.5px; font-weight: 600; white-space: nowrap; }
-.rel-barra { height: 6px; margin: 6px 0 4px 30px; border-radius: 999px; background: var(--card-soft); overflow: hidden; }
+.rel-barra { height: 6px; margin: 6px 0 4px 32px; border-radius: 999px; background: var(--card-soft); overflow: hidden; }
 .rel-barra > i { display: block; height: 100%; border-radius: 999px; background: var(--accent, #2D5A3D); }
-.rel-linha-sub { display: flex; flex-wrap: wrap; gap: 4px 10px; margin-left: 30px; font-size: 12px; color: var(--ink-3); }
+.rel-linha-sub { display: flex; flex-wrap: wrap; gap: 4px 10px; margin-left: 32px; font-size: 12px; color: var(--ink-3); }
 .rel-tend { font-weight: 700; }
 .rel-tend-acima { color: var(--warn); }
 .rel-tend-abaixo { color: var(--ok); }
@@ -50,7 +51,8 @@
 .rel-col { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
 .rel-vaz-lista { display: flex; flex-direction: column; }
 .rel-vaz { display: flex; align-items: center; gap: 10px; padding: 10px 0; border-bottom: 1px solid var(--border); }
-.rel-vaz-ic { width: 32px; height: 32px; flex: none; border-radius: 50%; background: var(--card-soft); display: inline-flex; align-items: center; justify-content: center; font-size: 16px; }
+.rel-vaz-ic { width: 32px; height: 32px; flex: none; display: inline-flex; }
+.rel-vaz-ic-gen { width: 32px; height: 32px; border-radius: 50%; background: var(--warn-soft, #FFF4E0); color: var(--warn); display: inline-flex; align-items: center; justify-content: center; }
 .rel-vaz-body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
 .rel-vaz-t { font-size: 13.5px; font-weight: 700; }
 .rel-vaz-s { font-size: 12px; color: var(--ink-3); }

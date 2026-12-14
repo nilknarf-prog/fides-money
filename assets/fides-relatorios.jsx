@@ -191,6 +191,8 @@ function detectarVazamentos({ transactions = [], categories = {}, mes, mesAtual,
   return out.filter(v => v.mes > 0).sort((a, b) => b.ano - a.ano);
 }
 
+const VAZ_CAT_ICONE = { assinaturas: 'assinaturas', juros: 'emprestimo', outros: 'outros' };
+
 // ─── Tela ────────────────────────────────────────────────────────────
 const REL_MESES_CURTOS = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
 function relMesCurto(ym) {
@@ -213,7 +215,12 @@ function RelLinha({ l, maior }) {
   return (
     <div className="rel-linha">
       <div className="rel-linha-top">
-        <span className="rel-linha-ic" aria-hidden="true">{l.emoji}</span>
+        <span className="rel-linha-ic" aria-hidden="true">
+          {l.key === '__outras' && !l.categorias?.length ? null
+            : l.key === '__outras'
+              ? (l.categorias.length === 1 ? <CategoryAvatar cat={l.categorias[0].key} size={24}/> : <span className="rel-outras-ic"><Icon.Dots size={14}/></span>)
+              : <CategoryAvatar cat={l.key} size={24}/>}
+        </span>
         <span className="rel-linha-nome">{l.label}</span>
         <span className="rel-linha-val">{fmtBRL(l.val)}</span>
       </div>
@@ -317,7 +324,11 @@ function RelatoriosStudio({ onNav }) {
           <div className="rel-vaz-lista">
             {vazVisiveis.map((v, i) => (
               <div key={v.tipo + i} className="rel-vaz">
-                <span className="rel-vaz-ic" aria-hidden="true">{v.emoji}</span>
+                <span className="rel-vaz-ic" aria-hidden="true">
+                  {v.tipo === 'recorrente'
+                    ? <span className="rel-vaz-ic-gen"><Icon.Refresh size={16}/></span>
+                    : <CategoryAvatar cat={v.cat || VAZ_CAT_ICONE[v.tipo]} size={32}/>}
+                </span>
                 <span className="rel-vaz-body">
                   <span className="rel-vaz-t">{v.titulo}</span>
                   {v.detalhe && <span className="rel-vaz-s">{v.detalhe}</span>}

@@ -156,4 +156,14 @@ Valores de exemplo fictícios. Análises completas na pasta privada do projeto.
 - Regras, nesta ordem, com cada lançamento contando uma vez só: assinaturas (marcadas como assinatura ou na categoria Assinaturas); juros e tarifas (descrição com juros, tarifa, IOF, anuidade, multa, encargos, mora, rotativo); pequenas recorrências (mesma descrição, até R$ 60 cada, 4 vezes ou mais no mês). Depois, por categoria: acima do típico (o excesso sobre a mediana, descontando o que já entrou nas regras anteriores) e "Outros" com mais de 10% das despesas.
 - Transferências e pagamento de fatura nunca entram. Nenhuma notificação nova. Sem banco e sem `api/`.
 - Verificação: Babel sem erro; regras testadas com dados fictícios (transferência com "juros" na descrição fica fora; 3 cafés não viram recorrência; restaurante de R$ 70 não é "pequeno"; categoria dentro da folga não aparece; nada contado duas vezes); largura do documento igual à da tela em 360, 428 e 1280 px.
+- Mergeada no PR #46 (ok do dono em 14/12). O dono pediu para guardar todos os prints e mockups fictícios para divulgação; os vazamentos são a função que o inspirou a criar o Fides.
+
+## Fatia B2a — ícones vetoriais das categorias
+
+- A B2 foi dividida: B2a (ícones) agora e B2b (tokens de cor e tipografia) depois.
+- As 26 categorias padrão ganharam um ícone de traço próprio, na cor da categoria, dentro de um círculo suave (`CAT_ICONS` em `fides-data.jsx`; `CategoryAvatar` em `fides-store.jsx`). Categoria criada pelo usuário continua com o emoji que ele escolheu.
+- Os seletores de categoria (listas de opções) mostram só o nome das categorias padrão; o emoji fica só nas criadas pelo usuário.
+- Relatórios, avisos de limite do sininho, folha de limite e sugestões do Planejamento passaram a usar o mesmo avatar.
+- Sem banco e sem `api/`.
+- Verificação: Babel sem erro; telas Visão geral, Transações, Planejamento e Relatórios com dados fictícios, sem erro no console e com a largura do documento igual à da tela (360, 428, 1280 px).
 

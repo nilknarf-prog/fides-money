@@ -401,7 +401,7 @@ function TxAdvFiltersModal({ open, onClose, filters, onApply, categories, accoun
                   <button key={k} type="button"
                           className={'fds-chip' + (on ? ' on' : '')}
                           onClick={function() { toggleCat(k); }}>
-                    <span className="fds-tx-adv-cat-emoji">{c.emoji || '·'}</span>
+                    <CategoryAvatar cat={k} size={18}/>
                     {c.label}
                   </button>
                 );
@@ -1995,7 +1995,7 @@ function EditTxModal({ tx, onClose }) {
             <label className="fds-label">Categoria</label>
             <select className="fds-select" value={cat} onChange={(e) => setCat(e.target.value)}>
               {catEntries.map(([k, v]) => (
-                <option key={k} value={k}>{v.emoji} {v.label}</option>
+                <option key={k} value={k}>{v.custom && v.emoji ? v.emoji + ' ' : ''}{v.label}</option>
               ))}
             </select>
           </div>
@@ -2333,24 +2333,24 @@ function NovaTransacaoModal({ open, onClose, onSave, variant, onIrRenda }) {
                   {kind === 'receita' ? (
                     <optgroup label="Receitas">
                       {Object.entries(categories).filter(([,c]) => c.group === 'receita').map(([k,c]) => (
-                        <option key={k} value={k}>{c.emoji ? c.emoji + '  ' : ''}{c.label}</option>
+                        <option key={k} value={k}>{c.custom && c.emoji ? c.emoji + '  ' : ''}{c.label}</option>
                       ))}
                     </optgroup>
                   ) : (
                     <>
                       <optgroup label="Essencial">
                         {Object.entries(categories).filter(([,c]) => c.group === 'essencial').map(([k,c]) => (
-                          <option key={k} value={k}>{c.emoji ? c.emoji + '  ' : ''}{c.label}</option>
+                          <option key={k} value={k}>{c.custom && c.emoji ? c.emoji + '  ' : ''}{c.label}</option>
                         ))}
                       </optgroup>
                       <optgroup label="Estilo de vida">
                         {Object.entries(categories).filter(([,c]) => c.group === 'estilo').map(([k,c]) => (
-                          <option key={k} value={k}>{c.emoji ? c.emoji + '  ' : ''}{c.label}</option>
+                          <option key={k} value={k}>{c.custom && c.emoji ? c.emoji + '  ' : ''}{c.label}</option>
                         ))}
                       </optgroup>
                       <optgroup label="Futuro (guardar, investir, dívidas)">
                         {Object.entries(categories).filter(([,c]) => c.group === 'divida').map(([k,c]) => (
-                          <option key={k} value={k}>{c.emoji ? c.emoji + '  ' : ''}{c.label}</option>
+                          <option key={k} value={k}>{c.custom && c.emoji ? c.emoji + '  ' : ''}{c.label}</option>
                         ))}
                       </optgroup>
                     </>
