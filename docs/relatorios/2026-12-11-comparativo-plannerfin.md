@@ -148,4 +148,12 @@ Valores de exemplo fictícios. Análises completas na pasta privada do projeto.
 - Segurança: só usa dados já carregados do próprio usuário (sem consulta nova ao banco). O único parâmetro é o mês, validado (formato AAAA-MM, de 12 meses atrás até o mês que vem). Os textos escritos pelo usuário vão cortados, como nas outras ferramentas. É leitura, disponível também no plano gratuito, fora das ferramentas que pedem confirmação.
 - Revisão de segurança (security-reviewer): **APROVADO**, só com observações baixas. A do texto do plano gratuito foi corrigida neste PR.
 - Verificação: `node --check` no `api/assistant.js`; Babel sem erro; executor testado com dados fictícios (mês padrão, mês fora do alcance e mês inválido).
+- Mergeada no PR #45 (ok do dono em 13/12).
+
+## Fatia C3 — maiores vazamentos
+
+- Novo cartão **Maiores vazamentos** em Relatórios, com ⓘ. Mostra os 3 maiores por R$/ano (valor do mês × 12, "se continuar assim") e "Ver todos".
+- Regras, nesta ordem, com cada lançamento contando uma vez só: assinaturas (marcadas como assinatura ou na categoria Assinaturas); juros e tarifas (descrição com juros, tarifa, IOF, anuidade, multa, encargos, mora, rotativo); pequenas recorrências (mesma descrição, até R$ 60 cada, 4 vezes ou mais no mês). Depois, por categoria: acima do típico (o excesso sobre a mediana, descontando o que já entrou nas regras anteriores) e "Outros" com mais de 10% das despesas.
+- Transferências e pagamento de fatura nunca entram. Nenhuma notificação nova. Sem banco e sem `api/`.
+- Verificação: Babel sem erro; regras testadas com dados fictícios (transferência com "juros" na descrição fica fora; 3 cafés não viram recorrência; restaurante de R$ 70 não é "pequeno"; categoria dentro da folga não aparece; nada contado duas vezes); largura do documento igual à da tela em 360, 428 e 1280 px.
 
