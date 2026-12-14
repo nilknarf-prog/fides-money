@@ -129,3 +129,14 @@ Valores de exemplo fictícios. Análises completas na pasta privada do projeto.
 - "Vai passar" só a partir do dia 7, para não alarmar no começo do mês. A projeção usa só o gasto variável: o que está ligado a um compromisso (conta fixa, como aluguel) entra uma vez só, sem ser multiplicado pelo ritmo.
 - Tocar num aviso abre o Planejamento já no mês de hoje. Nenhuma notificação fora do sininho, nada no banco.
 - Verificação: Babel sem erro; função testada com dados fictícios (≥ 100%, ≥ 80%, ritmo, conta fixa a 73% sem aviso, mês anterior e transferência ignorados, dia 5 sem "vai passar"); painel a 360, 428 e 1280 px sem estouro de largura; texto das linhas quebra em vez de cortar no celular.
+- Mergeada no PR #43 (ok do dono em 13/12).
+
+## Fatia C2a (Phase 21) — tela Relatórios
+
+- Nova tela **Relatórios** (lateral do computador e folha "Mais" do celular), com dois cartões e um ⓘ em cada.
+- **Onde foi em <mês>:** as 5 maiores categorias e uma linha "Outras", com barra, % da renda do mês e "▲ R$ X acima do típico" quando passa da mediana dos meses anteriores (até 6, mesma regra dos limites da C1a; folga de 10% ou R$ 20). "Abaixo do típico" só aparece em mês fechado, porque o mês corrente ainda vai crescer. A soma das linhas é igual às despesas lançadas do resumo do mês; os previstos aparecem à parte.
+- **O que vem aí:** os próximos 30 dias de Compromissos (mesmos números da tela) e as parcelas do cartão já lançadas nas faturas dos próximos 3 meses. Nada estimado.
+- Os números saem de duas funções puras (`relatorioOndeFoi`, `relatorioOQueVem`) para o assistente reusar na C2c com o mesmo resultado.
+- Sem mudança no banco nem em `api/`.
+- Verificação: Babel sem erro; dados fictícios conferidos à mão (mediana 810 → ▲ 390; soma das linhas = despesas lançadas; transferência e mês seguinte fora); largura do documento igual à da tela em 360, 428 e 1280 px; no celular as parcelas viram lista para não cortar valores.
+

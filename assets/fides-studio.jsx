@@ -138,8 +138,9 @@ function FidesStudioShell({ initialPage = 'dashboard' }) {
           {active === 'contas'     && <ContasStudio onAdd={() => setModalOpen(true)}/>}
           {active === 'metas'      && <MetasStudio onAdd={() => setModalOpen(true)} onNav={nav}/>}
           {active === 'perfil'     && <PerfilView onNav={nav} foco={foco} onFocoFeito={limparFoco}/>}
+          {active === 'relatorios' && <RelatoriosStudio onNav={nav}/>}
           {active === 'compromissos' && <CompromissosStudio onNav={nav} onAdd={() => setModalOpen(true)}/>}
-          {!['dashboard','transacoes','orcamento','contas','metas','perfil','compromissos'].includes(active) && <StudioStub page={active}/>}
+          {!['dashboard','transacoes','orcamento','relatorios','contas','metas','perfil','compromissos'].includes(active) && <StudioStub page={active}/>}
         </main>
       </div>
       <NovaTransacaoModal open={modalOpen}
@@ -380,7 +381,7 @@ function SidebarSlim({ active, onNav, onGear }) {
 // ─── 19-04 (A2): barra de baixo do celular ────────────────────
 // Início · Transações · [+] · Compromissos · Mais. "Mais" abre uma folha com
 // as outras telas. Só aparece até 768 px (CSS); no computador fica a lateral.
-const MAIS_IDS = ['orcamento', 'contas', 'metas', 'perfil'];
+const MAIS_IDS = ['orcamento', 'relatorios', 'contas', 'metas', 'perfil'];
 function BarraCelular({ active, onNav, onAdd, onIrRenda }) {
   const { compromissos, mode } = useFides();
   const nAvisos = (compromissos && compromissos.nAvisos) || 0;
@@ -403,6 +404,7 @@ function BarraCelular({ active, onNav, onAdd, onIrRenda }) {
   );
   const mais = [
     { id: 'orcamento', label: 'Planejamento', Ic: Icon.Pie },
+    { id: 'relatorios', label: 'Relatórios', Ic: Icon.Bars },
     { id: 'contas', label: 'Contas & cartões', Ic: Icon.Wallet },
     { id: 'metas', label: 'Metas', Ic: Icon.Goal },
     { id: 'perfil', label: 'Perfil', Ic: Icon.User },
