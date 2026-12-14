@@ -1197,9 +1197,11 @@ function FidesProvider({ children }) {
       var result = await window.fidesDb.rpc('delete_transaction', { p_tx_id: id });
       if (result.error) throw result.error;
       await refreshData();
+      return true;   // C5: o "Desfazer" do assistente precisa saber se deu certo
     } catch (err) {
       console.error('[Fides] deleteTransaction RPC error:', err);
       avisarErroFatura(err, 'Não foi possível excluir o lançamento.');
+      return false;
     }
   }
 

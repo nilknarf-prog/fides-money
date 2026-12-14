@@ -169,3 +169,14 @@ Valores de exemplo fictícios. Análises completas na pasta privada do projeto.
 - Salário = próxima renda base de Minha renda ainda não recebida, a partir de amanhã. Sem renda cadastrada, a linha some. Se as contas passam do caixa, a linha vira aviso com o valor que falta. Sem "≈".
 - Função pura `porDiaAteSalario` em `fides-store.jsx` (reaproveita `ocorrenciasPrevistas` e `computeCompromissos`). Sem banco e sem `api/`.
 - Verificação: Babel sem erro; fixture do plano (300 livres, salário dia 28, hoje dia 10) dá R$ 16/dia; conta no dia 20 sai e a do dia 29 (depois do salário) não; salário já recebido pula para o mês seguinte; renda extra sozinha não gera linha; sem renda a linha some; largura do documento igual à da tela em 360, 428 e 1280 px.
+- Mergeada no PR #48 (ok do dono em 14/12).
+
+## Fatia C5a — assistente: trocar categoria e desfazer
+
+- No card de confirmação de "lançar" e "mudar categoria", o botão **Trocar categoria** abre a lista das categorias da pessoa (com emoji) antes de confirmar. Assim dá para corrigir sem pedir de novo à IA.
+- Depois do "Pronto!", aparece **Desfazer** por 1 hora: um lançamento feito pelo assistente é apagado (pelo id que o banco devolveu); uma edição ou troca de categoria volta como estava, só se o lançamento ainda estiver como o assistente deixou (senão avisa e não mexe). Uma categoria nova criada junto com o lançamento continua existindo.
+- Custo de IA: zero. Nada disso chama o Gemini, não há ferramenta nova e o histórico enviado não cresce. O registro do desfazer fica só na memória da aba (some ao recarregar) e o id nunca vai para a IA.
+- Revisão de segurança (agente security-reviewer): APROVADO, só achados baixos. Corrigidos: duplo clique no Desfazer (o registro sai antes do primeiro passo) e apagar só conta como feito com confirmação do banco.
+- Verificação: Babel sem erro; harness com dados fictícios: lançar com categoria trocada grava a categoria escolhida; desfazer apaga; troca de categoria alterada depois não é desfeita; edição de valor e data volta ao original; nenhuma chamada à IA leva o id; largura igual à da tela em 360 e 428 px.
+- Pedido do dono (14/12): avaliar a capacidade do assistente (cota do Gemini gratuito) e o WhatsApp numa análise própria antes de dar mais funções à IA. A "categoria sugerida pelo histórico" espera essa análise.
+
