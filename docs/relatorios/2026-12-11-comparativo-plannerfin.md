@@ -179,4 +179,12 @@ Valores de exemplo fictícios. Análises completas na pasta privada do projeto.
 - Revisão de segurança (agente security-reviewer): APROVADO, só achados baixos. Corrigidos: duplo clique no Desfazer (o registro sai antes do primeiro passo) e apagar só conta como feito com confirmação do banco.
 - Verificação: Babel sem erro; harness com dados fictícios: lançar com categoria trocada grava a categoria escolhida; desfazer apaga; troca de categoria alterada depois não é desfeita; edição de valor e data volta ao original; nenhuma chamada à IA leva o id; largura igual à da tela em 360 e 428 px.
 - Pedido do dono (14/12): avaliar a capacidade do assistente (cota do Gemini gratuito) e o WhatsApp numa análise própria antes de dar mais funções à IA. A "categoria sugerida pelo histórico" espera essa análise.
+- Mergeada no PR #49 (ok do dono em 14/12). O dono decidiu que o "Desfazer" fica só na conversa onde a ação foi feita (sem sincronizar entre aparelhos).
+
+## Fatia D2 — instalar como app
+
+- `manifest.webmanifest` (nome Fides Money, ícone F verde, abre em tela cheia, cor do tema), ícones PNG em `assets/app/` (192, 512, maskable para Android e apple-touch para iPhone) e metatags no `index.html`.
+- `sw.js`, service worker só da casca: guarda em cache uma única página, `offline.html`. Com internet, abrir o app vai sempre à rede (nada muda). Sem internet, mostra "Sem conexão" com "Tentar de novo" e recarrega sozinho quando a conexão volta. Nunca guarda dados nem telas com saldo, então nunca mostra saldo velho.
+- `vercel.json`: `sw.js` sem cache (atualiza na hora) e tipo correto para o manifest.
+- Verificação: no Chromium, o manifest não tem erros, a instalação não tem pendências (`getInstallabilityErrors` vazio), o service worker fica ativo com escopo `/`, o cache tem só `offline.html`, sem rede aparece "Sem conexão" e, com a rede de volta, o app abre normal. Instalação em iPhone e Android de verdade fica para o dono conferir (sem aparelho aqui).
 
