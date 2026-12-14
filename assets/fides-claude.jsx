@@ -32,10 +32,22 @@ const WRITE_OUTCOME_SUCCESS_NO_PARTS = 'Pronto, feito! ✓';
 // Tools que requerem confirmação visual antes de executar
 const TOOLS_REQUIRING_CONFIRMATION = ['lancar_transacao', 'recategorizar_transacao', 'editar_transacao', 'criar_categoria'];
 
+// C5 (Phase 24): "Desfazer" por 1 hora depois do "Pronto!". O registro fica
+// só na memória desta aba (não vai para o sessionStorage nem para a IA): só
+// desfaz o que o assistente gravou aqui. O banco confere o dono (RLS / RPC).
+const CLA_DESFAZER_MS = 60 * 60 * 1000;
+const CLA_DESFAZER = {};   // undoKey -> { acoes: [...], ate }
+
 // Data de hoje (AAAA-MM-DD) no relógio do aparelho, que está no fuso do usuário.
 function hojeISO() {
   const t = new Date();
   return `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, '0')}-${String(t.getDate()).padStart(2, '0')}`;
+}
+// C5: data AAAA-MM-DD de um lançamento (date do banco ou, no mock, mes + d).
+function cla_isoDaTx(t) {
+  if (t && t.date && /^\d{4}-\d{2}-\d{2}/.test(t.date)) return String(t.date).slice(0, 10);
+  if (t && t.mes && /^\d{4}-\d{2}$/.test(t.mes) && /^\d{2}\/\d{2}$/.test(t.d || '')) return `${t.mes.slice(0, 4)}-${t.d.slice(3, 5)}-${t.d.slice(0, 2)}`;
+  return null;
 }
 // AAAA-MM-DD -> DD/MM/AAAA para os cards de confirmação (mostra o ano).
 function dataBR(iso) {
@@ -50,7 +62,7 @@ function FidesAssistant() {
     transactions, monthTransactions, accounts, cards, categories,
     spendByCategory, budgetGroups, faturaAbertaPorCartao, faturasDoCartao, faturasDoCartaoCompleto, resumoMes,
     selectedMonth, monthLabel, goals, userName, firstName,
-    addTransaction, updateTransaction, addCategory,
+    addTransaction, updateTransaction, deleteTransaction, addCategory,
     saldoLivre, saldoReserva, saldoInvestido,
     essenciaisManual, essenciaisManualEm,
   } = fs;
@@ -99,6 +111,8 @@ function FidesAssistant() {
   const [rateLimitMode, setRateLimitMode] = React.useState(null);
   const [pendingConfirmation, setPendingConfirmation] = React.useState(null); // { toolCall, resolved }
   const [toast, setToast] = React.useState(null); // { text, ts }
+  const [trocarCat, setTrocarCat] = React.useState(false);   // C5: seletor do card aberto
+  const [desfazendo, setDesfazendo] = React.useState(null);  // undoKey em andamento
   const listRef = React.useRef(null);
 
   // Ponte p/ o guard de ⌘K (Plan 05)
@@ -676,7 +690,7 @@ function FidesAssistant() {
           
         const p_status = isCard ? 'pending' : (r.status === 'pago' ? 'cleared' : 'pending');
         
-        const { error: rpcError } = await window.fidesDb.rpc('wa_log_transaction', {
+        const { data: rpcData, error: rpcError } = await window.fidesDb.rpc('wa_log_transaction', {
           p_description: r.desc,
           p_value: r.val,
           p_category: r.cat,
@@ -690,12 +704,16 @@ function FidesAssistant() {
         if (rpcError) throw rpcError;
         
         if (fs.refreshData) await fs.refreshData();
-        return { success: true, message: `Lancei ${fmtBRL(Math.abs(r.val))} (${r.desc}) em ${r.target.name}.` };
+        const novoId = rpcData && typeof rpcData === 'object' ? rpcData.id : null;
+        return { success: true, message: `Lancei ${fmtBRL(Math.abs(r.val))} (${r.desc}) em ${r.target.name}.`,
+                 undo: novoId ? { tipo: 'apagar', txId: novoId, desc: r.desc } : null };
       }
       if (name === 'recategorizar_transacao') {
         const okCat = await updateTransaction(resolved.tx._id || resolved.tx.id, { cat: resolved.newCatId });
         if (okCat === false) return { error: 'EXECUTION_ERROR', message: 'Não consegui salvar a nova categoria.' };
-        return { success: true, message: `Categoria atualizada para "${resolved.newCatLabel}".` };
+        return { success: true, message: `Categoria atualizada para "${resolved.newCatLabel}".`,
+                 undo: { tipo: 'restaurar', txId: resolved.tx._id || resolved.tx.id, desc: resolved.tx.desc,
+                         antes: { cat: resolved.tx.cat }, depois: { cat: resolved.newCatId } } };
       }
       if (name === 'editar_transacao') {
         const patch = {};
@@ -714,7 +732,15 @@ function FidesAssistant() {
         if (resolved.patch.status !== undefined) patch.status = String(resolved.patch.status);
         const okEd = await updateTransaction(resolved.tx._id || resolved.tx.id, patch);
         if (okEd === false) return { error: 'EXECUTION_ERROR', message: 'Não consegui salvar a alteração.' };
-        return { success: true, message: `Transação atualizada.` };
+        // C5: guarda os valores de antes só dos campos que mudaram.
+        const t0 = resolved.tx, antes = {};
+        if (patch.val !== undefined) antes.val = Number(t0.val) || 0;
+        if (patch.desc !== undefined) antes.desc = t0.desc || '';
+        if (patch.date !== undefined) { const d0 = cla_isoDaTx(t0); if (d0) { antes.date = d0; antes.d = d0.slice(8, 10) + '/' + d0.slice(5, 7); } }
+        if (patch.status !== undefined) antes.status = t0.status;
+        const podeDesfazer = Object.keys(antes).length > 0 && (patch.date === undefined || antes.date);
+        return { success: true, message: `Transação atualizada.`,
+                 undo: podeDesfazer ? { tipo: 'restaurar', txId: t0._id || t0.id, desc: t0.desc, antes, depois: patch } : null };
       }
       if (name === 'criar_categoria') {
         await addCategory(resolved.catKey, { label: resolved.label, emoji: resolved.emoji, group: resolved.group, custom: true });
@@ -764,7 +790,12 @@ function FidesAssistant() {
           }
           // Executar
           const execResult = await executeWriteTool(tc, resolution.resolved);
-          results.push({ name: tc.name, args: tc.args, id: tc.id, result: execResult });
+          const undo = execResult && execResult.undo;
+          if (execResult) delete execResult.undo;
+          const entrada = { name: tc.name, args: tc.args, id: tc.id, result: execResult };
+          // C5: fora do JSON (não enumerável): o id do desfazer nunca vai para a IA.
+          if (undo) Object.defineProperty(entrada, 'undo', { value: undo, enumerable: false });
+          results.push(entrada);
         } else {
           // Tool sem confirmação (READ ou WRITE leve)
           const fn = toolExecutors[tc.name];
@@ -886,6 +917,54 @@ function FidesAssistant() {
     return /\b(lancei|lancado|lancada|lancados|lancadas|criei|criada|criado|criados|criadas|cancelei|cancelada|cancelado|editei|editada|editado|registrei|registrada|registrado|adicionei|adicionada|adicionado|recategorizei)\b/.test(t);
   };
 
+  // C5: guarda o que dá para desfazer deste lote (só sucesso) por 1 hora.
+  const registrarDesfazer = (results) => {
+    const acoes = (results || []).filter(r => r && r.result && r.result.success && r.undo).map(r => r.undo);
+    if (!acoes.length) return null;
+    const key = 'u' + Date.now() + '_' + Math.random().toString(36).slice(2, 8);
+    CLA_DESFAZER[key] = { acoes, ate: Date.now() + CLA_DESFAZER_MS };
+    return key;
+  };
+  const podeDesfazer = (m) => !!(m && m.undoKey && !m.desfeito && CLA_DESFAZER[m.undoKey] && Date.now() < CLA_DESFAZER[m.undoKey].ate);
+  // Confere se o lançamento ainda está como o assistente deixou antes de voltar.
+  const igualAoDepois = (tx, depois) => Object.keys(depois).every(k => {
+    if (k === 'd') return true;
+    if (k === 'val') return Math.abs((Number(tx.val) || 0) - Number(depois.val)) < 0.005;
+    if (k === 'date') return cla_isoDaTx(tx) === depois.date;
+    return String(tx[k] == null ? '' : tx[k]) === String(depois[k] == null ? '' : depois[k]);
+  });
+  const desfazer = async (m) => {
+    if (desfazendo) return;
+    const reg = CLA_DESFAZER[m.undoKey];
+    const marcar = (texto) => setMessages(prev => [
+      ...prev.map(x => x === m || (x.undoKey && x.undoKey === m.undoKey) ? { ...x, desfeito: true } : x),
+      { role: 'assistant', content: texto, ts: Date.now(), writeOutcome: true },
+    ]);
+    // Tira do mapa antes do primeiro await: um segundo clique não roda de novo.
+    delete CLA_DESFAZER[m.undoKey];
+    if (!reg || Date.now() >= reg.ate) { marcar('Já passou 1 hora: não dá mais para desfazer por aqui. Você pode mudar em Transações.'); return; }
+    setDesfazendo(m.undoKey);
+    const feitos = [], falhas = [];
+    for (const a of reg.acoes.slice().reverse()) {
+      const tx = (transactions || []).find(t => (t._id || t.id) === a.txId);
+      const nome = a.desc ? `"${a.desc}"` : 'o lançamento';
+      if (!tx) { falhas.push(`não achei ${nome}`); continue; }
+      if (a.tipo === 'apagar') {
+        const ok = await deleteTransaction(a.txId);
+        if (ok !== true) falhas.push(`não consegui apagar ${nome}`); else feitos.push(`apaguei ${nome}`);
+      } else if (a.tipo === 'restaurar') {
+        if (!igualAoDepois(tx, a.depois)) { falhas.push(`${nome} mudou depois, então não mexi`); continue; }
+        const ok = await updateTransaction(a.txId, a.antes);
+        if (ok === false) falhas.push(`não consegui voltar ${nome}`); else feitos.push(`voltei ${nome} como estava`);
+      }
+    }
+    setDesfazendo(null);
+    const partes = [];
+    if (feitos.length) partes.push('Desfeito: ' + feitos.join('; ') + '.');
+    if (falhas.length) partes.push('Atenção: ' + falhas.join('; ') + '.');
+    marcar(partes.join(' ') || 'Nada para desfazer.');
+  };
+
   const send = async (q) => {
     const question = (q ?? input).trim();
     if (!question || thinking || cooldown > 0 || pendingConfirmation) return;
@@ -933,7 +1012,7 @@ function FidesAssistant() {
           const hadSuccessfulWrite = Array.isArray(toolResults)
             && toolResults.some(r => r && r.result && r.result.success);
           if (hadSuccessfulWrite) {
-            setMessages(prev => [...prev, { role: 'assistant', content: synthesizeWriteReply(toolResults), ts: Date.now(), writeOutcome: true }]);
+            setMessages(prev => [...prev, { role: 'assistant', content: synthesizeWriteReply(toolResults), ts: Date.now(), writeOutcome: true, undoKey: registrarDesfazer(toolResults) }]);
             setCooldown(COOLDOWN_NORMAL_SEC);
             setThinking(false);
             setThinkingLabel('');
@@ -979,7 +1058,7 @@ function FidesAssistant() {
           const allTerminal = Array.isArray(toolResults) && toolResults.length > 0
             && toolResults.every(r => r && r.result && (r.result.success || r.result.cancelled));
           if (allWrite && allTerminal) {
-            setMessages(prev => [...prev, { role: 'assistant', content: synthesizeWriteReply(toolResults), ts: Date.now(), writeOutcome: true }]);
+            setMessages(prev => [...prev, { role: 'assistant', content: synthesizeWriteReply(toolResults), ts: Date.now(), writeOutcome: true, undoKey: registrarDesfazer(toolResults) }]);
             setCooldown(COOLDOWN_NORMAL_SEC);
             setThinking(false);
             setThinkingLabel('');
@@ -1142,6 +1221,40 @@ function FidesAssistant() {
       ];
     }
 
+    // C5: "Trocar categoria" antes de confirmar (lançar e mudar categoria).
+    const podeTrocar = toolCall.name === 'lancar_transacao' || toolCall.name === 'recategorizar_transacao';
+    const opcoesCat = podeTrocar ? Object.entries(categories || {})
+      .filter(([id, v]) => v && v.label && id !== 'transferencia')
+      .sort((a, b) => a[1].label.localeCompare(b[1].label, 'pt-BR')) : [];
+    const catAtual = toolCall.name === 'lancar_transacao' ? (resolved.createCategory ? '' : resolved.cat) : resolved.newCatId;
+    const escolherCat = (id) => {
+      const c = categories && categories[id];
+      if (!c) return;
+      if (toolCall.name === 'lancar_transacao') {
+        resolved.cat = id; resolved.catLabel = c.label; resolved.createCategory = null;
+      } else {
+        resolved.newCatId = id; resolved.newCatLabel = c.label;
+      }
+      setTrocarCat(false);
+      setPendingConfirmation(p => (p ? { ...p } : p));
+    };
+    const blocoTrocar = podeTrocar && (trocarCat ? (
+      <label className="cla-trocar">
+        <span>Escolha a categoria</span>
+        <select autoFocus value={catAtual || ''} onChange={(e) => escolherCat(e.target.value)}>
+          {!catAtual && <option value="">Escolha…</option>}
+          {opcoesCat.map(([id, v]) => (
+            <option key={id} value={id}>{v.emoji ? v.emoji + ' ' : ''}{v.label}</option>
+          ))}
+        </select>
+      </label>
+    ) : (
+      <button type="button" className="cla-trocar-btn" onClick={() => setTrocarCat(true)}
+        style={{ touchAction: 'manipulation', WebkitTapHighlightColor: 'transparent' }}>
+        Trocar categoria
+      </button>
+    ));
+
     return (
       <div className="cla-confirm-card">
         <div className="cla-confirm-title">{title}</div>
@@ -1153,16 +1266,17 @@ function FidesAssistant() {
             </div>
           ))}
         </div>
+        {blocoTrocar}
         <div className="cla-confirm-actions">
           <button
             className="cla-confirm-cancel"
-            onClick={() => onDecide('cancel')}
+            onClick={() => { setTrocarCat(false); onDecide('cancel'); }}
             style={{ touchAction: 'manipulation', WebkitTapHighlightColor: 'transparent' }}>
             Cancelar
           </button>
           <button
             className="cla-confirm-ok"
-            onClick={() => onDecide('confirm')}
+            onClick={() => { setTrocarCat(false); onDecide('confirm'); }}
             style={{ touchAction: 'manipulation', WebkitTapHighlightColor: 'transparent' }}>
             Confirmar
           </button>
@@ -1203,6 +1317,13 @@ function FidesAssistant() {
                 {m.content.split('\n').map((line, j) => (
                   <p key={j}>{line}</p>
                 ))}
+                {m.role === 'assistant' && podeDesfazer(m) && (
+                  <button type="button" className="cla-undo" disabled={!!desfazendo || thinking || !!pendingConfirmation}
+                    onClick={() => desfazer(m)}
+                    style={{ touchAction: 'manipulation', WebkitTapHighlightColor: 'transparent' }}>
+                    {desfazendo === m.undoKey ? 'Desfazendo…' : 'Desfazer'}
+                  </button>
+                )}
               </div>
             </div>
           ))}
