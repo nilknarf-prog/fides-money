@@ -217,4 +217,12 @@ Valores de exemplo fictícios. Análises completas na pasta privada do projeto.
 - App: na primeira vez que a conta não tem fuso, grava o deste aparelho (uma tentativa por sessão). No Perfil › App › Fuso horário: "Salvo na sua conta" ou, se o aparelho estiver em outro fuso, o botão "Usar a hora de …". Sem a coluna (SQL não rodado), o Perfil continua como na D1a e nada mais muda.
 - security-reviewer (agente): APROVADO COM RESSALVAS, todas baixas. Risco aceito: com um fuso extremo, "hoje" pode ficar 1 dia à frente ou atrás de São Paulo, só nos dados do próprio usuário. Aplicado: tentativa automática uma vez por sessão; `search_path` mais rígido na `fides_today()`.
 - Verificação: SQL testado num Postgres local (fuso Tóquio muda a data, inclusive dentro de função SECURITY DEFINER; outro usuário intacto; fuso inventado e texto longo recusados; sem usuário = São Paulo; desfazer e reaplicar funcionam). Babel sem erro; Perfil a 360 e 428 px sem estouro.
+- Mergeada no PR #53 (14/12/2026), depois de o dono rodar o SQL (conferido: só a coluna nova liberada; as 5 funções usam a `fides_today()` com fuso).
+
+## Paginação dos lançamentos (D13)
+
+- Problema: o app pedia todos os lançamentos num pedido só, e o Supabase devolve no máximo 1.000 linhas por pedido. No ritmo atual (~90 lançamentos por mês) isso chegaria por volta de abril de 2027; a partir daí os mais antigos sumiriam da busca, dos relatórios e da mediana dos limites, sem aviso. O saldo das contas não seria afetado.
+- Correção: `buscarTodasTransacoes` busca em partes de 1.000, em ordem estável (data e id), até vir uma parte vazia; se uma parte falhar, mantém os dados que já estavam na tela.
+- Verificação: banco falso com 0, 649, 1.000 e 2.500 lançamentos, inclusive com limite de 500 por pedido: todos chegam, sem repetição; falha no meio devolve erro.
+- Observação para o futuro: com muitos usuários, o tráfego de saída do plano grátis (5 GB/mês) tende a acabar antes do espaço do banco (500 MB). A saída seria carregar só os meses recentes e buscar os antigos quando pedidos.
 
