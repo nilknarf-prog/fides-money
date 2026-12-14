@@ -1,6 +1,6 @@
 // fides-claude.jsx — Assistente Fides com Gemini 2.5 Flash-Lite
 // Lote A2.2: tools WRITE com card de confirmação + limpeza de histórico após 2h.
-// - 7 tools: 3 READ (consultar_saldo, consultar_extrato, consultar_gastos_por_grupo) + 4 WRITE
+// - 8 tools: 4 READ (consultar_saldo, consultar_extrato, consultar_gastos_por_grupo, consultar_onde_foi) + 4 WRITE
 // - WRITE: lancar, recategorizar, editar, criar_categoria (com card de confirmação)
 // - Limpeza automática do chat após 2h de inatividade
 
@@ -414,6 +414,59 @@ function FidesAssistant() {
         soma_receitas_periodo: Number(somaPool(1).toFixed(2)),
         soma_despesas_retornadas: Number(despesasRetornadas.toFixed(2)),
         transacoes: items,
+      };
+    },
+
+    // C2c (Phase 21): mesmos números da tela Relatórios (relatorioOndeFoi /
+    // relatorioOQueVem em fides-relatorios.jsx). Só lê o que já está carregado
+    // para o próprio usuário; o único parâmetro é o mês, validado aqui.
+    consultar_onde_foi: (args = {}) => {
+      const mesArg = args.mes != null && String(args.mes).trim() !== '' ? String(args.mes).trim() : selectedMonth;
+      if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(mesArg)) {
+        return { error: 'MES_INVALIDO', message: 'Use o formato AAAA-MM, por exemplo 2026-09.' };
+      }
+      const hoje = new Date();
+      const atual = `${hoje.getFullYear()}-${String(hoje.getMonth() + 1).padStart(2, '0')}`;
+      const idx = (ym) => { const [y, m] = ym.split('-').map(Number); return y * 12 + m; };
+      const dist = idx(mesArg) - idx(atual);
+      if (dist > 1 || dist < -12) {
+        return { error: 'MES_FORA_DO_ALCANCE', message: 'Consigo ver de 12 meses atrás até o mês que vem.' };
+      }
+      if (typeof window.relatorioOndeFoi !== 'function' || typeof window.relatorioOQueVem !== 'function') {
+        return { error: 'INDISPONIVEL', message: 'Os relatórios ainda não carregaram. Tente de novo.' };
+      }
+      // Mês aberto na tela: o mesmo resumo da tela (com a receita recorrente virtual).
+      const rm = mesArg === selectedMonth ? resumoMes : (typeof fs.resumoDoMes === 'function' ? fs.resumoDoMes(mesArg) : null);
+      const renda = rm ? Number(rm.receitas) || 0 : 0;
+      const o = window.relatorioOndeFoi({ transactions, categories, mes: mesArg, mesAtual: atual, renda });
+      const v = window.relatorioOQueVem({ compromissos: fs.compromissos, transactions, cardIds: (cards || []).map(c => c.id), mesAtual: atual });
+      const r2 = (n) => Number((Number(n) || 0).toFixed(2));
+      const pct = (p) => p == null ? null : Math.round(p * 1000) / 10;
+      const linha = (l) => ({
+        categoria: limpa(l.label, 40),
+        valor: r2(l.val),
+        pct_da_renda: pct(l.pctRenda),
+        ...(l.mediana != null ? { tipico: r2(l.mediana), diferenca_do_tipico: r2(l.diff) } : {}),
+        ...(l.tendencia ? { situacao: l.tendencia === 'acima' ? 'acima_do_tipico' : 'abaixo_do_tipico' } : {}),
+      });
+      return {
+        mes: mesArg,
+        rotulo: monthLabel(mesArg).long,
+        em_andamento: mesArg >= atual,
+        criterio: 'Despesas lançadas no mês (no cartão, o mês da fatura), sem transferências nem pagamento de fatura. Típico = mediana dos meses anteriores (até 6). Mês em andamento ainda vai crescer.',
+        total_despesas_lancadas: r2(o.total),
+        renda_do_mes: r2(renda),
+        principais: o.linhas.map(linha),
+        ...(o.outras ? { outras: { descricao: limpa(o.outras.label, 60), valor: r2(o.outras.val), pct_da_renda: pct(o.outras.pctRenda) } } : {}),
+        comparacao_disponivel: o.comparar,
+        meses_comparados: o.mesesComparados,
+        o_que_vem_ai: {
+          ate: v.ateISO,
+          total_sai_das_contas: r2(v.totalSai),
+          qtd_itens: v.qtd,
+          proximos: v.itens.map(i => ({ titulo: limpa(i.titulo, 60), vence: i.vencISO, valor: r2(i.valor) })),
+          parcelas_cartao_proximos_meses: v.parcelas.map(p => ({ mes: p.mes, valor: r2(p.total) })),
+        },
       };
     },
 
