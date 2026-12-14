@@ -120,3 +120,12 @@ Valores de exemplo fictícios. Análises completas na pasta privada do projeto.
 - **Bug corrigido:** mudar o grupo de uma categoria padrão não salvava (só as personalizadas gravavam). Agora grava uma linha em `user_categories` com `custom = false` (a coluna já existia; sem mudança no banco, RLS do próprio usuário). Essa linha guarda só o grupo; nome, cor e emoji continuam os do app, e a categoria continua sem poder ser excluída.
 - **Correção junto:** com a lateral de 208 px (A2), o topo do computador estourava entre 1024 e ~1400 px e o botão Sair ficava fora da tela. A busca agora encolhe primeiro.
 - Verificação: Babel sem erro; mescla de categorias conferida (padrão muda só o grupo, personalizada continua personalizada, chave desconhecida é ignorada); grupo Futuro com dados fictícios (gasto do grupo 700 sem os 200 guardados no cofre); largura do documento igual à da tela em 800, 900, 1024, 1100, 1280 e 1440 px.
+- Mergeada no PR #42 (ok do dono em 12/12).
+
+## Fatia C1c (Phase 20) — avisos de limite no sininho
+
+- O sininho do topo ganhou o grupo **Limites do mês**, com três níveis por categoria que tem limite: **Passou** (≥ 100%), **Quase** (≥ 80%) e **Vai passar** (abaixo de 80%, mas o ritmo do mês leva o gasto acima do limite). O número do sininho soma compromissos e limites.
+- Sempre sobre o **mês de hoje**, não o mês aberto na tela, com a mesma regra de limite (do mês → padrão) e a mesma soma de despesas do Planejamento (sem transferências).
+- "Vai passar" só a partir do dia 7, para não alarmar no começo do mês. A projeção usa só o gasto variável: o que está ligado a um compromisso (conta fixa, como aluguel) entra uma vez só, sem ser multiplicado pelo ritmo.
+- Tocar num aviso abre o Planejamento já no mês de hoje. Nenhuma notificação fora do sininho, nada no banco.
+- Verificação: Babel sem erro; função testada com dados fictícios (≥ 100%, ≥ 80%, ritmo, conta fixa a 73% sem aviso, mês anterior e transferência ignorados, dia 5 sem "vai passar"); painel a 360, 428 e 1280 px sem estouro de largura; texto das linhas quebra em vez de cortar no celular.

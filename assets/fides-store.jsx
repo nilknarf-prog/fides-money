@@ -149,6 +149,47 @@ function sugerirLimitesMediana({ transactions = [], categories = {}, categoryLim
   return out.sort((a, b) => (a.esporadica - b.esporadica) || ((b.monthly_limit || 0) - (a.monthly_limit || 0)));
 }
 
+// C1c (Phase 20): avisos de limite do MÊS CORRENTE para o sininho.
+// Mesma regra de leitura de categoryUsage (byMonth → default → sem limite) e
+// mesma soma de despesas (val < 0, sem transferência, pelo txMonth), mas sempre
+// sobre o mês de hoje, não sobre o mês escolhido na tela.
+// nivel: 'estourou' (≥ 100%), 'quase' (≥ 80%) ou 'ritmo' (abaixo de 80%, mas o
+// ritmo do mês passa do limite). O ritmo só vale a partir do dia 7 e projeta só o
+// gasto variável: o que está ligado a compromisso (contas fixas) entra uma vez só.
+const LIMITE_RITMO_DIA_MIN = 7;
+function alertasLimites({ transactions = [], categories = {}, categoryLimits = {}, hojeISO }) {
+  if (!hojeISO) return [];
+  const mes = hojeISO.slice(0, 7);
+  const [y, m, d] = hojeISO.split('-').map(Number);
+  const diasMes = new Date(y, m, 0).getDate();
+  const mesDe = (t) => (typeof txMonth === 'function' ? txMonth(t) : t.mes) || '';
+  const fixo = {}, variavel = {};
+  transactions.forEach(t => {
+    if (!(t.val < 0) || t.isTransfer || mesDe(t) !== mes) return;
+    const alvo = t.commitmentId ? fixo : variavel;
+    alvo[t.cat] = (alvo[t.cat] || 0) + Math.abs(t.val);
+  });
+  const ordem = { estourou: 0, quase: 1, ritmo: 2 };
+  const out = [];
+  Object.entries(categories).forEach(([key, c]) => {
+    const lim = categoryLimits[key];
+    const limit = lim
+      ? (lim.byMonth && lim.byMonth[mes] != null ? lim.byMonth[mes] : (lim.default != null ? lim.default : null))
+      : null;
+    if (!limit || limit <= 0) return;
+    const spent = (fixo[key] || 0) + (variavel[key] || 0);
+    const pct = Math.round((spent / limit) * 100);
+    const projetado = Math.round((fixo[key] || 0) + ((variavel[key] || 0) / d) * diasMes);
+    let nivel = null;
+    if (pct >= 100) nivel = 'estourou';
+    else if (pct >= 80) nivel = 'quase';
+    else if (d >= LIMITE_RITMO_DIA_MIN && d < diasMes && projetado > limit) nivel = 'ritmo';
+    if (!nivel) return;
+    out.push({ key, label: c.label || key, emoji: c.emoji, tint: c.tint, spent, limit, pct, projetado, nivel, mes });
+  });
+  return out.sort((a, b) => ordem[a.nivel] - ordem[b.nivel] || b.pct - a.pct);
+}
+
 function normalizeCommitment(row) {
   return {
     id: row.id,
@@ -2370,6 +2411,10 @@ function FidesProvider({ children }) {
     hojeISO: diaHoje,
     commitments,
   }), [transactions, cards, mode, faturasDoCartao, diaHoje, commitments]);
+  // C1c: avisos de limite do mês de hoje (sininho).
+  const alertasLimite = React.useMemo(() => alertasLimites({
+    transactions, categories, categoryLimits, hojeISO: diaHoje,
+  }), [transactions, categories, categoryLimits, diaHoje]);
 
   // ─── Context value ────────────────────────────────────────────
 
@@ -2399,6 +2444,7 @@ function FidesProvider({ children }) {
     essenciaisManual: essManual.valor, essenciaisManualEm: essManual.em, setEssenciaisManual,
     // Category limits (Lote 3)
     categoryLimits, categoryUsage, setCategoryLimit, removeCategoryLimit,
+    alertasLimite,
     // Category limits — copiar/sugerir (Lote 6 / 6B)
     copyLimitsFromMonth, computeSuggestions, applySuggestions,
     // Profile
@@ -2457,7 +2503,7 @@ function useFides() {
     addCategory: () => {}, updateCategory: () => {}, deleteCategory: () => {}, moveCategory: () => {},
     plannedOverrides: {}, setPlanned: () => {},
     essenciaisManual: null, essenciaisManualEm: null, setEssenciaisManual: async () => ({ ok: true }),
-    categoryLimits: {}, categoryUsage: [],
+    categoryLimits: {}, categoryUsage: [], alertasLimite: [],
     setCategoryLimit: () => {}, removeCategoryLimit: () => {},
     groupTargets: { essencial: 0.50, estilo: 0.30, divida: 0.20 },
     setGroupTargets: async () => {}, resetGroupTargets: async () => {},
