@@ -848,7 +848,7 @@ function PerfilView({ onNav, foco, onFocoFeito }) {
             type: 'button',
             className: 'fds-btn-primary prf-upgrade-btn',
             onClick: function () { setUpgradeOpen(true); }
-          }, '✨ Vire Premium')
+          }, '✨ Seja Premium')
         : null,
       // WA-OPTIN-01 (AC-01, camada 1 do gating): só renderiza para premium — o
       // free segue vendo apenas o "Vire Premium" acima. Store ainda não expõe
@@ -1015,7 +1015,7 @@ function UpgradeModal({ open, onClose }) {
       onClick: function (e) { e.stopPropagation(); }
     },
       React.createElement('div', { className: 'fds-modal-head' },
-        React.createElement('div', { className: 'fds-modal-title' }, 'Vire Premium'),
+        React.createElement('div', { className: 'fds-modal-title' }, 'Seja Premium'),
         React.createElement('button', { className: 'fds-icon-btn', onClick: requestClose },
           React.createElement(Icon.X, { size: 16 })
         )
