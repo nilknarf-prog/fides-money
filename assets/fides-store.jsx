@@ -702,6 +702,29 @@ function extFromMime(mime) {
 
 // Sobe a capa própria do usuário para o bucket goal-covers. Path é sempre
 // <user_id>/<uuid>.<ext> — nunca o nome do arquivo do usuário (anti-traversal/colisão).
+// Busca TODOS os lançamentos do usuário, em partes. O Supabase devolve no
+// máximo 1.000 linhas por pedido; sem isso, quem passasse de 1.000 lançamentos
+// perderia os mais antigos na busca, nos relatórios e nos limites (o saldo das
+// contas vem pronto do banco e não era afetado). Ordem estável (data e id) para
+// nenhuma linha repetir ou sumir entre uma parte e outra. Para quando uma parte
+// vem vazia, então funciona mesmo se o limite do servidor for menor que 1.000.
+async function buscarTodasTransacoes(uid) {
+  const PARTE = 1000, MAX_PARTES = 100;
+  const todas = [];
+  for (let i = 0; i < MAX_PARTES; i++) {
+    const de = todas.length;
+    const { data, error } = await window.fidesDb.from('transactions').select('*')
+      .eq('user_id', uid)
+      .order('date', { ascending: false })
+      .order('id', { ascending: true })
+      .range(de, de + PARTE - 1);
+    if (error) return { data: todas.length ? todas : null, error };
+    if (!data || data.length === 0) break;
+    todas.push(...data);
+  }
+  return { data: todas, error: null };
+}
+
 // Fuso IANA deste aparelho (ex.: "America/Manaus"), ou '' se o navegador não informa.
 function fusoDoAparelho() {
   try { return Intl.DateTimeFormat().resolvedOptions().timeZone || ''; } catch (_) { return ''; }
@@ -847,7 +870,7 @@ function FidesProvider({ children }) {
     if (!uid || !isSupabaseReady()) return;
     try {
       const [txRes, acctRes, cardRes, goalRes, catRes, limitsRes] = await Promise.all([
-        window.fidesDb.from('transactions').select('*').eq('user_id', uid).order('date', { ascending: false }),
+        buscarTodasTransacoes(uid),
         window.fidesDb.from('accounts').select('*').eq('user_id', uid).order('created_at'),
         window.fidesDb.from('cards').select('*').eq('user_id', uid).order('created_at'),
         window.fidesDb.from('goals').select('*').eq('user_id', uid).order('created_at'),
