@@ -265,14 +265,14 @@
 }
 
 .fds-tx-v2-analytics-title {
-  font-size: var(--fs-md);
+  font-size: var(--fs-h4);
   font-weight: 700;
   color: var(--ink);
   margin: 0 0 2px;
 }
 
 .fds-tx-v2-analytics-total {
-  font-size: var(--fs-lg);
+  font-size: var(--fs-h3);
   font-weight: 700;
   color: var(--ink);
   font-variant-numeric: tabular-nums;

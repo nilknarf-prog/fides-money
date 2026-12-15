@@ -225,4 +225,11 @@ Valores de exemplo fictícios. Análises completas na pasta privada do projeto.
 - Correção: `buscarTodasTransacoes` busca em partes de 1.000, em ordem estável (data e id), até vir uma parte vazia; se uma parte falhar, mantém os dados que já estavam na tela.
 - Verificação: banco falso com 0, 649, 1.000 e 2.500 lançamentos, inclusive com limite de 500 por pedido: todos chegam, sem repetição; falha no meio devolve erro.
 - Observação para o futuro: com muitos usuários, o tráfego de saída do plano grátis (5 GB/mês) tende a acabar antes do espaço do banco (500 MB). A saída seria carregar só os meses recentes e buscar os antigos quando pedidos.
+- Mergeada no PR #54 (15/12/2026).
+
+## Títulos do "Gasto por categoria" (Transações)
+
+- O card que aparece em Transações no modo período usava dois tamanhos de letra que não existem (`--fs-md`, `--fs-lg`), e os dois caíam em 16 px. Agora o título usa 18 px (`--fs-h4`, igual aos outros títulos da tela) e o total 22 px (`--fs-h3`).
+- Decisões do dono (15/12): não reduzir a escala de tamanhos (só organizaria o código); carregar por período fica para o futuro.
+- Prints antes × depois (fictícios) em `analises/comparativo-plannerfin/prints-titulos/`.
 
