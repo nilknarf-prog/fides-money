@@ -389,7 +389,9 @@ function computeCompromissos({ transactions, cardList, faturasDoCartao, hojeISO,
     let faturas = [];
     try { faturas = faturasDoCartao(card.id) || []; } catch (_) { faturas = []; }
     faturas.forEach(f => {
-      if (f.recibo || !(f.total > 0) || !f.dtVencimento) return;
+      // 24-FIX1812b: com "valor no app do banco", vale ele (crédito = nada a pagar).
+      const valorF = f.valorAPagar != null ? f.valorAPagar : f.total;
+      if (f.recibo || !(valorF > 0) || !f.dtVencimento) return;
       const venc = isoDeData(f.dtVencimento);
       const dias = diasEntreISO(hojeISO, venc);
       if (dias > horizonte) return;
@@ -397,7 +399,7 @@ function computeCompromissos({ transactions, cardList, faturasDoCartao, hojeISO,
         key: `fatura:${card.id}|${f.mesFatura}`, kind: 'fatura', cardId: card.id, mesFatura: f.mesFatura,
         titulo: `Fatura ${card.name || 'do cartão'}`, nCompras: (f.txs || []).length,
         fechISO: f.dtFechamento ? isoDeData(f.dtFechamento) : null, status: f.status,
-        valor: f.total, vencISO: venc, dias, grupo: grupoDoPrazo(dias), lembrar,
+        valor: valorF, vencISO: venc, dias, grupo: grupoDoPrazo(dias), lembrar,
       });
     });
   });
@@ -838,6 +840,10 @@ function FidesProvider({ children }) {
   // de pagamento cai no fluxo antigo (selecionar compras).
   const [cardInvoices, setCardInvoices] = React.useState({});
   const [cardInvoicesReady, setCardInvoicesReady] = React.useState(false);
+  // 24-FIX1812b (P4): valor da fatura que o app do banco mostra, por cartão|mês.
+  // Só informativo (não mexe em saldo). Sem a tabela, o recurso some.
+  const [bankValues, setBankValues] = React.useState({});
+  const [bankValuesReady, setBankValuesReady] = React.useState(false);
   // Compromissos (Fatia 2). commitmentsReady=false enquanto a tabela não
   // existir no banco: a aba mostra só pendentes e faturas (Fatia 1).
   const [commitments, setCommitments] = React.useState([]);
@@ -996,6 +1002,18 @@ function FidesProvider({ children }) {
           console.warn('[Fides] card_invoices indisponível:', invRes.error.message);
         }
       } catch (e) { setCardInvoicesReady(false); console.warn('[Fides] card_invoices:', e && e.message); }
+      // card_invoice_bank_values isolado: sem a tabela (SQL 24-FIX1812b), o campo não aparece.
+      try {
+        const bvRes = await window.fidesDb.from('card_invoice_bank_values').select('card_id, month, bank_value').eq('user_id', uid);
+        if (!bvRes.error) {
+          const map = {};
+          (bvRes.data || []).forEach(r => { map[`${r.card_id}|${r.month}`] = Number(r.bank_value); });
+          setBankValues(map);
+          setBankValuesReady(true);
+        } else {
+          setBankValuesReady(false);
+        }
+      } catch (e) { setBankValuesReady(false); }
       // commitments isolado: sem a tabela (SQL da Fatia 2 não aplicado), segue a Fatia 1.
       try {
         const cmtRes = await window.fidesDb.from('commitments').select('*').eq('user_id', uid).order('created_at');
@@ -1049,7 +1067,7 @@ function FidesProvider({ children }) {
     setTransactions(TRANSACTIONS.slice().map((t, i) => ({ ...t, _id: t._id ?? `tx-${i}` })));
     setAccounts(ACCOUNTS.slice());
     setCards(CARDS.slice());
-    setGoals(METAS.slice()); setGoalLinks([]); setCardInvoices({}); setCardInvoicesReady(false); setCommitments([]); setCommitmentsReady(false);
+    setGoals(METAS.slice()); setGoalLinks([]); setCardInvoices({}); setCardInvoicesReady(false); setBankValues({}); setBankValuesReady(false); setCommitments([]); setCommitmentsReady(false);
     setUserName('');
     setUserEmail('');
     setUserPlan('free');
@@ -1071,7 +1089,7 @@ function FidesProvider({ children }) {
         loadedUidRef.current = user.id;
         setMode('live');
         setUserEmail(user.email || '');
-        setTransactions([]); setAccounts([]); setCards([]); setGoals([]); setGoalLinks([]); setCardInvoices({}); setCardInvoicesReady(false); setCommitments([]); setCommitmentsReady(false);
+        setTransactions([]); setAccounts([]); setCards([]); setGoals([]); setGoalLinks([]); setCardInvoices({}); setCardInvoicesReady(false); setBankValues({}); setBankValuesReady(false); setCommitments([]); setCommitmentsReady(false);
         refreshData(user.id);
         try {
           const { data: profile } = await window.fidesDb.from('profiles').select('name, group_targets, plan').eq('id', user.id).single();
@@ -1107,7 +1125,7 @@ function FidesProvider({ children }) {
           loadedUidRef.current = user.id;
           setMode('live');
           setUserEmail(user.email || '');
-          setTransactions([]); setAccounts([]); setCards([]); setGoals([]); setGoalLinks([]); setCardInvoices({}); setCardInvoicesReady(false); setCommitments([]); setCommitmentsReady(false);
+          setTransactions([]); setAccounts([]); setCards([]); setGoals([]); setGoalLinks([]); setCardInvoices({}); setCardInvoicesReady(false); setBankValues({}); setBankValuesReady(false); setCommitments([]); setCommitmentsReady(false);
           refreshData(user.id);
           (async () => {
             try {
@@ -1150,7 +1168,7 @@ function FidesProvider({ children }) {
     loadedUidRef.current = user.id;
     setMode('live');
     setUserEmail(user.email || '');
-    setTransactions([]); setAccounts([]); setCards([]); setGoals([]); setGoalLinks([]); setCardInvoices({}); setCardInvoicesReady(false); setCommitments([]); setCommitmentsReady(false);
+    setTransactions([]); setAccounts([]); setCards([]); setGoals([]); setGoalLinks([]); setCardInvoices({}); setCardInvoicesReady(false); setBankValues({}); setBankValuesReady(false); setCommitments([]); setCommitmentsReady(false);
     refreshData(user.id);
     try {
       const { data: profile } = await window.fidesDb.from('profiles').select('name, group_targets, plan').eq('id', user.id).single();
@@ -2385,11 +2403,47 @@ function FidesProvider({ children }) {
   // Phase 19-02 (P0-3): "limite comprometido" derivado = compras não quitadas
   // do cartão, todas as faturas (parcelas futuras incluídas), sem movimentações,
   // estornos abatem, piso 0. Substitui o contador cards.used (defasado).
+  // 24-FIX1812b: fatura sem recibo com "valor no app do banco" troca o lançado
+  // dela pelo valor do banco (o banco já abateu créditos do limite).
   const cardsEff = React.useMemo(() => cards.map(c => {
     const ab = faturaAbertaPorCartao[c.id];
-    const used = Math.max(0, Math.round(((ab && ab.total) || 0) * 100) / 100);
+    let ajuste = 0;
+    Object.keys(bankValues).forEach(k => {
+      const [cid, mes] = k.split('|');
+      if (cid !== c.id || cardInvoices[k]) return;
+      const f = faturasPorCartao[k];
+      ajuste += bankValues[k] - ((f && f.total) || 0);
+    });
+    const used = Math.max(0, Math.round((((ab && ab.total) || 0) + ajuste) * 100) / 100);
     return { ...c, usedDb: c.used, used };
-  }), [cards, faturaAbertaPorCartao]);
+  }), [cards, faturaAbertaPorCartao, bankValues, cardInvoices, faturasPorCartao]);
+
+  // Grava (ou apaga, com valor null) o valor da fatura no app do banco.
+  // Sem upsert: update e, se não havia linha, insert (grant por coluna).
+  const setValorBancoFatura = React.useCallback(async (cardId, mes, valor) => {
+    if (mode !== 'live' || !window.fidesDb) return { ok: false, code: 'OFFLINE' };
+    if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(String(mes || ''))) return { ok: false, code: 'MES' };
+    const key = `${cardId}|${mes}`;
+    try {
+      if (valor == null) {
+        const { error } = await window.fidesDb.from('card_invoice_bank_values').delete().eq('card_id', cardId).eq('month', mes);
+        if (error) return { ok: false, code: 'DB' };
+        setBankValues(prev => { const n = { ...prev }; delete n[key]; return n; });
+        return { ok: true };
+      }
+      const v = Math.round(Number(valor) * 100) / 100;
+      if (!Number.isFinite(v) || Math.abs(v) >= 10000000) return { ok: false, code: 'VALOR' };
+      const up = await window.fidesDb.from('card_invoice_bank_values').update({ bank_value: v })
+        .eq('card_id', cardId).eq('month', mes).select('id');
+      if (up.error) return { ok: false, code: 'DB' };
+      if (!up.data || up.data.length === 0) {
+        const ins = await window.fidesDb.from('card_invoice_bank_values').insert({ card_id: cardId, month: mes, bank_value: v });
+        if (ins.error) return { ok: false, code: 'DB' };
+      }
+      setBankValues(prev => ({ ...prev, [key]: v }));
+      return { ok: true };
+    } catch (_) { return { ok: false, code: 'DB' }; }
+  }, [mode]);
 
   const faturasDoCartao = React.useCallback((cardId) => {
     const cardList = mode === 'live' ? cards : CARDS;
@@ -2428,12 +2482,15 @@ function FidesProvider({ children }) {
       }
 
       const recibo = cardInvoices[`${cardId}|${fat.mesFatura}`] || null;
-      return { ...fat, dtFechamento, dtVencimento, status, recibo };
+      const vb = bankValues[`${cardId}|${fat.mesFatura}`];
+      const valorBanco = !recibo && vb != null ? vb : null;
+      return { ...fat, dtFechamento, dtVencimento, status, recibo, valorBanco,
+        valorAPagar: valorBanco != null ? Math.max(0, valorBanco) : fat.total };
     });
 
     mapped.sort((a, b) => a.mesFatura.localeCompare(b.mesFatura));
     return mapped;
-  }, [faturasPorCartao, cards, mode, cardInvoices, cardInvoicesReady]);
+  }, [faturasPorCartao, cards, mode, cardInvoices, cardInvoicesReady, bankValues]);
 
   // faturasPorCartaoCompleto: igual a faturasPorCartao, mas inclui txs JÁ quitadas
   // (settled). Permite o card de Contas exibir uma fatura paga do mês selecionado
@@ -2487,12 +2544,16 @@ function FidesProvider({ children }) {
         status = 'fechada';
       }
 
-      return { ...fat, dtFechamento, dtVencimento, status, paga, recibo };
+      const vb = bankValues[`${cardId}|${fat.mesFatura}`];
+      const valorBanco = !recibo && vb != null ? vb : null;
+      // Banco mostra crédito (≤ 0) e não há recibo: nada a pagar, mas não é "paga".
+      return { ...fat, dtFechamento, dtVencimento, status, paga, recibo, valorBanco,
+        valorAPagar: valorBanco != null ? Math.max(0, valorBanco) : fat.totalAberto };
     });
 
     mapped.sort((a, b) => a.mesFatura.localeCompare(b.mesFatura));
     return mapped;
-  }, [faturasPorCartaoCompleto, cards, mode, cardInvoices]);
+  }, [faturasPorCartaoCompleto, cards, mode, cardInvoices, bankValues]);
 
   // Saldos por finalidade (regra única; ver computeBalances). Hook sempre
   // chamado, sem retorno antecipado no provider (Rules of Hooks).
@@ -2608,7 +2669,7 @@ function FidesProvider({ children }) {
     // Derived
     monthTransactions, prevMonthTransactions, virtualRecurringRevenue, resumoMes, resumoDoMes,
     spendByCategory, budgetGroups, faturasPorCartao, faturaAbertaPorCartao, faturasDoCartao, faturasDoCartaoCompleto,
-    cardInvoices, cardInvoicesReady, payCartaoFaturaReal, undoCartaoFatura, incluirComprasTardias,
+    cardInvoices, cardInvoicesReady, bankValuesReady, setValorBancoFatura, payCartaoFaturaReal, undoCartaoFatura, incluirComprasTardias,
     compromissos, commitments, commitmentsReady: mode === 'live' ? commitmentsReady : true,
     addCommitment, updateCommitment, deleteCommitment, payCommitment, undoCommitmentPayment,
     linkCommitmentPayment, unlinkCommitmentPayment, editCommitmentFrom,
@@ -2667,7 +2728,7 @@ function useFides() {
     faturaAbertaPorCartao: {},
     faturasDoCartao: () => [],
     faturasDoCartaoCompleto: () => [],
-    cardInvoices: {}, cardInvoicesReady: false,
+    cardInvoices: {}, cardInvoicesReady: false, bankValuesReady: false, setValorBancoFatura: async () => ({ ok: false }),
     payCartaoFaturaReal: async () => ({ ok: false }), undoCartaoFatura: async () => ({ ok: false }),
     incluirComprasTardias: async () => ({ ok: false }),
     virtualRecurringRevenue: [],

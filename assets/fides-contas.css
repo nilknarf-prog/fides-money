@@ -665,3 +665,12 @@
 .fds-studio .ctn-account-spark { flex: 0 1 180px; min-width: 0; overflow: hidden; }
 .fds-studio .ctn-account-spark svg { width: 100% !important; height: auto; }
 @container (max-width: 300px) { .fds-studio .ctn-account-spark { display: none; } }
+/* 24-FIX1812b (P4): valor no app do banco */
+.ctn-bv-link {
+  display: inline-block; margin-top: 4px; padding: 6px 0; min-height: 32px; border: 0; background: none;
+  color: var(--accent, #2D5A3D); font: 600 var(--fs-13)/1.2 var(--font-display, system-ui); cursor: pointer; touch-action: manipulation;
+}
+.ctn-bv { margin-top: 8px; padding: 10px 12px; border-radius: 12px; background: var(--card-soft, #EDEFE9); display: grid; gap: 6px; }
+.ctn-bv-check { display: flex; align-items: center; gap: 8px; font-size: var(--fs-13); min-height: 36px; cursor: pointer; }
+.ctn-bv-check input { width: 18px; height: 18px; }
+.ctn-bv-acoes { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
