@@ -303,6 +303,9 @@
   // na parte de baixo. Desktop: balão perto do botão. Fecha com Esc, toque
   // fora ou "Entendi". Hooks sempre no topo (Rules of Hooks).
   // Uso: <FidesUI.Dica titulo="Saldo previsto">texto</FidesUI.Dica>
+  // Modo dentro do cartão (18/12): <Dica inline open={a} onToggle={fn} controls="id"/>
+  // desenha só o botão; o texto vai em <DicaPainel id open onFechar> logo abaixo
+  // do título e empurra a lista (nada fica por cima). Os hooks rodam sempre.
   function Dica(props) {
     var _o = React.useState(false), open = _o[0], setOpen = _o[1];
     var _p = React.useState(null), pos = _p[0], setPos = _p[1];
@@ -317,16 +320,26 @@
         if (btnRef.current && btnRef.current.contains(e.target)) return;
         setOpen(false);
       }
+      // Balão solto da tela ao rolar: fecha (a folha do celular não rola junto).
+      function onScroll(e) {
+        if (boxRef.current && e && e.target && boxRef.current.contains(e.target)) return;
+        if (pos) setOpen(false);
+      }
       document.addEventListener('keydown', onKey);
       document.addEventListener('pointerdown', onDown);
+      window.addEventListener('scroll', onScroll, true);
+      window.addEventListener('resize', onScroll);
       return function () {
         document.removeEventListener('keydown', onKey);
         document.removeEventListener('pointerdown', onDown);
+        window.removeEventListener('scroll', onScroll, true);
+        window.removeEventListener('resize', onScroll);
       };
-    }, [open]);
+    }, [open, pos]);
 
     function toggle(e) {
       e.stopPropagation();
+      if (props.inline) { if (props.onToggle) props.onToggle(); return; }
       if (open) { setOpen(false); return; }
       var mobile = window.innerWidth < 640;
       if (!mobile && btnRef.current) {
@@ -342,6 +355,14 @@
     }
 
     var label = props.label || ('Explicar: ' + (props.titulo || 'este número'));
+    if (props.inline) {
+      return React.createElement('span', { className: 'fds-dica' },
+        React.createElement('button', {
+          ref: btnRef, type: 'button', className: 'fds-dica-btn' + (props.open ? ' is-on' : ''),
+          'aria-label': label, 'aria-expanded': !!props.open, 'aria-controls': props.controls, onClick: toggle
+        }, React.createElement('span', { 'aria-hidden': true, className: 'fds-dica-i' }, 'i'))
+      );
+    }
     var box = !open ? null : React.createElement(React.Fragment, null,
       pos ? null : React.createElement('div', { className: 'fds-dica-scrim', 'aria-hidden': true }),
       React.createElement('div', {
@@ -370,9 +391,20 @@
     );
   }
 
+  // Texto da Dica dentro do cartão (par do <Dica inline>). Sem estado próprio.
+  function DicaPainel(props) {
+    if (!props.open) return null;
+    // <span> em bloco: pode ficar dentro de um <p> (lede do Dashboard).
+    return React.createElement('span', { id: props.id, className: 'fds-dica-inline', role: 'region', 'aria-label': props.titulo || 'Explicação' },
+      React.createElement('span', { className: 'fds-dica-txt' }, props.children),
+      React.createElement('button', { type: 'button', className: 'fds-dica-fechar', onClick: props.onFechar }, 'Fechar ▴')
+    );
+  }
+
   // ===== Expor no window =====
   window.FidesUI = {
     Dica: Dica,
+    DicaPainel: DicaPainel,
     ToastViewport: ToastViewport,
     ConfirmDialog: ConfirmDialog,
     useToast: useToast,

@@ -1378,9 +1378,19 @@ function ContasStudio({ onAdd }) {
           const reciboPago = faturaPaga && faturaDestaque?.recibo ? Number(faturaDestaque.recibo.paid_value) : null;
           const faturaLancada = faturaDestaque?.total || 0;
           const faturaValor = reciboPago != null ? reciboPago : faturaLancada;
-          // Outras faturas não pagas (outros meses, com valor > 0): valor por mês.
-          const outrasFaturas = faturasPagaveis.filter(f => f.mesFatura !== selectedMonth && f.total > 0.005);
-          const totalOutras = outrasFaturas.reduce((acc, f) => acc + f.total, 0);
+          // 18/12 (P5): outras faturas em 2 blocos, sempre olhando para HOJE.
+          // "A pagar" = vencidas ou fechadas e sem recibo; "Próximas" = ainda não
+          // fecharam (parcelas). Fatura com recibo (já paga) não entra em nenhum.
+          const outrasFaturas = faturasPagaveis.filter(f => f.mesFatura !== selectedMonth && f.total > 0.005 && !f.recibo);
+          const faturasAPagar = outrasFaturas.filter(f => f.status === 'vencida' || f.status === 'fechada');
+          const faturasProximas = outrasFaturas.filter(f => f.status === 'aberta');
+          // Pagar só o que existe no banco: vencidas, fechadas e a do ciclo aberto (a 1ª aberta).
+          const primeiraAberta = faturasPagaveis.find(f => f.status === 'aberta');
+          const podePagar = (f) => !!f && (f.status === 'vencida' || f.status === 'fechada'
+            || (f.status === 'aberta' && primeiraAberta && f.mesFatura === primeiraAberta.mesFatura));
+          const faturasModal = faturasPagaveis.filter(podePagar);
+          const destaqueFutura = !!faturaDestaque && faturaDestaque.status === 'aberta'
+            && !!primeiraAberta && faturaDestaque.mesFatura > primeiraAberta.mesFatura;
           // Lista de compras do card: mês escolhido nas pílulas (só no card) ou o do app.
           const ui = cardUi[c.id] || {};
           const mesLista = ui.mes && (ui.mes === selectedMonth || outrasFaturas.some(f => f.mesFatura === ui.mes)) ? ui.mes : selectedMonth;
@@ -1391,10 +1401,11 @@ function ContasStudio({ onAdd }) {
           const setUi = (patch) => setCardUi(prev => ({ ...prev, [c.id]: { ...(prev[c.id] || {}), ...patch } }));
 
           const handlePay = () => {
-            if (faturasPagaveis.length > 0) {
-              setPayModal({ cardId: c.id, cardName: c.name, faturas: faturasPagaveis });
+            if (faturasModal.length > 0) {
+              setPayModal({ cardId: c.id, cardName: c.name, faturas: faturasModal });
             }
           };
+          const fmtDiaMes = (dt) => dt ? dt.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' }) : '';
 
           const statusBadge = faturaDestaque?.status === 'vencida'
             ? <span style={{ color: '#EF4444', fontWeight: 600 }}>Vencida</span>
@@ -1421,7 +1432,7 @@ function ContasStudio({ onAdd }) {
                     <DotsMenu
                       align="left"
                       items={[
-                        ...(faturasPagaveis.length > 0 ? [
+                        ...(faturasModal.length > 0 ? [
                           { id: 'pay', label: 'Pagar faturas', icon: 'Check', onClick: handlePay },
                         ] : []),
                         { id: 'edit',   label: 'Editar cartão', icon: 'Edit',  onClick: () => { setEditCartao(c); setBancoForm(bancoDe(c)); setEditCartaoColor(c.color || '#1A1A2E'); setPvEditFechamento(String(c.diaFechamento || '')); setPvEditDue(String(c.diaVencimento || c.due || '')); } },
@@ -1487,13 +1498,13 @@ function ContasStudio({ onAdd }) {
                       </div>
                     )}
                   </div>
-                  {faturaDestaque && !faturaPaga ? (
+                  {faturaDestaque && !faturaPaga && !destaqueFutura ? (
                     <button className="fds-btn-primary" onClick={handlePay}>
                       <Icon.Check size={13}/> Pagar
                     </button>
                   ) : (
                     <span className="fds-status" style={{ padding: '7px 12px' }}>
-                      {faturaPaga ? 'Paga' : 'Em dia'}
+                      {faturaPaga ? 'Paga' : destaqueFutura ? 'Ainda não fechou' : 'Em dia'}
                     </span>
                   )}
                 </div>
@@ -1514,27 +1525,55 @@ function ContasStudio({ onAdd }) {
                   <div className="fds-muted" style={{ fontSize: 12 }}>fatura atual + parcelas futuras</div>
                 </div>
 
-                {outrasFaturas.length > 0 && (
+                {mesLista !== selectedMonth && (
+                  <div className="ctn-card-outras-pills">
+                    <button type="button" className="fds-chip" onClick={() => setUi({ mes: selectedMonth, todas: false })}>
+                      Voltar para {nomeMesCurto(selectedMonth)}
+                    </button>
+                  </div>
+                )}
+                {faturasAPagar.length > 0 && (
                   <div className="ctn-card-outras">
                     <div className="ctn-card-outras-h">
-                      <span>Outras faturas não pagas</span>
-                      <strong>{fmtBRL(totalOutras)}</strong>
+                      <span>A pagar</span>
+                      <strong>{fmtBRL(faturasAPagar.reduce((acc, f) => acc + f.total, 0))}</strong>
                     </div>
-                    <div className="ctn-card-outras-pills" role="group" aria-label="Ver compras de outra fatura">
-                      {mesLista !== selectedMonth && (
-                        <button type="button" className="fds-chip" onClick={() => setUi({ mes: selectedMonth, todas: false })}>
-                          {nomeMesCurto(selectedMonth)}
-                        </button>
-                      )}
-                      {outrasFaturas.map(f => (
+                    <div className="ctn-fat-lista" role="group" aria-label="Faturas a pagar">
+                      {faturasAPagar.map(f => (
                         <button type="button" key={f.mesFatura}
-                                className={'fds-chip' + (mesLista === f.mesFatura ? ' on' : '')}
+                                className={'ctn-fat-linha' + (mesLista === f.mesFatura ? ' on' : '')}
                                 aria-pressed={mesLista === f.mesFatura}
                                 onClick={() => setUi({ mes: f.mesFatura, todas: false })}>
-                          {nomeMesCurto(f.mesFatura)} {fmtBRL(f.total)}
+                          <span className={'ctn-fat-selo ' + (f.status === 'vencida' ? 'is-bad' : 'is-warn')}>{f.status === 'vencida' ? 'Atrasada' : 'Fechada'}</span>
+                          <span className="ctn-fat-mes">{nomeMesLongoCard(f.mesFatura)} · {f.status === 'vencida' ? 'venceu' : 'vence'} {fmtDiaMes(f.dtVencimento)}</span>
+                          <b>{fmtBRL(f.total)}</b>
                         </button>
                       ))}
                     </div>
+                    <button className="fds-btn-primary" style={{ marginTop: 8 }} onClick={handlePay}>
+                      <Icon.Check size={13}/> Pagar
+                    </button>
+                  </div>
+                )}
+                {faturasProximas.length > 0 && (
+                  <div className="ctn-card-outras">
+                    <div className="ctn-card-outras-h">
+                      <span>Próximas faturas</span>
+                      <strong className="ctn-fat-neutro">{fmtBRL(faturasProximas.reduce((acc, f) => acc + f.total, 0))}</strong>
+                    </div>
+                    <div className="ctn-fat-lista" role="group" aria-label="Próximas faturas: ver as compras">
+                      {faturasProximas.map(f => (
+                        <button type="button" key={f.mesFatura}
+                                className={'ctn-fat-linha' + (mesLista === f.mesFatura ? ' on' : '')}
+                                aria-pressed={mesLista === f.mesFatura}
+                                onClick={() => setUi({ mes: f.mesFatura, todas: false })}>
+                          <span className="ctn-fat-selo is-info">{nomeMesCurto(f.mesFatura)}</span>
+                          <span className="ctn-fat-mes">fecha {fmtDiaMes(f.dtFechamento)}</span>
+                          <b>{fmtBRL(f.total)}</b>
+                        </button>
+                      ))}
+                    </div>
+                    <div className="fds-muted" style={{ fontSize: 12, marginTop: 4 }}>Ainda não fecharam: nada atrasado. São parcelas e compras já lançadas.</div>
                   </div>
                 )}
 

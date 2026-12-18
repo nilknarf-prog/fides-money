@@ -191,7 +191,22 @@
   box-shadow: 0 12px 40px rgba(15, 23, 42, .22); font-size: var(--fs-body); line-height: 1.45;
   text-align: left; font-weight: 400; letter-spacing: 0; text-transform: none;
 }
-.fds-dica-box.is-pop { width: 300px; border-radius: 14px; padding: 14px 16px; font-size: var(--fs-14); }
+.fds-dica-box.is-pop { width: 300px; border-radius: 14px; padding: 14px 16px; font-size: var(--fs-14); max-height: min(60vh, 420px); overflow: auto; }
+.fds-dica-box.is-sheet { max-height: 80vh; overflow: auto; }
+.fds-dica-btn.is-on { color: var(--ink, #111); }
+.fds-dica-inline {
+  margin: 10px 0 6px; padding: 12px 14px; border-radius: 12px;
+  background: var(--card-soft, #EDEFE9); font-size: var(--fs-14); line-height: 1.45; text-align: left;
+}
+.fds-dica-inline, .fds-dica-inline .fds-dica-txt { display: block; }
+.fds-dica-p { display: block; margin: 0 0 6px; }
+.fds-dica-passo { display: flex; gap: 8px; margin: 0 0 6px; }
+.fds-dica-passo > b { flex: none; min-width: 1.2em; }
+.fds-dica-fechar { display: block; }
+.fds-dica-fechar {
+  touch-action: manipulation; background: none; border: 0; padding: 6px 0 0; min-height: 32px;
+  font: 600 var(--fs-13)/1 var(--font-display, system-ui); color: var(--accent, #1F3A2E); cursor: pointer;
+}
 .fds-dica-box.is-sheet {
   left: 0; right: 0; bottom: 0; border-radius: 18px 18px 0 0;
   padding: 18px 20px calc(18px + env(safe-area-inset-bottom));

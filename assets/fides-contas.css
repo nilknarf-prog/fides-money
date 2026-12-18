@@ -645,3 +645,23 @@
 @media (max-width: 480px) {
   .ctn-card-tx { flex-wrap: wrap; }
 }
+/* 18/12 (P5): "A pagar" × "Próximas faturas" */
+.ctn-fat-lista { display: flex; flex-direction: column; }
+.ctn-fat-linha {
+  display: flex; align-items: center; gap: 8px; width: 100%; min-height: 40px; padding: 6px 4px;
+  border: 0; border-radius: 8px; background: none; font: inherit; color: inherit; text-align: left;
+  cursor: pointer; touch-action: manipulation; font-size: var(--fs-13);
+}
+.ctn-fat-linha.on { background: var(--card-soft, #EDEFE9); }
+.ctn-fat-linha b { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.ctn-fat-mes { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ctn-fat-selo { flex: none; font-size: var(--fs-11-5); font-weight: 700; padding: 2px 8px; border-radius: 999px; text-transform: capitalize; }
+.ctn-fat-selo.is-bad  { background: var(--bad-soft, #FBE9E7); color: var(--bad, #C0392B); }
+.ctn-fat-selo.is-warn { background: var(--warn-soft, #FEF3E2); color: var(--warn, #B45309); }
+.ctn-fat-selo.is-info { background: var(--info-soft, #DCE6F2); color: var(--info, #2C5282); }
+.ctn-fat-neutro { color: var(--ink-3, #6B7280); }
+/* 18/12 (P8): o gráfico da conta encolhe e nunca sai do card (tablet 769–1024 px) */
+.fds-studio .ctn-account-bal-row { container-type: inline-size; }
+.fds-studio .ctn-account-spark { flex: 0 1 180px; min-width: 0; overflow: hidden; }
+.fds-studio .ctn-account-spark svg { width: 100% !important; height: auto; }
+@container (max-width: 300px) { .fds-studio .ctn-account-spark { display: none; } }
