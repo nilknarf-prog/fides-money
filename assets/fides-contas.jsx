@@ -171,7 +171,12 @@ function PagarFaturaRealModal({ modal, accounts = [], onClose }) {
 
   // Troca de fatura (setas) limpa o valor. Depende só do mês, não dos dados,
   // para um refresh não apagar o que o usuário digitou.
-  React.useEffect(() => { setValorStr(''); setVerCompras(false); }, [mesFatura]);
+  // 24-FIX1812b: com "valor no app do banco", o campo já vem com ele (editável).
+  const valorBancoAtivo = activeFatura && activeFatura.valorBanco != null && activeFatura.valorBanco > 0 ? activeFatura.valorBanco : null;
+  React.useEffect(() => {
+    setValorStr(valorBancoAtivo != null ? valorBancoAtivo.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : '');
+    setVerCompras(false);
+  }, [mesFatura]);
 
   if (!activeFatura) return null;
 
@@ -347,7 +352,7 @@ function PagarFaturaRealModal({ modal, accounts = [], onClose }) {
 }
 
 function PagarFaturaModal({ modal, accounts = [], onClose, onConfirm }) {
-  const { categories, cards, updateCard } = useFides();
+  const { categories } = useFides();
   const [idxFatura, setIdxFatura] = React.useState(() => {
     const defaultIdx = modal.faturas.findIndex(f => f.status === 'vencida' || f.status === 'fechada');
     return defaultIdx !== -1 ? defaultIdx : 0;
@@ -356,25 +361,12 @@ function PagarFaturaModal({ modal, accounts = [], onClose, onConfirm }) {
   const activeFatura = modal.faturas[idxFatura];
   const txs = activeFatura.txs;
 
-  const card = cards.find(c => c.id === modal.cardId);
-  const dbRealValue = card?.expected_invoice?.[activeFatura.mesFatura] || '';
-  const [realValue, setRealValue] = React.useState(dbRealValue);
-
   const [selected, setSelected] = React.useState(() => new Set(txs.map(t => t._id)));
   const [selectedAccount, setSelectedAccount] = React.useState(accounts[0]?.id || '');
 
   React.useEffect(() => {
     setSelected(new Set(txs.map(t => t._id)));
-    setRealValue(card?.expected_invoice?.[activeFatura.mesFatura] || '');
-  }, [idxFatura, txs, activeFatura.mesFatura, card]);
-
-  const handleRealValueBlur = () => {
-    if (!card) return;
-    if (realValue !== (card.expected_invoice?.[activeFatura.mesFatura] || '')) {
-      const patch = { ...(card.expected_invoice || {}), [activeFatura.mesFatura]: realValue };
-      updateCard(card.id, { expected_invoice: patch });
-    }
-  };
+  }, [idxFatura, txs, activeFatura.mesFatura]);
 
   const toggle = (id) => setSelected(prev => {
     const next = new Set(prev);
@@ -474,26 +466,6 @@ function PagarFaturaModal({ modal, accounts = [], onClose, onConfirm }) {
                 </button>
               );
             })}
-          </div>
-
-          {/* Sincronia de valor (T5) */}
-          <div style={{ padding: '12px 16px', borderBottom: '1px solid var(--border)' }}>
-            <label className="fds-field">
-              <span style={{ display: 'flex', justifyContent: 'space-between' }}>
-                Valor real da fatura (banco)
-                {realValue && activeFatura.total !== Number(realValue) && (
-                  <span style={{ color: 'var(--bad)', fontWeight: 600 }}>
-                    Diferença: {fmtBRL(Math.abs(activeFatura.total - Number(realValue)))}
-                  </span>
-                )}
-              </span>
-              <input type="number" step="0.01" className="fds-input" 
-                     placeholder="Ex: 1500.00"
-                     value={realValue}
-                     onChange={e => setRealValue(e.target.value)}
-                     onBlur={handleRealValueBlur}
-                     style={{ touchAction: 'manipulation', minHeight: 44, fontSize: 16 }} />
-            </label>
           </div>
 
           {/* Débitar da conta */}
@@ -746,6 +718,48 @@ function ColorPicker({ value, onChange }) {
   );
 }
 
+// 24-FIX1812b (P4): "O banco mostra outro valor?" → campo "Valor no app do banco".
+// O usuário nunca digita sinal de menos: crédito é a caixinha. Estado próprio
+// no topo (Rules of Hooks); o pai remonta por cartão|mês (key).
+function ValorBancoFatura({ valorBanco, aberto, onAbrir, onSalvar }) {
+  const inicial = valorBanco != null ? Math.abs(valorBanco).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : '';
+  const [str, setStr] = React.useState(inicial);
+  const [credito, setCredito] = React.useState(valorBanco != null && valorBanco < 0);
+  const [enviando, setEnviando] = React.useState(false);
+  React.useEffect(() => { if (aberto) { setStr(inicial); setCredito(valorBanco != null && valorBanco < 0); } }, [aberto]);
+  const v = parseValorBR(str);
+  const ok = Number.isFinite(v) && v >= 0;
+  const salvar = async (valor) => { if (enviando) return; setEnviando(true); await onSalvar(valor); setEnviando(false); };
+  if (!aberto) {
+    return (
+      <button type="button" className="ctn-bv-link" onClick={onAbrir}>
+        {valorBanco != null ? 'Mudar o valor do banco' : 'O banco mostra outro valor?'}
+      </button>
+    );
+  }
+  return (
+    <div className="ctn-bv">
+      <label className="fds-field">
+        <span>Valor no app do banco</span>
+        <input type="text" inputMode="decimal" className="fds-input" placeholder="Ex: 1.400,00" autoFocus
+               value={str} onChange={e => setStr(e.target.value.replace(/-/g, ''))}
+               style={{ touchAction: 'manipulation', minHeight: 44, fontSize: 16, width: '100%', boxSizing: 'border-box' }}/>
+      </label>
+      <div className="fds-muted" style={{ fontSize: 12, marginTop: 4 }}>Digite o valor da fatura do jeito que aparece no app do seu banco.</div>
+      <label className="ctn-bv-check">
+        <input type="checkbox" checked={credito} onChange={e => setCredito(e.target.checked)}/>
+        <span>O banco mostra saldo a meu favor (crédito)</span>
+      </label>
+      {credito && <div className="fds-muted" style={{ fontSize: 12 }}>Marque só se a fatura aparecer como crédito. Aí o Fides entende que não há nada a pagar.</div>}
+      <div className="ctn-bv-acoes">
+        <button type="button" className="fds-btn-primary" disabled={!ok || enviando} onClick={() => salvar(credito ? -v : v)}>Salvar</button>
+        <button type="button" className="fds-btn-ghost" onClick={onAbrir}>Cancelar</button>
+        {valorBanco != null && <button type="button" className="fds-btn-ghost" disabled={enviando} onClick={() => salvar(null)}>Usar o lançado</button>}
+      </div>
+    </div>
+  );
+}
+
 function ContasStudio({ onAdd }) {
   const {
     transactions, monthTransactions, categories, payCartaoFatura, updateTransaction,
@@ -753,7 +767,9 @@ function ContasStudio({ onAdd }) {
     accounts, cards,
     addAccount, addCard, updateAccount, deleteAccount, updateCard, deleteCard,
     saldoLivre, saldoReserva, saldoInvestido, accountsPicker, cardInvoicesReady,
+    bankValuesReady, setValorBancoFatura,
   } = useFides();
+  const toastBV = window.FidesUI && window.FidesUI.toast;
   const lbl = monthLabel(selectedMonth);
 
   const [addModal, setAddModal]         = React.useState(null);
@@ -1377,7 +1393,11 @@ function ContasStudio({ onAdd }) {
           // Fatura paga com recibo: o valor principal é o PAGO; o lançado vai em linha à parte.
           const reciboPago = faturaPaga && faturaDestaque?.recibo ? Number(faturaDestaque.recibo.paid_value) : null;
           const faturaLancada = faturaDestaque?.total || 0;
-          const faturaValor = reciboPago != null ? reciboPago : faturaLancada;
+          // 24-FIX1812b: sem recibo, o valor informado do app do banco vira o principal.
+          const valorBanco = !faturaPaga && faturaDestaque && faturaDestaque.valorBanco != null ? faturaDestaque.valorBanco : null;
+          const lancadoAberto = faturaDestaque ? (faturaDestaque.totalAberto != null ? faturaDestaque.totalAberto : faturaLancada) : 0;
+          const faturaValor = reciboPago != null ? reciboPago : valorBanco != null ? Math.max(0, valorBanco) : faturaLancada;
+          const bancoCredito = valorBanco != null && valorBanco <= 0;
           // 18/12 (P5): outras faturas em 2 blocos, sempre olhando para HOJE.
           // "A pagar" = vencidas ou fechadas e sem recibo; "Próximas" = ainda não
           // fecharam (parcelas). Fatura com recibo (já paga) não entra em nenhum.
@@ -1467,8 +1487,33 @@ function ContasStudio({ onAdd }) {
                           </span>
                         : `Em dia neste mês · melhor compra: dia ${c.diaFechamento}`}
                     </div>
-                    {faturaDestaque && !faturaPaga && (
+                    {faturaDestaque && !faturaPaga && valorBanco == null && (
                       <div className="ctn-card-fatura-meta">{faturaDestaque.txs.length} {faturaDestaque.txs.length === 1 ? 'compra' : 'compras'}</div>
+                    )}
+                    {valorBanco != null && (
+                      <div className="ctn-card-fatura-meta">
+                        {bancoCredito
+                          ? <>O banco mostra crédito{valorBanco < 0 ? <> de {fmtBRL(-valorBanco)}</> : null}. Nada a pagar nesta fatura.</>
+                          : 'Valor que o banco mostra'}
+                        {' · '}Lançado no Fides: {fmtBRL(lancadoAberto)}
+                        {Math.abs(lancadoAberto - valorBanco) > 0.005 && <> · diferença {fmtBRL(Math.abs(lancadoAberto - valorBanco))}</>}
+                        <Dica titulo="Valor do banco × lançado">
+                          A diferença costuma ser crédito na fatura (Pix antecipado, estorno) ou compra que o banco cobra em outra fatura. Se você lançou algo depois de salvar o valor do banco, confira e atualize o valor.
+                        </Dica>
+                      </div>
+                    )}
+                    {bankValuesReady && faturaDestaque && !faturaPaga && !destaqueFutura && (
+                      <ValorBancoFatura
+                        key={c.id + '|' + faturaDestaque.mesFatura}
+                        valorBanco={valorBanco}
+                        aberto={!!ui.editBanco}
+                        onAbrir={() => setUi({ editBanco: !ui.editBanco })}
+                        onSalvar={async (v) => {
+                          const r = await setValorBancoFatura(c.id, faturaDestaque.mesFatura, v);
+                          if (r.ok) { setUi({ editBanco: false }); toastBV && toastBV.success(v == null ? 'Valor do banco removido.' : 'Valor do banco salvo.'); }
+                          else toastBV && toastBV.error('Não deu para salvar. Tente de novo.');
+                          return r.ok;
+                        }}/>
                     )}
                     {reciboPago != null && Math.abs(faturaLancada - reciboPago) > 0.005 && (
                       <div className="ctn-card-fatura-meta">
@@ -1498,13 +1543,13 @@ function ContasStudio({ onAdd }) {
                       </div>
                     )}
                   </div>
-                  {faturaDestaque && !faturaPaga && !destaqueFutura ? (
+                  {faturaDestaque && !faturaPaga && !destaqueFutura && !bancoCredito ? (
                     <button className="fds-btn-primary" onClick={handlePay}>
                       <Icon.Check size={13}/> Pagar
                     </button>
                   ) : (
                     <span className="fds-status" style={{ padding: '7px 12px' }}>
-                      {faturaPaga ? 'Paga' : destaqueFutura ? 'Ainda não fechou' : 'Em dia'}
+                      {faturaPaga ? 'Paga' : destaqueFutura ? 'Ainda não fechou' : bancoCredito ? 'Nada a pagar' : 'Em dia'}
                     </span>
                   )}
                 </div>
@@ -1536,7 +1581,7 @@ function ContasStudio({ onAdd }) {
                   <div className="ctn-card-outras">
                     <div className="ctn-card-outras-h">
                       <span>A pagar</span>
-                      <strong>{fmtBRL(faturasAPagar.reduce((acc, f) => acc + f.total, 0))}</strong>
+                      <strong>{fmtBRL(faturasAPagar.reduce((acc, f) => acc + (f.valorAPagar != null ? f.valorAPagar : f.total), 0))}</strong>
                     </div>
                     <div className="ctn-fat-lista" role="group" aria-label="Faturas a pagar">
                       {faturasAPagar.map(f => (
@@ -1546,7 +1591,7 @@ function ContasStudio({ onAdd }) {
                                 onClick={() => setUi({ mes: f.mesFatura, todas: false })}>
                           <span className={'ctn-fat-selo ' + (f.status === 'vencida' ? 'is-bad' : 'is-warn')}>{f.status === 'vencida' ? 'Atrasada' : 'Fechada'}</span>
                           <span className="ctn-fat-mes">{nomeMesLongoCard(f.mesFatura)} · {f.status === 'vencida' ? 'venceu' : 'vence'} {fmtDiaMes(f.dtVencimento)}</span>
-                          <b>{fmtBRL(f.total)}</b>
+                          <b>{fmtBRL(f.valorAPagar != null ? f.valorAPagar : f.total)}</b>
                         </button>
                       ))}
                     </div>

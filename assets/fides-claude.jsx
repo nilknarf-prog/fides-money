@@ -177,8 +177,10 @@ function FidesAssistant() {
     const paga = !!(f && f.paga);
     const pagoRaw = f && f.recibo && f.recibo.paid_value != null ? Number(f.recibo.paid_value) : NaN;
     const pago = Number.isFinite(pagoRaw) ? pagoRaw : null;
-    const valor = f ? (pago != null ? pago : f.total) : 0;
-    const falta = f && !paga ? Number(f.totalAberto || 0) : 0;
+    // 24-FIX1812b: sem recibo, o valor informado do app do banco é o que vale.
+    const banco = f && !paga && f.valorBanco != null ? Number(f.valorBanco) : null;
+    const valor = f ? (pago != null ? pago : banco != null ? Math.max(0, banco) : f.total) : 0;
+    const falta = f && !paga ? (banco != null ? Math.max(0, banco) : Number(f.totalAberto || 0)) : 0;
     const comprometido = Number(c.used) || 0;
     const limite = Number(c.limit) || 0;
     return {
@@ -186,6 +188,7 @@ function FidesAssistant() {
       fatura_do_mes: Number(valor.toFixed(2)),
       situacao_fatura: !f ? 'sem fatura neste mês' : (paga ? 'paga' : (f.status || 'aberta')),
       ...(pago != null && Math.abs(pago - f.total) > 0.005 ? { lancado_no_app: Number(f.total.toFixed(2)) } : {}),
+      ...(banco != null ? { valor_no_banco: Number(banco.toFixed(2)), lancado_no_app: Number(Number(f.totalAberto || 0).toFixed(2)) } : {}),
       falta_pagar_fatura_do_mes: Number(falta.toFixed(2)),
       vencimento: f && f.dtVencimento ? f.dtVencimento.toLocaleDateString('pt-BR') : null,
       limite_comprometido: Number(comprometido.toFixed(2)),
