@@ -1179,6 +1179,8 @@ function DashboardStudio({ onAdd, onNav }) {
   const [ligando, setLigando] = React.useState(null);
   // 19-06 (A3): a conta do topo fica recolhida; abre em "Ver a conta".
   const [verConta, setVerConta] = React.useState(false);
+  // 18/12 (P7): explicação do "por dia" abre dentro do texto, em passos.
+  const [dicaPorDia, setDicaPorDia] = React.useState(false);
   // Descoberta de Minha renda (PR-A): hook antes dos returns (Rules of Hooks).
   const dicaRenda = useDicaRenda();
   const irRenda = () => onNav?.('perfil', { foco: 'minha-renda' });
@@ -1230,6 +1232,7 @@ function DashboardStudio({ onAdd, onNav }) {
   const Rprev = resumoDoMes(prevMonth(selectedMonth));
   const C = window.FidesCalc;
   const Dica = window.FidesUI.Dica;
+  const DicaPainel = window.FidesUI.DicaPainel;
   const nomeMes = C.nomeMesLongo(selectedMonth);
   const NomeMes = C.maiuscula(nomeMes);
   const nomePrev = C.nomeMesLongo(prevMonth(selectedMonth));
@@ -1416,9 +1419,19 @@ function DashboardStudio({ onAdd, onNav }) {
               {porDia.caixa > 0
                 ? <>Dá para gastar <strong className="stu-num">R$ {porDia.porDia.toLocaleString('pt-BR')} por dia</strong> até o salário de {ddmmISO(porDia.salarioISO)}.</>
                 : <>As contas que vencem antes do salário de {ddmmISO(porDia.salarioISO)} passam do que você tem livre hoje em <strong className="stu-num" style={{ color: 'var(--bad)' }}>{fmtBRL(-porDia.caixa)}</strong>.</>}
-              <Dica titulo="Por dia até o salário">
-                Parte do dinheiro livre que você tem hoje nas contas, sem os cofres ({fmtBRL(porDia.livreHoje)}), tira {porDia.nContas === 1 ? 'a conta' : `as ${porDia.nContas} contas`} que {porDia.nContas === 1 ? 'vence' : 'vencem'} antes do salário ({fmtBRL(porDia.contas)}: contas em aberto, faturas, contas fixas e cofres a repor) e divide pelos {porDia.dias} {porDia.dias === 1 ? 'dia' : 'dias'} que faltam. Não conta o salário nem extras que ainda não caíram. O salário vem de <button type="button" className="stu-link" onClick={irRenda}>Minha renda</button>.
-              </Dica>
+              <Dica inline titulo="Por dia até o salário" open={dicaPorDia} controls="stu-pordia-dica" onToggle={() => setDicaPorDia(v => !v)}/>
+              {DicaPainel && (
+                <DicaPainel id="stu-pordia-dica" titulo="Por dia até o salário" open={dicaPorDia} onFechar={() => setDicaPorDia(false)}>
+                  <span className="fds-dica-p"><b>Fazemos assim:</b></span>
+                  <span className="fds-dica-passo"><b>1.</b><span>Pegamos o que você tem livre hoje nas contas: {fmtBRL(porDia.livreHoje)}. O dinheiro dos cofres fica de fora.</span></span>
+                  <span className="fds-dica-passo"><b>2.</b><span>{porDia.nContas > 0
+                    ? <>Tiramos {porDia.nContas === 1 ? 'a conta que vence' : 'o que vence'} antes do salário: {fmtBRL(porDia.contas)}. {porDia.nContas === 1 ? 'Pode ser conta, fatura ou cofre a repor.' : 'São contas, faturas e cofres a repor.'}</>
+                    : 'Nada vence antes do salário.'}</span></span>
+                  <span className="fds-dica-passo"><b>3.</b><span>Dividimos {porDia.nContas > 0 ? 'o que sobra ' : ''}{porDia.dias === 1 ? 'pelo 1 dia que falta' : `pelos ${porDia.dias} dias que faltam`}.</span></span>
+                  <span className="fds-dica-p">O salário e outros dinheiros que ainda não caíram não entram.</span>
+                  <span className="fds-dica-p">O dia do salário você muda em <button type="button" className="stu-link" onClick={irRenda}>Minha renda</button>.</span>
+                </DicaPainel>
+              )}
             </span>
           )}
           <button type="button" className="stu-verconta" aria-expanded={verConta} onClick={() => setVerConta(v => !v)}>

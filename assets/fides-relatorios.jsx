@@ -67,13 +67,18 @@ function relatorioOndeFoi({ transactions = [], categories = {}, mes, mesAtual, r
       const diff = mediana != null ? val - mediana : null;
       const folga = mediana != null ? Math.max(20, mediana * 0.1) : null;
       let tendencia = null;
-      if (diff != null && diff > folga) tendencia = 'acima';
+      // 18/12 (P3): regra geral, por pessoa e por categoria, sem olhar o nome.
+      // Se o normal DESTA pessoa nesta categoria é zero, gasto aqui é "fora do comum".
+      if (mediana === 0 && val > 0) tendencia = 'fora';
+      else if (diff != null && diff > folga) tendencia = 'acima';
       // Mês em andamento ainda vai crescer: "abaixo do típico" só em mês fechado.
       else if (diff != null && !emAndamento && diff < -folga) tendencia = 'abaixo';
       return {
         key, label: c.label || key, emoji: c.emoji || '🏷️', tint: c.tint,
         val, pctRenda: renda > 0 ? val / renda : null, pctTotal: total > 0 ? val / total : 0,
         mediana, diff, tendencia,
+        // Mês anterior (para "2 meses seguidos acima do normal" nos vazamentos).
+        anterior: meses.length ? (porMesCat[meses[0] + '|' + key] || 0) : null,
       };
     })
     .sort((a, b) => b.val - a.val);
@@ -122,8 +127,10 @@ function relatorioOQueVem({ compromissos, transactions = [], cardIds = [], mesAt
 // Regras simples sobre as despesas do mês (nunca transferência nem pagamento
 // de fatura). Cada lançamento entra em uma regra só, na ordem: assinaturas →
 // juros e tarifas → pequenas recorrências. Depois, por categoria: acima do
-// típico e "Outros" acima de 10%. Valor por ano = valor do mês × 12 ("se
-// continuar assim"). Ordenado por R$/ano; a tela mostra 3.
+// normal 2 meses seguidos (18/12). Regra geral: vazamento é gasto que se repete;
+// tudo sai do histórico de cada pessoa em cada categoria, nunca do nome dela.
+// Valor principal = por mês. "Em 12 meses" (ano) só para assinaturas e juros
+// e tarifas, que se repetem com certeza. Ordenado por R$/mês; a tela mostra 3.
 const VAZ_JUROS_RE = /\b(juros?|tarifas?|iof|anuidade|multas?|encargos?|mora|cesta de servi[cç]os?|rotativo)\b/i;
 const VAZ_PEQUENO = 60;      // até R$ 60 por vez
 const VAZ_VEZES = 4;         // 4+ vezes no mês
@@ -169,26 +176,25 @@ function detectarVazamentos({ transactions = [], categories = {}, mes, mesAtual,
     const v = g.reduce((s, t) => s + abs(t), 0);
     const nome = String(g[0].desc || '').replace(/[0-9*#]+/g, ' ').replace(/\s+/g, ' ').trim() || 'Mesmo gasto';
     out.push({ tipo: 'recorrente', emoji: '🔁', titulo: `${nome} ${g.length}× no mês`,
-      detalhe: `média de ${fmtBRL(v / g.length)} por vez`, mes: v, ano: v * 12, qtd: g.length });
+      detalhe: `média de ${fmtBRL(v / g.length)} por vez`, mes: v, ano: null, qtd: g.length });
   });
-  // 4) Categorias acima do típico (mesma regra de "Onde foi").
+  // 4) Categoria que vem subindo: o normal desta pessoa nesta categoria é maior
+  // que zero, há 3+ meses para comparar e ela ficou acima do normal neste mês E
+  // no mês anterior. Um mês só é pico (aparece em "Onde foi"), não vazamento.
   const onde = relatorioOndeFoi({ transactions, categories, mes, mesAtual, renda, top: 99 });
   // O que já entrou nas regras 1–3 sai do excesso da categoria (não conta duas vezes).
   const jaContado = {};
   usados.forEach(t => { jaContado[t.cat] = (jaContado[t.cat] || 0) + abs(t); });
-  onde.linhas.filter(l => l.tendencia === 'acima' && l.key !== 'outros' && l.key !== 'assinaturas').forEach(l => {
+  onde.linhas.filter(l => l.tendencia === 'acima' && l.mediana > 0 && onde.mesesComparados >= 3
+      && l.key !== 'outros' && l.key !== 'assinaturas').forEach(l => {
+    const folga = Math.max(20, l.mediana * 0.1);
     const excesso = l.diff - (jaContado[l.key] || 0);
-    if (excesso <= Math.max(20, l.mediana * 0.1)) return;
-    out.push({ tipo: 'acima', emoji: l.emoji || '📈', titulo: `${l.label} acima do típico`,
-      detalhe: `${fmtBRL(l.val)} no mês, o típico é ${fmtBRL(l.mediana)}`, mes: excesso, ano: excesso * 12, cat: l.key });
+    if (excesso <= folga) return;
+    if (!(l.anterior != null && l.anterior - l.mediana > folga)) return;
+    out.push({ tipo: 'subindo', emoji: l.emoji || '📈', titulo: `${l.label} vem subindo`,
+      detalhe: `2 meses seguidos acima do normal (${fmtBRL(l.mediana)})`, mes: excesso, ano: null, cat: l.key, aMais: true });
   });
-  // 5) "Outros" com mais de 10% das despesas.
-  const outros = onde.linhas.find(l => l.key === 'outros');
-  if (outros && onde.total > 0 && outros.val / onde.total > 0.10) {
-    out.push({ tipo: 'outros', emoji: '📦', titulo: `${nomeCat('outros')} com ${Math.round(outros.val / onde.total * 100)}% das despesas`,
-      detalhe: 'Dar uma categoria a esses gastos mostra para onde vão', mes: outros.val, ano: outros.val * 12, cat: 'outros' });
-  }
-  return out.filter(v => v.mes > 0).sort((a, b) => b.ano - a.ano);
+  return out.filter(v => v.mes > 0).sort((a, b) => b.mes - a.mes);
 }
 
 // ─── Tela ────────────────────────────────────────────────────────────
@@ -208,10 +214,12 @@ function relPct(p) {
   return (v > 0 && v < 1) ? '<1%' : `${Math.round(v)}%`;
 }
 
-function RelLinha({ l, maior }) {
+function RelLinha({ l, maior, aberta, onAbrir }) {
   const largura = maior > 0 ? Math.max(3, Math.round((l.val / maior) * 100)) : 0;
-  return (
-    <div className="rel-linha">
+  const grupo = l.key === '__outras' && Array.isArray(l.categorias) && l.categorias.length > 1;
+  const idLista = 'rel-outras-lista';
+  const corpo = (
+    <>
       <div className="rel-linha-top">
         <span className="rel-linha-ic" aria-hidden="true">{l.emoji}</span>
         <span className="rel-linha-nome">{l.label}</span>
@@ -223,12 +231,38 @@ function RelLinha({ l, maior }) {
           ? <span>{relPct(l.pctRenda)} da renda</span>
           : <span>{relPct(l.pctTotal)} das despesas</span>}
         {l.tendencia === 'acima' && (
-          <span className="rel-tend rel-tend-acima">▲ {fmtBRL(l.diff)} acima do típico</span>
+          <span className="rel-tend rel-tend-acima">▲ {fmtBRL(l.diff)} acima do normal</span>
         )}
         {l.tendencia === 'abaixo' && (
-          <span className="rel-tend rel-tend-abaixo">▼ {fmtBRL(-l.diff)} abaixo do típico</span>
+          <span className="rel-tend rel-tend-abaixo">▼ {fmtBRL(-l.diff)} abaixo do normal</span>
+        )}
+        {l.tendencia === 'fora' && (
+          <span className="rel-tend rel-tend-fora">● Fora do comum neste mês</span>
+        )}
+        {grupo && (
+          <span className="rel-outras-mais">{aberta ? 'Esconder ▴' : `Ver as ${l.categorias.length} ▾`}</span>
         )}
       </div>
+    </>
+  );
+  if (!grupo) return <div className="rel-linha">{corpo}</div>;
+  return (
+    <div className="rel-linha rel-linha-outras">
+      <button type="button" className="rel-outras-btn" aria-expanded={!!aberta} aria-controls={idLista} onClick={onAbrir}>
+        {corpo}
+      </button>
+      {aberta && (
+        <div id={idLista} className="rel-outras-lista">
+          {l.categorias.map(c => (
+            <div key={c.key} className="rel-outras-item">
+              <span className="rel-linha-ic" aria-hidden="true">{c.emoji}</span>
+              <span className="rel-outras-nome">{c.label}</span>
+              <span className="rel-outras-val">{fmtBRL(c.val)}</span>
+              {c.tendencia === 'acima' && <span className="rel-tend rel-tend-acima">▲ {fmtBRL(c.diff)} acima do normal</span>}
+            </div>
+          ))}
+        </div>
+      )}
     </div>
   );
 }
@@ -256,7 +290,19 @@ function RelatoriosStudio({ onNav }) {
     transactions, categories, mes: selectedMonth, mesAtual, renda,
   }), [transactions, categories, selectedMonth, mesAtual, renda]);
   const [vazTodos, setVazTodos] = React.useState(false);
-  React.useEffect(() => { setVazTodos(false); }, [selectedMonth]);
+  // 18/12: "Outras" aberta e explicações dentro do cartão. Estado aqui no topo
+  // (nunca dentro de .map/if) e tudo fecha ao trocar de mês.
+  const [outrasAberta, setOutrasAberta] = React.useState(false);
+  const [dicaAberta, setDicaAberta] = React.useState(null);   // 'onde' | 'vaz' | 'vem' | null
+  React.useEffect(() => { setVazTodos(false); setOutrasAberta(false); }, [selectedMonth]);
+  const DicaPainel = (window.FidesUI && window.FidesUI.DicaPainel) || (() => null);
+  const alternarDica = (k) => setDicaAberta(x => (x === k ? null : k));
+  // "Outros" com mais de 10% dos gastos: vira dica no rodapé de "Onde foi" (não é vazamento).
+  const linhaOutros = React.useMemo(() => {
+    const todas = [...onde.linhas, ...((onde.outras && onde.outras.categorias) || [])];
+    const o = todas.find(l => l.key === 'outros');
+    return o && onde.total > 0 && o.val / onde.total > 0.10 ? Math.round(o.val / onde.total * 100) : null;
+  }, [onde]);
   const vazVisiveis = vazTodos ? vaz : vaz.slice(0, 3);
 
   const nomeMes = monthLabel ? monthLabel(selectedMonth).long.split(' de ')[0].toLowerCase() : selectedMonth;
@@ -274,24 +320,29 @@ function RelatoriosStudio({ onNav }) {
       <section className="stu-card rel-card" aria-labelledby="rel-onde-t">
         <div className="rel-card-head">
           <h3 id="rel-onde-t" className="rel-card-t">Onde foi em {nomeMes}</h3>
-          <Dica titulo="Como lemos “Onde foi”">
-            Somamos as despesas lançadas no mês (no cartão, o mês da fatura). Pagamento de fatura e transferências entre
-            suas contas não entram. O % é sobre a renda do mês, com o que você espera receber.
-            {onde.comparar
-              ? ` “Típico” é a mediana dos últimos ${onde.mesesComparados} meses da categoria.`
-              : ' A comparação com o típico aparece quando houver pelo menos 2 meses de histórico.'}
-          </Dica>
+          <Dica inline titulo="Como lemos “Onde foi”" open={dicaAberta === 'onde'} controls="rel-dica-onde" onToggle={() => alternarDica('onde')}/>
         </div>
+        <DicaPainel id="rel-dica-onde" titulo="Como lemos “Onde foi”" open={dicaAberta === 'onde'} onFechar={() => setDicaAberta(null)}>
+          <span className="fds-dica-p">Aqui estão os seus gastos do mês, por categoria.</span>
+          <span className="fds-dica-p">Compras no cartão contam no mês da fatura em que caem. Pagar a fatura não conta de novo. Passar dinheiro entre suas contas também não.</span>
+          {renda > 0 && <span className="fds-dica-p">O % é a parte do que você ganha no mês que foi para cada categoria. Exemplo: 18% quer dizer que, de cada R$ 100 que você ganha, R$ 18 foram para ela. O salário do mês entra na conta mesmo antes de cair.</span>}
+          <span className="fds-dica-p">{onde.comparar
+            ? `“Normal” é quanto você costuma gastar na categoria nos últimos ${onde.mesesComparados} meses. “Fora do comum” é gasto numa categoria em que você quase nunca gasta.`
+            : 'Com 2 meses de uso, mostramos também quanto você costuma gastar em cada categoria.'}</span>
+        </DicaPainel>
         {onde.total <= 0 ? (
           <p className="rel-vazio">Nenhuma despesa lançada em {nomeMes} ainda.</p>
         ) : (
           <>
             <div className="rel-lista">
               {onde.linhas.map(l => <RelLinha key={l.key} l={l} maior={maior}/>)}
-              {onde.outras && <RelLinha l={onde.outras} maior={maior}/>}
+              {onde.outras && <RelLinha l={onde.outras} maior={maior} aberta={outrasAberta} onAbrir={() => setOutrasAberta(x => !x)}/>}
             </div>
+            {linhaOutros != null && (
+              <p className="rel-rodape">📦 {linhaOutros}% dos gastos estão em Outros. Dar uma categoria a eles mostra para onde vão.</p>
+            )}
             <p className="rel-rodape">
-              Total {fmtBRL(onde.total)}, igual às despesas lançadas no mês.
+              Total {fmtBRL(onde.total)}, igual aos gastos lançados no mês.
               {despPrevistas > 0 && <> Ainda previstos: {fmtBRL(despPrevistas)}.</>}
             </p>
             {Math.abs(onde.total - despLancadas) > 0.5 && (
@@ -305,12 +356,14 @@ function RelatoriosStudio({ onNav }) {
       <section className="stu-card rel-card" aria-labelledby="rel-vaz-t">
         <div className="rel-card-head">
           <h3 id="rel-vaz-t" className="rel-card-t">Maiores vazamentos</h3>
-          <Dica titulo="Como achamos os vazamentos">
-            Olhamos as despesas do mês com regras simples: assinaturas, juros e tarifas, gastos pequenos que se repetem
-            (4 vezes ou mais, até R$ 60 cada), categorias acima do típico e “Outros” com mais de 10% das despesas.
-            O valor por ano é o do mês vezes 12, se continuar assim. Pagamento de fatura e transferências nunca entram.
-          </Dica>
+          <Dica inline titulo="Como achamos os vazamentos" open={dicaAberta === 'vaz'} controls="rel-dica-vaz" onToggle={() => alternarDica('vaz')}/>
         </div>
+        <DicaPainel id="rel-dica-vaz" titulo="Como achamos os vazamentos" open={dicaAberta === 'vaz'} onFechar={() => setDicaAberta(null)}>
+          <span className="fds-dica-p">Vazamento é gasto que se repete e vai somando sem você perceber.</span>
+          <span className="fds-dica-p">Olhamos assinaturas, juros e tarifas, gastos pequenos que aparecem 4 vezes ou mais no mês (até R$ 60 cada) e categorias que ficaram acima do seu normal 2 meses seguidos.</span>
+          <span className="fds-dica-p">Um gasto grande de uma vez só não é vazamento. Ele aparece em “Onde foi” como fora do comum.</span>
+          <span className="fds-dica-p">Pagar a fatura e passar dinheiro entre suas contas nunca entram.</span>
+        </DicaPainel>
         {vaz.length === 0 ? (
           <p className="rel-vazio">Nenhum vazamento em {nomeMes}. Bom sinal.</p>
         ) : (
@@ -321,10 +374,11 @@ function RelatoriosStudio({ onNav }) {
                 <span className="rel-vaz-body">
                   <span className="rel-vaz-t">{v.titulo}</span>
                   {v.detalhe && <span className="rel-vaz-s">{v.detalhe}</span>}
+                  {v.ano != null && <span className="rel-vaz-s">≈ {fmtBRL(v.ano)} em 12 meses</span>}
                 </span>
                 <span className="rel-vaz-r">
-                  <b>{fmtBRL(v.ano)}</b>
-                  <span>por ano</span>
+                  <b>{fmtBRL(v.mes)}</b>
+                  <span>{v.aMais ? 'a mais por mês' : 'por mês'}</span>
                 </span>
               </div>
             ))}
@@ -340,11 +394,12 @@ function RelatoriosStudio({ onNav }) {
       <section className="stu-card rel-card" aria-labelledby="rel-vem-t">
         <div className="rel-card-head">
           <h3 id="rel-vem-t" className="rel-card-t">O que vem aí</h3>
-          <Dica titulo="De onde vêm esses valores">
-            Os próximos 30 dias são os mesmos de Compromissos: contas fixas, faturas e reposições ao cofre.
-            As parcelas são compras no cartão já lançadas nas faturas dos próximos meses. Nada aqui é estimativa.
-          </Dica>
+          <Dica inline titulo="De onde vêm esses valores" open={dicaAberta === 'vem'} controls="rel-dica-vem" onToggle={() => alternarDica('vem')}/>
         </div>
+        <DicaPainel id="rel-dica-vem" titulo="De onde vêm esses valores" open={dicaAberta === 'vem'} onFechar={() => setDicaAberta(null)}>
+          <span className="fds-dica-p">Os próximos 30 dias são os mesmos de Compromissos: contas fixas, faturas e reposições ao cofre.</span>
+          <span className="fds-dica-p">As parcelas são compras no cartão já lançadas nas faturas dos próximos meses. Nada aqui é estimativa.</span>
+        </DicaPainel>
         <div className="rel-vem-resumo">
           <span>Até {relDataCurta(vem.ateISO)}</span>
           <b>{fmtBRL(vem.totalSai)}</b>

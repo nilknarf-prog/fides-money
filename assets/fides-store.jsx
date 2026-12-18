@@ -154,20 +154,57 @@ function sugerirLimitesMediana({ transactions = [], categories = {}, categoryLim
 // mesma soma de despesas (val < 0, sem transferência, pelo txMonth), mas sempre
 // sobre o mês de hoje, não sobre o mês escolhido na tela.
 // nivel: 'estourou' (≥ 100%), 'quase' (≥ 80%) ou 'ritmo' (abaixo de 80%, mas o
-// ritmo do mês passa do limite). O ritmo só vale a partir do dia 7 e projeta só o
-// gasto variável: o que está ligado a compromisso (contas fixas) entra uma vez só.
+// gasto do dia a dia, se continuar, passa do limite). O ritmo só vale a partir
+// do dia 7. 18/12 (P6): só o gasto do dia a dia é multiplicado; contam UMA vez:
+//  - conta fixa (ligada a compromisso);
+//  - compra com data fora de "dia 1 até hoje" (mês anterior na fatura, agendada);
+//  - compra fora do padrão: ≥ 20% do limite, ≥ R$ 100 e ≥ 2× a compra normal da
+//    categoria (mediana das compras nos 3 meses anteriores; sem histórico, valem
+//    só os dois primeiros critérios);
+//  - parcela: mesma descrição e valor, exatamente 1 vez no mês anterior e 1 neste.
+// E o aviso de ritmo exige 4+ dias com gasto do dia a dia na categoria.
+// Regra geral: nada depende do nome da categoria, só do histórico de cada pessoa.
 const LIMITE_RITMO_DIA_MIN = 7;
+const LIMITE_RITMO_DIAS_GASTO = 4;
+function __lim_mesAnt(ym, n) {
+  let [y, m] = ym.split('-').map(Number);
+  m -= n; while (m <= 0) { m += 12; y -= 1; }
+  return `${y}-${String(m).padStart(2, '0')}`;
+}
+function __lim_norm(s) {
+  return String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
+    .replace(/\d+\s*\/\s*\d+/g, ' ').replace(/[0-9*#\\-]+/g, ' ').replace(/\s+/g, ' ').trim();
+}
 function alertasLimites({ transactions = [], categories = {}, categoryLimits = {}, hojeISO }) {
   if (!hojeISO) return [];
   const mes = hojeISO.slice(0, 7);
   const [y, m, d] = hojeISO.split('-').map(Number);
   const diasMes = new Date(y, m, 0).getDate();
   const mesDe = (t) => (typeof txMonth === 'function' ? txMonth(t) : t.mes) || '';
+  const ant1 = __lim_mesAnt(mes, 1);
+  const ants = new Set([ant1, __lim_mesAnt(mes, 2), __lim_mesAnt(mes, 3)]);
+  const ini = mes + '-01';
+  const abs = (t) => Math.abs(Number(t.val));
   const fixo = {}, variavel = {};
+  const doMes = {};        // cat → despesas variáveis do mês (para o ritmo)
+  const comprasAnt = {};   // cat → valores das compras dos 3 meses anteriores
+  const assin = (t) => __lim_norm(t.desc) + '|' + abs(t).toFixed(2);
+  const contaAnt1 = {}, contaMes = {};
   transactions.forEach(t => {
-    if (!(t.val < 0) || t.isTransfer || mesDe(t) !== mes) return;
-    const alvo = t.commitmentId ? fixo : variavel;
-    alvo[t.cat] = (alvo[t.cat] || 0) + Math.abs(t.val);
+    if (!(t.val < 0) || t.isTransfer) return;
+    const mm = mesDe(t);
+    if (mm === mes) {
+      const alvo = t.commitmentId ? fixo : variavel;
+      alvo[t.cat] = (alvo[t.cat] || 0) + abs(t);
+      if (!t.commitmentId) {
+        (doMes[t.cat] = doMes[t.cat] || []).push(t);
+        const k = t.cat + '|' + assin(t);
+        contaMes[k] = (contaMes[k] || 0) + 1;
+      }
+    } else if (ants.has(mm) && !t.commitmentId) {
+      (comprasAnt[t.cat] = comprasAnt[t.cat] || []).push(abs(t));
+      if (mm === ant1) { const k = t.cat + '|' + assin(t); contaAnt1[k] = (contaAnt1[k] || 0) + 1; }
+    }
   });
   const ordem = { estourou: 0, quase: 1, ritmo: 2 };
   const out = [];
@@ -179,11 +216,27 @@ function alertasLimites({ transactions = [], categories = {}, categoryLimits = {
     if (!limit || limit <= 0) return;
     const spent = (fixo[key] || 0) + (variavel[key] || 0);
     const pct = Math.round((spent / limit) * 100);
-    const projetado = Math.round((fixo[key] || 0) + ((variavel[key] || 0) / d) * diasMes);
+    // Separa o variável em "uma vez só" e "dia a dia".
+    const vals = (comprasAnt[key] || []).slice().sort((a, b) => a - b);
+    const n = vals.length;
+    const compraNormal = n ? (n % 2 ? vals[(n - 1) / 2] : (vals[n / 2 - 1] + vals[n / 2]) / 2) : null;
+    let umaVez = 0, diaADia = 0;
+    const dias = new Set();
+    (doMes[key] || []).forEach(t => {
+      const v = abs(t);
+      const data = String(t.date || '').slice(0, 10);
+      const foraDoPeriodo = !data || data < ini || data > hojeISO;
+      const foraDoPadrao = v >= 0.2 * limit && v >= 100 && (compraNormal == null || v >= 2 * compraNormal);
+      const k = key + '|' + assin(t);
+      const parcela = contaAnt1[k] === 1 && contaMes[k] === 1;
+      if (foraDoPeriodo || foraDoPadrao || parcela) { umaVez += v; return; }
+      diaADia += v; dias.add(data);
+    });
+    const projetado = Math.round((fixo[key] || 0) + umaVez + (diaADia / d) * diasMes);
     let nivel = null;
     if (pct >= 100) nivel = 'estourou';
     else if (pct >= 80) nivel = 'quase';
-    else if (d >= LIMITE_RITMO_DIA_MIN && d < diasMes && projetado > limit) nivel = 'ritmo';
+    else if (d >= LIMITE_RITMO_DIA_MIN && d < diasMes && dias.size >= LIMITE_RITMO_DIAS_GASTO && projetado > limit) nivel = 'ritmo';
     if (!nivel) return;
     out.push({ key, label: c.label || key, emoji: c.emoji, tint: c.tint, spent, limit, pct, projetado, nivel, mes });
   });

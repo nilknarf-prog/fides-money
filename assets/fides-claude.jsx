@@ -461,7 +461,7 @@ function FidesAssistant() {
         valor: r2(l.val),
         pct_da_renda: pct(l.pctRenda),
         ...(l.mediana != null ? { tipico: r2(l.mediana), diferenca_do_tipico: r2(l.diff) } : {}),
-        ...(l.tendencia ? { situacao: l.tendencia === 'acima' ? 'acima_do_tipico' : 'abaixo_do_tipico' } : {}),
+        ...(l.tendencia ? { situacao: l.tendencia === 'acima' ? 'acima_do_tipico' : l.tendencia === 'fora' ? 'fora_do_comum_neste_mes' : 'abaixo_do_tipico' } : {}),
       });
       return {
         mes: mesArg,

@@ -589,6 +589,8 @@ Plans:
 - [x] 24-PAG — paginação dos lançamentos: `buscarTodasTransacoes` busca em partes de 1.000 (ordem data + id), porque o Supabase devolve no máximo 1.000 linhas por pedido e o dono passaria disso por volta de abr/2027 (D13). Sem banco — mergeada no PR #54 (15/12).
 - [~] 24-TIT — títulos do card "Gasto por categoria" (Transações, modo período) usavam `--fs-md`/`--fs-lg`, que não existem (caíam em 16px): título passa a `--fs-h4` (18px, como os outros títulos da tela) e total a `--fs-h3` (22px). Escala ≤ 9 tamanhos: dono decidiu não fazer (15/12). Carregar por período: futuro, se o app crescer — em PR.
 
+- [x] 24-FIX1812a — correções de 18/12 sem banco: explicações dentro do cartão, "Outras" abre, vazamentos só do que se repete (por mês), faturas A pagar × Próximas, ritmo do sininho sem multiplicar compra de uma vez, "por dia" em passos, gráfico da conta no tablet (relatório `docs/relatorios/2026-12-18-correcoes-1812.md`)
+- [ ] 24-FIX1812b — "Valor no app do banco" por fatura (SQL do dono + código)
 ### Backlog — pedidos do dono para depois
 - [ ] Tour interativo para usuários novos por todo o site e funções (pedido em 10/12/2026; fazer depois, com análise em equipe)
 

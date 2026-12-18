@@ -132,12 +132,12 @@ function useNomeConta() {
 const LIM_NIVEL = {
   estourou: { tone: 'bad',  selo: 'Passou' },
   quase:    { tone: 'warn', selo: 'Quase' },
-  ritmo:    { tone: 'info', selo: 'Vai passar' },
+  ritmo:    { tone: 'info', selo: 'Atenção' },
 };
 function limSubtitulo(a) {
   if (a.nivel === 'estourou') return `Passou ${fmtBRL(a.spent - a.limit)} do limite de ${fmtBRL(a.limit)}`;
   if (a.nivel === 'quase') return `${a.pct}% do limite de ${fmtBRL(a.limit)}`;
-  return `Nesse ritmo, fecha o mês em ${fmtBRL(a.projetado)} (limite de ${fmtBRL(a.limit)})`;
+  return `Se continuar gastando como nos últimos dias, pode chegar a ${fmtBRL(a.projetado)}. O limite é ${fmtBRL(a.limit)}.`;
 }
 
 function AvisosBell({ onNav }) {
