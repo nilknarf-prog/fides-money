@@ -2296,7 +2296,11 @@ function NovaTransacaoModal({ open, onClose, onSave, variant, onIrRenda }) {
               <span>Data</span>
               <div className="fds-input-icon">
                 <Icon.Calendar size={14} style={{ opacity: 0.5 }}/>
-                <input className="fds-input" value={date} onChange={(e) => setDate(e.target.value)}/>
+                {/* 21/12: seletor de data do aparelho (igual ao Editar). O estado
+                    segue em DD/MM/AAAA; o campo converte de/para AAAA-MM-DD. */}
+                <input className="fds-input" type="date"
+                       value={(() => { const p = String(date).split('/'); return p.length === 3 && p[2].length === 4 ? `${p[2]}-${p[1].padStart(2, '0')}-${p[0].padStart(2, '0')}` : ''; })()}
+                       onChange={(e) => { const v = e.target.value; if (/^\d{4}-\d{2}-\d{2}$/.test(v)) { const [y, m, d] = v.split('-'); setDate(`${d}/${m}/${y}`); } }}/>
               </div>
             </label>
             {kind !== 'transferencia' && (
