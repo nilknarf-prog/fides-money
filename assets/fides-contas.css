@@ -670,6 +670,11 @@
   display: inline-block; margin-top: 4px; padding: 6px 0; min-height: 32px; border: 0; background: none;
   color: var(--accent, #2D5A3D); font: 600 var(--fs-13)/1.2 var(--font-display, system-ui); cursor: pointer; touch-action: manipulation;
 }
+.ctn-bv-btn {
+  display: inline-flex; align-items: center; gap: 6px; margin-top: 8px; min-height: 40px; padding: 8px 12px;
+  border: 1px solid var(--accent, #2D5A3D); border-radius: 10px; color: var(--accent, #2D5A3D);
+  font: 600 var(--fs-13)/1.2 var(--font-display, system-ui); touch-action: manipulation;
+}
 .ctn-bv { margin-top: 8px; padding: 10px 12px; border-radius: 12px; background: var(--card-soft, #EDEFE9); display: grid; gap: 6px; }
 .ctn-bv-check { display: flex; align-items: center; gap: 8px; font-size: var(--fs-13); min-height: 36px; cursor: pointer; }
 .ctn-bv-check input { width: 18px; height: 18px; }
