@@ -732,8 +732,8 @@ function ValorBancoFatura({ valorBanco, aberto, onAbrir, onSalvar }) {
   const salvar = async (valor) => { if (enviando) return; setEnviando(true); await onSalvar(valor); setEnviando(false); };
   if (!aberto) {
     return (
-      <button type="button" className="ctn-bv-link" onClick={onAbrir}>
-        {valorBanco != null ? 'Mudar o valor do banco' : 'O banco mostra outro valor?'}
+      <button type="button" className="fds-btn-ghost ctn-bv-btn" onClick={onAbrir}>
+        <CtnIcon.Edit size={14}/> {valorBanco != null ? 'Mudar o valor do banco' : 'Ajustar valor da fatura'}
       </button>
     );
   }
@@ -1454,6 +1454,9 @@ function ContasStudio({ onAdd }) {
                       items={[
                         ...(faturasModal.length > 0 ? [
                           { id: 'pay', label: 'Pagar faturas', icon: 'Check', onClick: handlePay },
+                        ] : []),
+                        ...(bankValuesReady && faturaDestaque && !faturaPaga && !destaqueFutura ? [
+                          { id: 'bank', label: 'Ajustar valor da fatura', icon: 'Edit', onClick: () => setUi({ editBanco: true }) },
                         ] : []),
                         { id: 'edit',   label: 'Editar cartão', icon: 'Edit',  onClick: () => { setEditCartao(c); setBancoForm(bancoDe(c)); setEditCartaoColor(c.color || '#1A1A2E'); setPvEditFechamento(String(c.diaFechamento || '')); setPvEditDue(String(c.diaVencimento || c.due || '')); } },
                         { id: 'delete', label: 'Excluir cartão',icon: 'Trash', danger: true, onClick: () => setDeleteTarget({ type: 'cartao', id: c.id, name: c.name }) },
