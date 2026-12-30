@@ -676,7 +676,7 @@ function TxAdvFiltersModal({ open, onClose, filters, tipo, tipos, onApply, categ
 // ─── Componente principal ──────────────────────────────────────
 // Uma linha da lista. Fora de Transacoes e com React.memo: marcar um item não
 // redesenha os outros.
-const TxLinha = React.memo(function TxLinha({ t, cat, origem, marcada, onMarcar, onEditar }) {
+const TxLinha = React.memo(function TxLinha({ t, cat, origem, marcada, selecionando, comAno, onMarcar, onEditar }) {
   var c = cat || { label: t.cat, tint: 'var(--muted-2)', emoji: '🏷️' };
   var neg = t.val < 0;
   var pos = t.val > 0;
@@ -690,7 +690,8 @@ const TxLinha = React.memo(function TxLinha({ t, cat, origem, marcada, onMarcar,
          onClick={function(e) {
            if (e.target.closest('.fds-tx-v2-card-check')) return;
            if (e.target.closest('.fds-tx-v2-card-menu')) return;
-           onEditar(t);
+           // Com "Selecionar" ligado, tocar no lançamento marca em vez de abrir.
+           if (selecionando) onMarcar(t._id); else onEditar(t);
          }}>
       <label className="fds-tx-v2-card-check"
              onClick={function(e) { e.stopPropagation(); }}>
@@ -707,7 +708,7 @@ const TxLinha = React.memo(function TxLinha({ t, cat, origem, marcada, onMarcar,
 
       <div className="fds-tx-v2-card-main">
         <div className="fds-tx-v2-card-row1">
-          <span className="fds-tx-v2-card-desc">{t.desc}</span>
+          <button type="button" className="fds-tx-v2-card-desc">{t.desc}</button>
           <span className={amtClass}>
             {pos ? '+' : neg ? '−' : '↔'} R$&nbsp;
             {Math.abs(t.val).toLocaleString('pt-BR', { minimumFractionDigits: 2 })}
@@ -715,28 +716,8 @@ const TxLinha = React.memo(function TxLinha({ t, cat, origem, marcada, onMarcar,
         </div>
 
         <div className="fds-tx-v2-card-row2">
-          <span className="fds-tx-v2-card-meta">
-            <span className="fds-tx-v2-card-dot" style={{ background: c.tint || 'var(--muted-2)' }}/>
-            {c.label}
-          </span>
-
-          {origem && (
-            <span className="fds-tx-v2-card-meta">
-              {acharBanco(origem.bank, origem.name)
-                ? <BankLogo bank={origem.bank} name={origem.name} size={16} radius={4}/>
-                : origem.kind === 'cartao'
-                ? <Icon.Card size={11}/>
-                : <span className="fds-tx-v2-card-dot" style={{ background: origem.color }}/>}
-              {origem.name}
-            </span>
-          )}
-
-          <span className="fds-tx-v2-card-meta fds-tx-v2-card-date">{t.d}</span>
-
           {t.status === 'pago' && (
-            <span className="fds-tx-v2-badge status-pago">
-              <Icon.Check size={10}/> Pago
-            </span>
+            <span className="fds-tx-v2-card-pago" title="Pago" role="img" aria-label="Pago"><Icon.Check size={12}/></span>
           )}
           {t.status === 'pendente' && (
             <span className="fds-tx-v2-badge status-pendente">
@@ -748,6 +729,26 @@ const TxLinha = React.memo(function TxLinha({ t, cat, origem, marcada, onMarcar,
               <Icon.Calendar size={10}/> Agendado
             </span>
           )}
+          <span className="fds-tx-v2-card-meta">
+            <span className="fds-tx-v2-card-dot" style={{ background: c.tint || 'var(--muted-2)' }}/>
+            {c.label}
+          </span>
+
+          {origem && (
+            <span className="fds-tx-v2-card-meta fds-tx-v2-card-origem">
+              {acharBanco(origem.bank, origem.name)
+                ? <BankLogo bank={origem.bank} name={origem.name} size={16} radius={4}/>
+                : origem.kind === 'cartao'
+                ? <Icon.Card size={11}/>
+                : <span className="fds-tx-v2-card-dot" style={{ background: origem.color }}/>}
+              {origem.name}
+            </span>
+          )}
+
+          <span className="fds-tx-v2-card-meta fds-tx-v2-card-date">
+            {comAno && t.date ? t.date.slice(8, 10) + '/' + t.date.slice(5, 7) + '/' + t.date.slice(2, 4) : t.d}
+          </span>
+
           {t.recur && (
             <span className="fds-tx-v2-badge recur">
               <Icon.Refresh size={10}/> {t.recur}
@@ -777,9 +778,16 @@ function TxGrupo({ g, idx, aberto, limite, nMarcados, soMov, onAlternar, onMais,
   var soTemMov = g.nMov === g.txs.length;
   return (
     <section className="fds-tx-v2-grupo">
-      <h3 className="fds-tx-v2-grupo-h">
+      <h3 className={'fds-tx-v2-grupo-h' + (aberto ? ' preso' : '')}>
         <button type="button" className={'fds-tx-v2-group' + (aberto ? ' aberto' : '')}
-                aria-expanded={aberto} aria-controls={corpoId} onClick={onAlternar}>
+                aria-expanded={aberto} aria-controls={corpoId}
+                onClick={function(e) {
+                  // Fechar com o cabeçalho preso no topo: volta ao começo do grupo,
+                  // senão a tela pula para o meio de outro banco.
+                  var h = e.currentTarget.parentNode, sec = h.parentNode;
+                  if (aberto && h.getBoundingClientRect().top > sec.getBoundingClientRect().top + 1) sec.scrollIntoView({ block: 'start' });
+                  onAlternar();
+                }}>
           {g.cat ? <CategoryAvatar cat={g.cat} size={28}/>
             : g.fim ? <span className="fds-tx-v2-group-emoji" aria-hidden="true">{g.chave === 'mov' ? '🔁' : '❔'}</span>
             : <BankLogo bank={g.bank} name={g.nome} size={28} radius={7}/>}
@@ -841,6 +849,8 @@ function Transacoes({ variant, onAdd }) {
   const [filterType, setFilterType] = React.useState(inicial.filterType); // todas | receitas | despesas | pendentes
   const [search, setSearch] = React.useState('');
   const [marcados, setMarcados] = React.useState(new Set()); // Set<tx._id>; a tela usa selectedIds = marcados ∩ filtro
+  // 24-TX3: no celular as caixas só aparecem depois de "Selecionar".
+  const [selecionando, setSelecionando] = React.useState(false);
   const [advFilterOpen, setAdvFilterOpen] = React.useState(false);
   const [advFilters, setAdvFilters] = React.useState(inicial.advFilters);
   const [bulkCatPicker, setBulkCatPicker] = React.useState(false);
@@ -875,6 +885,22 @@ function Transacoes({ variant, onAdd }) {
       setToYM(r[1]);
     }
   }, [rangePreset, selectedMonth]);
+
+  // Altura da barra do topo, para o cabeçalho do grupo parar logo abaixo dela.
+  const [topoPreso, setTopoPreso] = React.useState(0);
+  React.useEffect(function() {
+    var mast = document.querySelector('.stu-mast');
+    if (!mast) return undefined;
+    function medir() {
+      var pos = getComputedStyle(mast).position;
+      setTopoPreso(pos === 'sticky' || pos === 'fixed' ? Math.floor(mast.getBoundingClientRect().height) : 0);
+    }
+    medir();
+    window.addEventListener('resize', medir);
+    var ro = window.ResizeObserver ? new ResizeObserver(medir) : null;
+    if (ro) ro.observe(mast);
+    return function() { window.removeEventListener('resize', medir); if (ro) ro.disconnect(); };
+  }, []);
 
   // Unico effect que persiste o snapshot page-local (TX-06). Escopo
   // deliberadamente restrito a visualizacao (sort/filtro/range) —
@@ -1271,6 +1297,7 @@ function Transacoes({ variant, onAdd }) {
 
   const clearSel = React.useCallback(function() {
     setMarcados(new Set());
+    setSelecionando(false);
     setBulkCatPicker(false);
   }, []);
 
@@ -1448,12 +1475,15 @@ function Transacoes({ variant, onAdd }) {
         .sort(function(a, b) { return a.localeCompare(b, 'pt-BR'); })
     : [];
 
+  const cruzaAnos = rangeMode && fromYM.slice(0, 4) !== toYM.slice(0, 4);
   function linhaTx(t) {
     return (
       <TxLinha key={'tx-' + t._id} t={t}
                cat={categories[t.cat]}
                origem={origemPorId[t.acct]}
                marcada={selectedIds.has(t._id)}
+               selecionando={selecionando}
+               comAno={cruzaAnos}
                onMarcar={toggleSelect}
                onEditar={abrirEdicao}/>
     );
@@ -1725,13 +1755,15 @@ function Transacoes({ variant, onAdd }) {
           </div>
         </section>
       ) : (
-        <section className="fds-card fds-tx-v2-list" data-od-id="tx-lista">
+        <section className={'fds-card fds-tx-v2-list' + (selecionando ? ' selecionando' : '') + (porConta ? ' por-conta' : '')}
+                 style={{ '--tx-topo': topoPreso + 'px' }} data-od-id="tx-lista">
           <div className="fds-tx-v2-list-head">
             <div className="fds-tx-v2-list-head-left">
               <input type="checkbox" className="fds-cbx"
                      aria-label="Selecionar todas"
                      checked={selectedIds.size === sorted.length && sorted.length > 0}
                      onChange={toggleSelectAll}/>
+              {selectedIds.size > 0 && <span className="fds-tx-todas" aria-hidden="true">Selecionar todas</span>}
               {selectedIds.size > 0 ? (
                 <span className="fds-tx-v2-bulk">
                   <span className="fds-tx-v2-bulk-count">
@@ -1770,8 +1802,14 @@ function Transacoes({ variant, onAdd }) {
                 </span>
               ) : (
                 <span className="fds-tx-v2-list-count">
-                  <strong>{sorted.length}</strong> lançamento{sorted.length === 1 ? '' : 's'} · {scopeLabel}
+                  <strong>{sorted.length}</strong> lançamento{sorted.length === 1 ? '' : 's'}{rangeMode ? ' · ' + rangeLabel : ''}
                 </span>
+              )}
+              {selectedIds.size === 0 && (
+                <button type="button" className="fds-tx-v2-clear-link fds-tx-selecionar"
+                        onClick={function() { if (selecionando) clearSel(); else { setSelecionando(true); if (porConta || sortBy === 'categoria') abrirTodos(true); } }}>
+                  {selecionando ? 'Cancelar' : 'Selecionar'}
+                </button>
               )}
             </div>
             <div className="fds-tx-v2-list-head-right">
