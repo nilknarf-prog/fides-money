@@ -488,7 +488,7 @@ function TxAdvFiltersModal({ open, onClose, filters, onApply, categories, accoun
 }
 
 // ─── Componente principal ──────────────────────────────────────
-function Transacoes({ variant, onAdd }) {
+function Transacoes({ variant, onAdd, onPeriodo }) {
   const { monthTransactions, rangeTransactions, spendByCategory, transactions, categories, selectedMonth, setSelectedMonth, monthLabel, addTransaction, addTransactions, updateTransaction, deleteTransaction, accountsPicker: accounts, cards, resumoMes, rendaBase } = useFides();
   // 24-A4: "Organizar", "Itens por página", escopo e importar/exportar
   // ficam recolhidos no botão ⋯ (abre e fecha; não é salvo).
@@ -610,6 +610,13 @@ function Transacoes({ variant, onAdd }) {
   }, [spendByCategory]);
 
   const baseList = rangeMode ? rangeList : monthTransactions;
+
+  // 24-TX0: o título da página (TransacoesStudio) acompanha o período ligado.
+  // Layout effect para não piscar "Nenhum lançamento" antes da lista.
+  const totalPeriodo = rangeList.length;
+  React.useLayoutEffect(function() {
+    if (onPeriodo) onPeriodo(rangeMode ? { label: rangeLabel, total: totalPeriodo } : null);
+  }, [onPeriodo, rangeMode, rangeLabel, totalPeriodo]);
   const flow = baseList.filter(function(t) { return !t.isTransfer; });
 
   // ─── Filtragem ─────────────────────────────────────────────
@@ -1061,6 +1068,37 @@ function Transacoes({ variant, onAdd }) {
   // Paginacao — total de paginas derivado de 'sorted' (todo o filtro), nao de 'pagedSorted'
   const totalPages = Math.max(1, Math.ceil(sorted.length / pageSize));
   const isGroupedSort = sortBy === 'categoria' || sortBy === 'conta';
+
+  const previewImport = importPreview && (
+    <ImportPreviewModal
+      preview={importPreview}
+      accounts={safeAccounts}
+      cards={safeCards}
+      onCancel={() => setImportPreview(null)}
+      onConfirm={handleImportConfirm}
+    />
+  );
+
+  // Mês sem lançamentos e sem período ligado (todos os hooks já rodaram acima).
+  if (!rangeMode && monthTransactions.length === 0) {
+    return (
+      <div className="fds-empty-state" data-od-id="tx-mes-vazio">
+        <div className="fds-empty-state-icon">📋</div>
+        <h2 className="fds-empty-state-title">Nenhuma transação em {lbl.long}</h2>
+        <p className="fds-empty-state-lede">
+          Registre uma receita ou despesa, ou traga o extrato do seu banco.
+        </p>
+        <button type="button" className="fds-empty-state-btn" onClick={onAdd}>
+          + Adicionar lançamento
+        </button>
+        <button type="button" className="fds-btn-ghost fds-tx-v2-vazio-importar"
+                onClick={function() { handleImport('csv'); }}>
+          <Icon.Import size={14}/> Importar extrato (CSV)
+        </button>
+        {previewImport}
+      </div>
+    );
+  }
 
   return (
     <div className="fds-page fds-tx-v2" data-od-id="transacoes">
@@ -1625,15 +1663,7 @@ function Transacoes({ variant, onAdd }) {
 
       {editingTx && <EditTxModal tx={editingTx} onClose={function() { setEditingTx(null); }}/>}
 
-      {importPreview && (
-        <ImportPreviewModal
-          preview={importPreview}
-          accounts={safeAccounts}
-          cards={safeCards}
-          onCancel={() => setImportPreview(null)}
-          onConfirm={handleImportConfirm}
-        />
-      )}
+      {previewImport}
     </div>
   );
 }

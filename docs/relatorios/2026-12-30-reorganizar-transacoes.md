@@ -1,0 +1,24 @@
+# Reorganizar a página de Transações (30/12/2026)
+
+**Pedido do dono:** por conta, a página mostra só 2 bancos e parece desorganizada; importar, exportar e período ficam escondidos no ⋯, sob o nome "Escopo"; os botões "dançam"; qual é o critério de ordem dos bancos?
+
+**Processo:** padrão de equipe (`docs/processo/PADRAO-EQUIPE.md`).
+
+| Papel | Contribuição | Nota |
+|---|---|---|
+| Ana, Produto | O que fica à vista × a um toque, ordem A a Z, mês vazio que escondia Importar e Período | 9,5 |
+| Bruno, Frontend/UX | Mediu a faixa que rola na vertical, desenhou a barra nova e o lançamento mais baixo | 9,4 |
+| Carla, Números | Agrupamento por id, total que fecha com o Resultado, seleção e exclusão em massa | 9,7 |
+| Orquestrador (Claude) | Reprodução com dados fictícios, plano, mockups e implementação | |
+| Manager | r1: 9,27, reprovado (7 correções). r2: 9,55, aprovado | |
+
+## Causas
+- **Só 2 bancos:** a lista era cortada em páginas antes de ser agrupada.
+- **Ordem:** alfabética de Z para A, efeito colateral da ordem "decrescente" usada para datas.
+- **Dança:** faixa com rolagem lateral também rolava 10px na vertical, por causa do ⓘ de 44px.
+
+## Decisões do dono (30/12, todas conforme a sugestão)
+D1 bancos de A a Z · D2 grupos começam fechados · D3 total do banco sem movimentações (que aparecem em linha própria ao abrir o banco) · D4 botão "Importar/Exportar" ao lado do título · D5 ✓ no lugar de "Pago" e caixas só ao tocar "Selecionar" · D6 "Mostrar mais" no lugar das páginas · D7 "Contas fixas" e "Cartão" em Filtros, "Maiores despesas" vira a ordem "Maior valor" · D8 "Gasto por categoria" segue o período.
+
+## Entrega
+Quatro partes, um PR cada, sem banco e sem `api/`: 24-TX0 mês vazio e dança · 24-TX1 bancos e totais · 24-TX2 botões no lugar · 24-TX3 lista mais curta.
