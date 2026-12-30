@@ -306,6 +306,112 @@ function parseOfxRows(text) {
   return { rows: rows, errors: errors };
 }
 
+// ─── Grupos por conta ou categoria (24-TX1) ─────────────────────
+// Funções puras. Agrupa TODO o filtro, por id, e só depois a tela decide
+// quantas linhas mostrar. Antes o corte em páginas vinha primeiro e a visão por
+// conta só mostrava os bancos dos primeiros lançamentos, com total parcial.
+var GRUPO_PASSO = 20;
+function txCent(v) { return Math.round((Number(v) || 0) * 100) || 0; }
+// Mais novo primeiro: data, criação, id (ordem sempre igual).
+function txMaisNovo(a, b) {
+  var ka = txSortKey(a), kb = txSortKey(b);
+  if (ka !== kb) return ka < kb ? 1 : -1;
+  var ca = String(a.createdAt || ''), cb = String(b.createdAt || '');
+  if (ca !== cb) return ca < cb ? 1 : -1;
+  var ia = String(a._id || ''), ib = String(b._id || '');
+  return ia < ib ? -1 : ia > ib ? 1 : 0;
+}
+function txSemCategoria(t, categories) {
+  return !t.isTransfer && (!t.cat || t.cat === 'outros' || !categories[t.cat]);
+}
+// Movimentações ficam fora de `resultado` (vão em movIn/movOut), então a soma
+// dos grupos é igual ao Resultado do topo. Valores em centavos.
+function agruparTx(lista, modo, accounts, cards, categories) {
+  var origem = {};
+  accounts.forEach(function(a) {
+    origem[a.id] = { chave: 'conta:' + a.id, nome: a.name || 'Conta', bank: a.bank, cartao: false,
+      etiqueta: a.purpose === 'reserva' ? 'Reserva' : a.purpose === 'investimento' ? 'Investimento' : '' };
+  });
+  cards.forEach(function(c) {
+    origem[c.id] = { chave: 'cartao:' + c.id, nome: c.name || 'Cartão', bank: c.bank, cartao: true, etiqueta: 'Cartão' };
+  });
+  var mapa = {}, grupos = [];
+  lista.forEach(function(t) {
+    var info;
+    if (modo === 'conta') {
+      info = origem[t.acct] || { chave: 'sem-conta', nome: 'Sem conta', fim: true };
+    } else if (t.isTransfer) {
+      info = { chave: 'mov', nome: 'Movimentações', fim: true };
+    } else if (txSemCategoria(t, categories)) {
+      info = { chave: 'cat:outros', nome: 'Sem categoria', cat: 'outros' };
+    } else {
+      info = { chave: 'cat:' + t.cat, nome: categories[t.cat].label || t.cat, cat: t.cat };
+    }
+    var g = mapa[info.chave];
+    if (!g) {
+      g = mapa[info.chave] = Object.assign({ txs: [], resultado: 0, movIn: 0, movOut: 0, nMov: 0 }, info);
+      grupos.push(g);
+    }
+    g.txs.push(t);
+    var c = txCent(t.val);
+    if (t.isTransfer) {
+      g.nMov++;
+      if (c > 0) g.movIn += c; else g.movOut -= c;
+    } else g.resultado += c;
+  });
+  grupos.forEach(function(g) { g.txs.sort(txMaisNovo); });
+  grupos.sort(function(a, b) {
+    if (!!a.fim !== !!b.fim) return a.fim ? 1 : -1;
+    // Categoria: maior gasto primeiro. Conta: A a Z, conta antes do cartão.
+    if (modo === 'categoria' && a.resultado !== b.resultado) return a.resultado - b.resultado;
+    return a.nome.localeCompare(b.nome, 'pt-BR', { sensitivity: 'base' })
+      || (a.cartao ? 1 : 0) - (b.cartao ? 1 : 0)
+      || (a.chave < b.chave ? -1 : a.chave > b.chave ? 1 : 0);
+  });
+  return grupos;
+}
+function fmtCentSinal(c) { return c === 0 ? fmtBRL(0) : window.FidesCalc.fmtSinal(c / 100); }
+
+// O que avisar e em que ordem apagar uma seleção. `recibos` = cardInvoices do
+// store. Regras do servidor (delete_transaction): transferência apaga as duas
+// pontas; pagamento de fatura desfaz a fatura e leva a linha "restante" junto;
+// a linha "restante" sozinha é recusada.
+function planejarExclusao(txs, recibos) {
+  var pagamento = {}, restante = {}, quitada = {};
+  Object.keys(recibos || {}).forEach(function(k) {
+    var inv = recibos[k] || {};
+    if (inv.payment_tx_id) pagamento[inv.payment_tx_id] = inv;
+    if (inv.gap_tx_id) restante[inv.gap_tx_id] = inv;
+    (inv.settled_tx_ids || []).forEach(function(id) { quitada[id] = inv; });
+  });
+  var marcados = {};
+  txs.forEach(function(t) { marcados[t._id] = true; });
+  var plano = { passos: [], nPagamento: 0, nQuitada: 0, nTransfer: 0, nBloqueada: 0 };
+  var porTransf = {};
+  txs.forEach(function(t) {
+    var id = t._id;
+    if (pagamento[id]) {
+      var passoPg = { id: id, itens: 1, pagamento: true };
+      if (pagamento[id].gap_tx_id && marcados[pagamento[id].gap_tx_id]) passoPg.itens++;
+      plano.nPagamento++;
+      plano.passos.push(passoPg);
+    } else if (restante[id]) {
+      if (!marcados[restante[id].payment_tx_id]) plano.nBloqueada++;
+    } else if (t.transferGroup) {
+      if (porTransf[t.transferGroup]) { porTransf[t.transferGroup].itens++; return; }
+      plano.nTransfer++;
+      plano.passos.push(porTransf[t.transferGroup] = { id: id, itens: 1 });
+    } else {
+      if (quitada[id] && !marcados[quitada[id].payment_tx_id]) plano.nQuitada++;
+      plano.passos.push({ id: id, itens: 1 });
+    }
+  });
+  // Pagamentos primeiro: desfazer a fatura libera as compras dela.
+  plano.passos.sort(function(a, b) { return (b.pagamento ? 1 : 0) - (a.pagamento ? 1 : 0); });
+  plano.itens = plano.passos.reduce(function(n, p) { return n + p.itens; }, 0);
+  return plano;
+}
+
 // ─── Persistencia page-local (TX-06) ────────────────────────────
 // fides:tx.state guarda so preferencias de visualizacao de Transacoes
 // (sort/filtro/pageSize/range) — NUNCA o selectedMonth global, que e'
@@ -488,8 +594,157 @@ function TxAdvFiltersModal({ open, onClose, filters, onApply, categories, accoun
 }
 
 // ─── Componente principal ──────────────────────────────────────
+// Uma linha da lista. Fora de Transacoes e com React.memo: marcar um item não
+// redesenha os outros.
+const TxLinha = React.memo(function TxLinha({ t, cat, origem, marcada, onMarcar, onEditar }) {
+  var c = cat || { label: t.cat, tint: 'var(--muted-2)', emoji: '🏷️' };
+  var neg = t.val < 0;
+  var pos = t.val > 0;
+  var isTransfer = !!t.isTransfer;
+  var amtClass = 'fds-tx-v2-card-amt' + (neg ? ' neg' : pos ? ' pos' : '');
+  return (
+    <div className={'fds-tx-v2-card'
+                    + (marcada ? ' selected' : '')
+                    + (isTransfer ? ' transfer' : '')
+                    + (t._new ? ' is-new' : '')}
+         onClick={function(e) {
+           if (e.target.closest('.fds-tx-v2-card-check')) return;
+           if (e.target.closest('.fds-tx-v2-card-menu')) return;
+           onEditar(t);
+         }}>
+      <label className="fds-tx-v2-card-check"
+             onClick={function(e) { e.stopPropagation(); }}>
+        <input type="checkbox" className="fds-cbx"
+               checked={marcada}
+               onChange={function() { onMarcar(t._id); }}
+               aria-label={'Selecionar ' + (t.desc || 'transação')}/>
+      </label>
+
+      <div className="fds-tx-v2-card-avatar"
+           style={{ background: 'color-mix(in oklab, ' + (c.tint || 'var(--muted-2)') + ' 18%, transparent)' }}>
+        <CategoryAvatar cat={t.cat} size={28}/>
+      </div>
+
+      <div className="fds-tx-v2-card-main">
+        <div className="fds-tx-v2-card-row1">
+          <span className="fds-tx-v2-card-desc">{t.desc}</span>
+          <span className={amtClass}>
+            {pos ? '+' : neg ? '−' : '↔'} R$&nbsp;
+            {Math.abs(t.val).toLocaleString('pt-BR', { minimumFractionDigits: 2 })}
+          </span>
+        </div>
+
+        <div className="fds-tx-v2-card-row2">
+          <span className="fds-tx-v2-card-meta">
+            <span className="fds-tx-v2-card-dot" style={{ background: c.tint || 'var(--muted-2)' }}/>
+            {c.label}
+          </span>
+
+          {origem && (
+            <span className="fds-tx-v2-card-meta">
+              {acharBanco(origem.bank, origem.name)
+                ? <BankLogo bank={origem.bank} name={origem.name} size={16} radius={4}/>
+                : origem.kind === 'cartao'
+                ? <Icon.Card size={11}/>
+                : <span className="fds-tx-v2-card-dot" style={{ background: origem.color }}/>}
+              {origem.name}
+            </span>
+          )}
+
+          <span className="fds-tx-v2-card-meta fds-tx-v2-card-date">{t.d}</span>
+
+          {t.status === 'pago' && (
+            <span className="fds-tx-v2-badge status-pago">
+              <Icon.Check size={10}/> Pago
+            </span>
+          )}
+          {t.status === 'pendente' && (
+            <span className="fds-tx-v2-badge status-pendente">
+              <Icon.Clock size={10}/> Pendente
+            </span>
+          )}
+          {t.status === 'agendado' && (
+            <span className="fds-tx-v2-badge status-agendado">
+              <Icon.Calendar size={10}/> Agendado
+            </span>
+          )}
+          {t.recur && (
+            <span className="fds-tx-v2-badge recur">
+              <Icon.Refresh size={10}/> {t.recur}
+            </span>
+          )}
+          {t.sub && <span className="fds-tx-v2-badge sub">{t.sub}</span>}
+        </div>
+      </div>
+
+      <button type="button" className="fds-tx-v2-card-menu"
+              aria-label="Editar transação"
+              onClick={function(e) {
+                e.stopPropagation();
+                onEditar(t);
+              }}>
+        <Icon.Dots size={15}/>
+      </button>
+    </div>
+  );
+});
+
+// Grupo de um banco, cartão ou categoria: cabeçalho com o total do grupo
+// inteiro e, aberto, as linhas aos poucos.
+function TxGrupo({ g, idx, aberto, limite, nMarcados, soMov, onAlternar, onMais, linha }) {
+  var corpoId = 'tx-grupo-' + idx;
+  var faltam = g.txs.length - limite;
+  var soTemMov = g.nMov === g.txs.length;
+  return (
+    <section className="fds-tx-v2-grupo">
+      <h3 className="fds-tx-v2-grupo-h">
+        <button type="button" className={'fds-tx-v2-group' + (aberto ? ' aberto' : '')}
+                aria-expanded={aberto} aria-controls={corpoId} onClick={onAlternar}>
+          {g.cat ? <CategoryAvatar cat={g.cat} size={28}/>
+            : g.fim ? <span className="fds-tx-v2-group-emoji" aria-hidden="true">{g.chave === 'mov' ? '🔁' : '❔'}</span>
+            : <BankLogo bank={g.bank} name={g.nome} size={28} radius={7}/>}
+          <span className="fds-tx-v2-group-left">
+            <span className="fds-tx-v2-group-name">
+              {g.nome}{g.etiqueta && g.nome.toLowerCase().indexOf(g.etiqueta.toLowerCase()) < 0 && <span className="fds-tx-v2-group-tag">{g.etiqueta}</span>}
+            </span>
+            <span className="fds-tx-v2-group-count">
+              {g.txs.length} lançamento{g.txs.length === 1 ? '' : 's'}
+              {nMarcados > 0 && <strong> · {nMarcados} marcado{nMarcados === 1 ? '' : 's'}</strong>}
+            </span>
+          </span>
+          {soMov ? (
+            <span className="fds-tx-v2-group-mov">
+              <span>entrou {fmtBRL(g.movIn / 100)}</span><span>saiu {fmtBRL(g.movOut / 100)}</span>
+            </span>
+          ) : soTemMov ? (
+            <span className="fds-tx-v2-group-count">{g.chave === 'mov' ? 'fora da soma' : 'só movimentações'}</span>
+          ) : (
+            <span className="fds-tx-v2-group-total" style={{ color: g.resultado >= 0 ? 'var(--ok)' : 'var(--bad)' }}>
+              {fmtCentSinal(g.resultado)}
+            </span>
+          )}
+          <span className="fds-tx-v2-group-seta" aria-hidden="true"><Icon.Down size={14}/></span>
+        </button>
+      </h3>
+      <div id={corpoId} hidden={!aberto}>
+        {aberto && g.nMov > 0 && !soMov && (
+          <div className="fds-tx-v2-group-nota">
+            Movimentações: entrou {fmtBRL(g.movIn / 100)} · saiu {fmtBRL(g.movOut / 100)} (fora da soma)
+          </div>
+        )}
+        {aberto && g.txs.slice(0, limite).map(linha)}
+        {aberto && faltam > 0 && (
+          <button type="button" className="fds-tx-v2-mais" onClick={onMais}>
+            Mostrar mais {Math.min(GRUPO_PASSO, faltam)} ({faltam === 1 ? 'falta 1' : 'faltam ' + faltam})
+          </button>
+        )}
+      </div>
+    </section>
+  );
+}
+
 function Transacoes({ variant, onAdd, onPeriodo }) {
-  const { monthTransactions, rangeTransactions, spendByCategory, transactions, categories, selectedMonth, setSelectedMonth, monthLabel, addTransaction, addTransactions, updateTransaction, deleteTransaction, accountsPicker: accounts, cards, resumoMes, rendaBase } = useFides();
+  const { monthTransactions, rangeTransactions, spendByCategory, transactions, categories, selectedMonth, setSelectedMonth, monthLabel, addTransaction, addTransactions, updateTransaction, deleteTransactions, cardInvoices, accountsPicker: accounts, cards, resumoMes, rendaBase } = useFides();
   // 24-A4: "Organizar", "Itens por página", escopo e importar/exportar
   // ficam recolhidos no botão ⋯ (abre e fecha; não é salvo).
   const [opcoesAbertas, setOpcoesAbertas] = React.useState(false);
@@ -498,17 +753,13 @@ function Transacoes({ variant, onAdd, onPeriodo }) {
   // fallback ao default anterior. NUNCA hidrata/restaura selectedMonth (global).
   const [sortBy, setSortBy] = React.useState(function() { var s = readTxState(); return s.sortBy || 'data'; });         // data | categoria | conta | valor
   const [sortOrder, setSortOrder] = React.useState(function() { var s = readTxState(); return s.sortOrder || 'desc'; });    // desc | asc
-  const [collapsedGroups, setCollapsedGroups] = React.useState(new Set());
-  const toggleGroup = React.useCallback(function(name) {
-    setCollapsedGroups(function(prev) {
-      var next = new Set(prev);
-      if (next.has(name)) { next.delete(name); } else { next.add(name); }
-      return next;
-    });
-  }, []);
+  // 24-TX1: grupos começam fechados. `abertos` guarda só o que a pessoa abriu
+  // ou fechou à mão (chave -> bool); `limites`, quantas linhas cada um mostra.
+  const [abertos, setAbertos] = React.useState({});
+  const [limites, setLimites] = React.useState({});
   const [filterType, setFilterType] = React.useState(function() { var s = readTxState(); return s.filterType || 'todas'; }); // todas | receitas | despesas | pendentes
   const [search, setSearch] = React.useState('');
-  const [selectedIds, setSelectedIds] = React.useState(new Set()); // Set<tx._id>
+  const [marcados, setMarcados] = React.useState(new Set()); // Set<tx._id>; a tela usa selectedIds = marcados ∩ filtro
   const [advFilterOpen, setAdvFilterOpen] = React.useState(false);
   const [advFilters, setAdvFilters] = React.useState(function() {
     var s = readTxState();
@@ -680,75 +931,68 @@ function Transacoes({ variant, onAdd, onPeriodo }) {
     if (sortBy === 'data') {
       copy.sort(function(a, b) {
         var ka = txSortKey(a), kb = txSortKey(b);
-        var diff = ka < kb ? -1 : ka > kb ? 1 : 0;
-        if (diff === 0) {
-          var ca = a.createdAt || '';
-          var cb = b.createdAt || '';
-          return ca.localeCompare(cb) * dir;
-        }
-        return diff * dir;
-      });
-    } else if (sortBy === 'categoria') {
-      copy.sort(function(a, b) {
-        var la = (categories[a.cat] && categories[a.cat].label) || a.cat || '';
-        var lb = (categories[b.cat] && categories[b.cat].label) || b.cat || '';
-        return la.localeCompare(lb, 'pt-BR') * dir;
-      });
-    } else if (sortBy === 'conta') {
-      copy.sort(function(a, b) {
-        var na = acctNameOf(a.acct, safeAccounts, safeCards);
-        var nb = acctNameOf(b.acct, safeAccounts, safeCards);
-        var sa = na ? na.name : 'zzz';
-        var sb = nb ? nb.name : 'zzz';
-        return sa.localeCompare(sb, 'pt-BR') * dir;
+        if (ka !== kb) return (ka < kb ? -1 : 1) * dir;
+        return -txMaisNovo(a, b) * dir;
       });
     } else if (sortBy === 'valor') {
       copy.sort(function(a, b) {
-        return (Math.abs(a.val) - Math.abs(b.val)) * dir;
+        return (Math.abs(a.val) - Math.abs(b.val)) * dir || txMaisNovo(a, b);
       });
+    } else {
+      // Conta e categoria: a ordem dos grupos vem de agruparTx.
+      copy.sort(txMaisNovo);
     }
 
     return copy;
-  }, [filtered, sortBy, sortOrder, categories, safeAccounts, safeCards]);
+  }, [filtered, sortBy, sortOrder]);
 
-  // ─── Paginacao (sobre 'sorted', antes do agrupamento) ──────
-  React.useEffect(function() { setPage(0); }, [filtered, sortBy, sortOrder, pageSize]);
+  // ─── Grupos (sobre todo o filtro) ─────────────────────────
+  // Sem contas nem cartões carregados, "por conta" vira lista simples.
+  const porConta = sortBy === 'conta' && (safeAccounts.length > 0 || safeCards.length > 0);
+  const isGroupedSort = sortBy === 'categoria' || porConta;
+  const grupos = React.useMemo(function() {
+    return isGroupedSort ? agruparTx(sorted, sortBy, accounts || [], cards || [], categories) : null;
+  }, [isGroupedSort, sorted, sortBy, accounts, cards, categories]);
 
-  const pagedSorted = React.useMemo(function() {
-    return sorted.slice(page * pageSize, (page + 1) * pageSize);
-  }, [sorted, page, pageSize]);
+  // Volta ao começo quando muda o que a pessoa escolheu ver, e não quando os
+  // dados mudam: salvar uma edição não pode fechar grupos nem trocar de página.
+  const recorte = rangeMode ? fromYM + '|' + toYM : selectedMonth;
+  React.useEffect(function() {
+    setPage(0);
+    setLimites({});
+  }, [recorte, filterType, search, advFilters, sortBy, sortOrder, pageSize]);
+  React.useEffect(function() { setAbertos({}); }, [recorte, search, advFilters, sortBy]);
 
-  // ─── Agrupamento por categoria ou conta (sobre a pagina atual) ─
-  const grouped = React.useMemo(function() {
-    if (sortBy === 'data' || sortBy === 'valor') {
-      return pagedSorted.map(function(t) { return { type: 'tx', data: t }; });
-    }
+  // Busca, filtro de conta/categoria ou um grupo só: já vem aberto.
+  const abrirSozinho = !!search || advFilters.categoriasSelected.length > 0
+    || advFilters.contasSelected.length > 0 || (!!grupos && grupos.length === 1);
+  function grupoAberto(g) { return abertos[g.chave] != null ? abertos[g.chave] : abrirSozinho; }
+  function abrirTodos(sim) {
+    var next = {};
+    (grupos || []).forEach(function(g) { next[g.chave] = sim; });
+    setAbertos(next);
+  }
 
-    var groups = {};
-    var order = [];
-    pagedSorted.forEach(function(t) {
-      var key;
-      if (sortBy === 'categoria') {
-        key = (categories[t.cat] && categories[t.cat].label) || t.cat || 'Outros';
-      } else if (sortBy === 'conta') {
-        var info = acctNameOf(t.acct, safeAccounts, safeCards);
-        key = info ? info.name : 'Outros';
-      } else {
-        key = 'Outros';
-      }
-      if (!groups[key]) { groups[key] = []; order.push(key); }
-      groups[key].push(t);
+  // ─── Paginacao (só na lista sem grupos) ────────────────────
+  const totalPages = isGroupedSort ? 1 : Math.max(1, Math.ceil(sorted.length / pageSize));
+  const pageAtual = Math.min(page, totalPages - 1);
+  const pagedSorted = isGroupedSort ? [] : sorted.slice(pageAtual * pageSize, (pageAtual + 1) * pageSize);
+
+  // Conta/cartão e logo por id, para as linhas não procurarem a cada desenho.
+  const origemPorId = React.useMemo(function() {
+    var m = {};
+    (accounts || []).concat(cards || []).forEach(function(x) {
+      if (!m[x.id]) m[x.id] = acctNameOf(x.id, accounts || [], cards || []);
     });
+    return m;
+  }, [accounts, cards]);
+  const abrirEdicao = React.useCallback(function(t) { setEditingTx(Object.assign({}, t)); }, []);
 
-    var result = [];
-    order.forEach(function(key) {
-      result.push({ type: 'header', groupName: key, txs: groups[key] });
-      groups[key].forEach(function(t) {
-        result.push({ type: 'tx', data: t });
-      });
-    });
-    return result;
-  }, [pagedSorted, sortBy, categories, safeAccounts, safeCards]);
+  // Seleção que vale: o que está marcado E aparece no filtro de agora.
+  const selectedIds = React.useMemo(function() {
+    if (marcados.size === 0) return marcados;
+    return new Set(sorted.filter(function(t) { return marcados.has(t._id); }).map(function(t) { return t._id; }));
+  }, [marcados, sorted]);
 
   // ── Exportar extrato (CSV ou OFX) ────────────────────────────
   const handleExport = React.useCallback((fmt = 'csv') => {
@@ -897,8 +1141,18 @@ function Transacoes({ variant, onAdd, onPeriodo }) {
                            .reduce(function(s, t) { return s + t.val; }, 0),
       despesas: -nonTransfer.filter(function(t) { return t.val < 0; })
                             .reduce(function(s, t) { return s + t.val; }, 0),
-      saldo: nonTransfer.reduce(function(s, t) { return s + t.val; }, 0),
+      saldo: nonTransfer.reduce(function(s, t) { return s + txCent(t.val); }, 0) / 100,
     };
+  }, [filtered]);
+  // Lista só com movimentações: "0,00" não diz nada; mostra entrou e saiu.
+  const movs = React.useMemo(function() {
+    var r = { so: filtered.length > 0, entrou: 0, saiu: 0 };
+    filtered.forEach(function(t) {
+      if (!t.isTransfer) { r.so = false; return; }
+      var c = txCent(t.val);
+      if (c > 0) r.entrou += c; else r.saiu -= c;
+    });
+    return r;
   }, [filtered]);
 
   // ─── Contagens dos chips (sobre baseList, exclui transferencia) ─
@@ -946,22 +1200,20 @@ function Transacoes({ variant, onAdd, onPeriodo }) {
 
   // ─── Selecao por tx._id (estavel a reordenacao) ───────────
   const toggleSelect = React.useCallback(function(txId) {
-    setSelectedIds(function(prev) {
+    setMarcados(function(prev) {
       var s = new Set(prev);
       if (s.has(txId)) s.delete(txId); else s.add(txId);
       return s;
     });
   }, []);
 
-  const toggleSelectAll = React.useCallback(function() {
-    setSelectedIds(function(prev) {
-      if (prev.size === sorted.length && sorted.length > 0) return new Set();
-      return new Set(sorted.map(function(t) { return t._id; }));
-    });
-  }, [sorted]);
+  function toggleSelectAll() {
+    setMarcados(selectedIds.size === sorted.length ? new Set()
+      : new Set(sorted.map(function(t) { return t._id; })));
+  }
 
   const clearSel = React.useCallback(function() {
-    setSelectedIds(new Set());
+    setMarcados(new Set());
     setBulkCatPicker(false);
   }, []);
 
@@ -1000,16 +1252,46 @@ function Transacoes({ variant, onAdd, onPeriodo }) {
     var txs = selTxs();
     var n = txs.length;
     if (n === 0) return;
+    var plano = planejarExclusao(txs, cardInvoices);
+    var pl = function(k, um, varios) { return k === 1 ? um : k + ' ' + varios; };
+    var msgRestante = 'A linha "Restante" de uma fatura paga não sai sozinha. Para tirar, desfaça o pagamento da fatura.';
+    if (plano.passos.length === 0) {
+      window.FidesUI.toast.error(msgRestante);
+      return;
+    }
+    // O que está marcado mas não aparece na tela agora.
+    var naTela = {};
+    if (grupos) {
+      grupos.forEach(function(g) {
+        if (grupoAberto(g)) g.txs.slice(0, limites[g.chave] || GRUPO_PASSO).forEach(function(t) { naTela[t._id] = true; });
+      });
+    } else pagedSorted.forEach(function(t) { naTela[t._id] = true; });
+    var fora = txs.filter(function(t) { return !naTela[t._id]; }).length;
+    var avisos = [];
+    if (fora > 0) avisos.push(pl(fora, '1 selecionada não está aparecendo na tela agora', 'selecionadas não estão aparecendo na tela agora')
+      + (grupos ? ' (grupo fechado ou mais abaixo).' : ' (outra página).'));
+    if (plano.nTransfer > 0) avisos.push('Transferência entre contas: apaga a saída e a entrada, nas duas contas.');
+    if (plano.nPagamento > 0) avisos.push('Pagamento de fatura: desfaz o pagamento e a fatura volta a ficar em aberto.');
+    if (plano.nQuitada > 0) avisos.push('Compra de fatura já paga: o valor dela volta para o "Restante" da fatura.');
+    if (plano.nBloqueada > 0) avisos.push(msgRestante);
+    avisos.push('Esta ação não pode ser desfeita.');
     var ok = await confirmAction({
-      title: n > 1 ? ('Excluir ' + n + ' transações?') : 'Excluir transação?',
-      message: 'Esta ação não pode ser desfeita.',
+      title: plano.itens > 1 ? ('Excluir ' + plano.itens + ' transações?') : 'Excluir transação?',
+      message: avisos.map(function(a, i) { return <p key={i} className="fds-tx-v2-confirma-p">{a}</p>; }),
       destructive: true,
       confirmLabel: 'Excluir'
     });
     if (!ok) return;
-    txs.forEach(function(t) { deleteTransaction(t._id); });
     clearSel();
-    window.FidesUI.toast.success(n > 1 ? (n + ' transações excluídas') : '1 transação excluída');
+    var res = await deleteTransactions(plano.passos.map(function(p) { return p.id; }));
+    var feitas = plano.passos.reduce(function(k, p) { return k + (res.ok.indexOf(p.id) >= 0 ? p.itens : 0); }, 0);
+    if (feitas === plano.itens) {
+      window.FidesUI.toast.success(feitas > 1 ? (feitas + ' transações excluídas') : '1 transação excluída');
+    } else if (feitas > 0) {
+      window.FidesUI.toast.warn(feitas + ' de ' + plano.itens + ' excluídas. As outras continuam na lista.');
+    } else {
+      window.FidesUI.toast.error('Não foi possível excluir. Nada foi apagado.');
+    }
   };
 
   const bulkCategorize = function(catKey) {
@@ -1027,7 +1309,9 @@ function Transacoes({ variant, onAdd, onPeriodo }) {
   });
 
   function handleSortClick(by) {
-    if (sortBy === by) {
+    if (by === 'conta' || by === 'categoria') {
+      setSortBy(by); // ordem fixa: A a Z ou maior gasto primeiro
+    } else if (sortBy === by) {
       setSortOrder(function(o) { return o === 'desc' ? 'asc' : 'desc'; });
     } else {
       setSortBy(by);
@@ -1065,9 +1349,25 @@ function Transacoes({ variant, onAdd, onPeriodo }) {
   // Sort labels para a UI
   const SORT_LABELS = { data: 'Data', categoria: 'Categoria', conta: 'Conta', valor: 'Valor' };
 
-  // Paginacao — total de paginas derivado de 'sorted' (todo o filtro), nao de 'pagedSorted'
-  const totalPages = Math.max(1, Math.ceil(sorted.length / pageSize));
-  const isGroupedSort = sortBy === 'categoria' || sortBy === 'conta';
+  // "Sem lançamentos em dezembro: X, Y": responde "cadê meu outro banco?".
+  const semLancamentos = (porConta && !temFiltro)
+    ? safeAccounts.filter(function(a) { return !grupos.some(function(g) { return g.chave === 'conta:' + a.id; }); })
+        .map(function(a) { return a.name; })
+        .concat(safeCards.filter(function(c) { return !grupos.some(function(g) { return g.chave === 'cartao:' + c.id; }); })
+          .map(function(c) { return c.name + ' (cartão)'; }))
+        .sort(function(a, b) { return a.localeCompare(b, 'pt-BR'); })
+    : [];
+
+  function linhaTx(t) {
+    return (
+      <TxLinha key={'tx-' + t._id} t={t}
+               cat={categories[t.cat]}
+               origem={origemPorId[t.acct]}
+               marcada={selectedIds.has(t._id)}
+               onMarcar={toggleSelect}
+               onEditar={abrirEdicao}/>
+    );
+  }
 
   const previewImport = importPreview && (
     <ImportPreviewModal
@@ -1167,11 +1467,6 @@ function Transacoes({ variant, onAdd, onPeriodo }) {
               </button>
             );
           })}
-          {chipCounts.movimentacoes > 0 && (
-            <Dica titulo="Movimentações">
-              Dinheiro que mudou de lugar entre suas contas, inclusive pagamento de fatura. Não conta como receita nem despesa.
-            </Dica>
-          )}
           {safeCards.length > 0 && (
             <button type="button"
                     className={'fds-chip' + (allCardsActive ? ' on' : '')}
@@ -1213,7 +1508,16 @@ function Transacoes({ variant, onAdd, onPeriodo }) {
             </button>
           )}
         </div>
-        {composicaoTxt && <div className="fds-tx-v2-composicao">{composicaoTxt}</div>}
+        {composicaoTxt && (
+          <div className="fds-tx-v2-composicao">
+            {composicaoTxt}
+            {chipCounts.movimentacoes > 0 && (
+              <Dica titulo="Movimentações">
+                Dinheiro que mudou de lugar entre suas contas, inclusive pagamento de fatura. Não conta como receita nem despesa.
+              </Dica>
+            )}
+          </div>
+        )}
 
         <div className="fds-tx-v2-search">
           <Icon.Search size={14} style={{ opacity: 0.5 }}/>
@@ -1246,11 +1550,11 @@ function Transacoes({ variant, onAdd, onPeriodo }) {
         </div>
       </section>
 
-      {/* ─── Escopo: mes unico vs periodo (TX-03/TX-04) ─── */}
+      {/* ─── Meses: mes unico vs periodo (TX-03/TX-04) ─── */}
       <section className="fds-card fds-tx-v2-range" data-od-id="tx-range">
         <div className="fds-tx-v2-range-toggle">
-          <span className="fds-tx-v2-sort-label">Escopo</span>
-          <div className="fds-tx-v2-range-toggle-pills" role="group" aria-label="Escopo de mês">
+          <span className="fds-tx-v2-sort-label">Mostrar lançamentos de</span>
+          <div className="fds-tx-v2-range-toggle-pills" role="group" aria-label="Mostrar lançamentos de">
             <button type="button"
                     className={'fds-tx-v2-sort-pill' + (!rangeMode ? ' on' : '')}
                     aria-pressed={!rangeMode}
@@ -1330,7 +1634,7 @@ function Transacoes({ variant, onAdd, onPeriodo }) {
                       aria-pressed={on}
                       onClick={function() { handleSortClick(by); }}>
                 {SORT_LABELS[by]}
-                {on && (
+                {on && (by === 'data' || by === 'valor') && (
                   <span className="fds-tx-v2-sort-arrow" aria-hidden="true">
                     {sortOrder === 'desc' ? '↓' : '↑'}
                   </span>
@@ -1340,6 +1644,7 @@ function Transacoes({ variant, onAdd, onPeriodo }) {
           })}
         </div>
 
+        {!isGroupedSort && (<>
         <span className="fds-tx-v2-sort-label fds-tx-v2-pagesize-label">Itens por página</span>
         <div className="fds-tx-v2-pagesize" role="group" aria-label="Itens por página">
           {[20, 50, 100].map(function(n) {
@@ -1354,6 +1659,7 @@ function Transacoes({ variant, onAdd, onPeriodo }) {
             );
           })}
         </div>
+        </>)}
       </section>
 
       </>)}
@@ -1398,9 +1704,9 @@ function Transacoes({ variant, onAdd, onPeriodo }) {
                     <Dica titulo="Soma da seleção">
                       Soma das linhas que você marcou: receitas menos despesas. Movimentações entre contas ficam de fora.
                     </Dica>
-                    {totalPages > 1 && (
+                    {(totalPages > 1 || isGroupedSort) && (
                       <span className="fds-tx-v2-bulk-scope">
-                        {' '}— "selecionar todas" cobre o filtro inteiro ({sorted.length}), não só a página
+                        {' '}— "selecionar todas" cobre o filtro inteiro ({sorted.length}), não só o que está na tela
                       </span>
                     )}
                   </span>
@@ -1425,14 +1731,16 @@ function Transacoes({ variant, onAdd, onPeriodo }) {
                 </span>
               ) : (
                 <span className="fds-tx-v2-list-count">
-                  <strong>{pagedSorted.length}</strong> de {sorted.length} nesta página · {scopeLabel}
+                  {isGroupedSort
+                    ? <><strong>{sorted.length}</strong> lançamento{sorted.length === 1 ? '' : 's'}</>
+                    : <><strong>{pagedSorted.length}</strong> de {sorted.length} nesta página</>} · {scopeLabel}
                 </span>
               )}
             </div>
             <div className="fds-tx-v2-list-head-right">
               <span className="fds-tx-v2-res-row">
                 <span className="fds-tx-v2-res-lbl">
-                  {temFiltro ? 'Soma do filtro:' : (rangeMode ? 'Resultado do período:' : `Resultado dos lançamentos de ${window.FidesCalc.nomeMesLongo(selectedMonth)}:`)}
+                  {movs.so ? 'Movimentações:' : temFiltro ? 'Soma do filtro:' : (rangeMode ? 'Resultado do período:' : `Resultado dos lançamentos de ${window.FidesCalc.nomeMesLongo(selectedMonth)}:`)}
                   <Dica titulo={temFiltro ? 'Soma do filtro' : 'Resultado'}>
                     {temFiltro
                       ? 'Soma dos lançamentos que aparecem na lista com o filtro ou a busca de agora. Movimentações entre contas ficam de fora.'
@@ -1441,9 +1749,15 @@ function Transacoes({ variant, onAdd, onPeriodo }) {
                           : 'Receitas menos despesas que já estão na lista, pagas ou em aberto. Movimentações entre contas (inclusive pagamento de fatura) ficam de fora.')}
                   </Dica>
                 </span>
-                <strong className="fds-tx-v2-res-val" style={{ color: totals.saldo >= 0 ? 'var(--ok)' : 'var(--bad)' }}>
-                  {window.FidesCalc.fmtSinal(totals.saldo)}
-                </strong>
+                {movs.so ? (
+                  <strong className="fds-tx-v2-res-val">
+                    entrou {fmtBRL(movs.entrou / 100)} · saiu {fmtBRL(movs.saiu / 100)}
+                  </strong>
+                ) : (
+                  <strong className="fds-tx-v2-res-val" style={{ color: totals.saldo >= 0 ? 'var(--ok)' : 'var(--bad)' }}>
+                    {window.FidesCalc.fmtSinal(totals.saldo)}
+                  </strong>
+                )}
               </span>
               {mostraPrevisto && (
                 <span className="fds-tx-v2-res-row is-prev">
@@ -1456,9 +1770,22 @@ function Transacoes({ variant, onAdd, onPeriodo }) {
             </div>
           </div>
 
-          {isGroupedSort && totalPages > 1 && (
-            <div className="fds-tx-v2-scope-note">
-              Totais de grupo refletem só a página atual ({page + 1} de {totalPages}).
+          {isGroupedSort && (
+            <div className="fds-tx-v2-grupos-bar">
+              <span className="fds-tx-v2-grupos-txt">
+                {porConta
+                  ? grupos.length + (grupos.length === 1 ? ' banco ou cartão' : ' bancos e cartões') + ' · de A a Z'
+                  : grupos.length + (grupos.length === 1 ? ' categoria' : ' categorias') + ' · maior gasto primeiro'}
+                <Dica titulo={porConta ? 'Total de cada banco' : 'Total de cada categoria'}>
+                  {porConta
+                    ? 'Receitas menos despesas de cada conta ou cartão, só do que está na lista agora. Não é o saldo da conta nem o valor da fatura. Movimentações entre contas ficam fora da soma e aparecem ao abrir o banco.'
+                    : 'Receitas menos despesas de cada categoria, só do que está na lista agora, com estornos já descontados. Movimentações entre contas ficam num grupo próprio, fora da soma.'}
+                </Dica>
+              </span>
+              <button type="button" className="fds-tx-v2-clear-link"
+                      onClick={function() { abrirTodos(!grupos.some(grupoAberto)); }}>
+                {grupos.some(grupoAberto) ? 'Fechar todos' : 'Abrir todos'}
+              </button>
             </div>
           )}
 
@@ -1488,137 +1815,32 @@ function Transacoes({ variant, onAdd, onPeriodo }) {
           )}
 
           <div className="fds-tx-v2-cards">
-            {(function() {
-              var _curGroup = null;
-              return grouped.map(function(item, idx) {
-                if (item.type === 'header') {
-                  _curGroup = item.groupName;
-                  var groupTotal = item.txs.reduce(function(s, t) { return s + t.val; }, 0);
-                  var isCollapsed = collapsedGroups.has(item.groupName);
-                  return (
-                    <div key={'g-' + item.groupName + '-' + idx}
-                         className="fds-tx-v2-group"
-                         onClick={function() { toggleGroup(item.groupName); }}
-                         style={{ cursor: 'pointer', userSelect: 'none' }}>
-                      <div className="fds-tx-v2-group-left">
-                        <span className="fds-tx-v2-group-name">{item.groupName}</span>
-                        <span className="fds-tx-v2-group-count">
-                          {item.txs.length} transaç{item.txs.length === 1 ? 'ão' : 'ões'}
-                        </span>
-                      </div>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                        <div className="fds-tx-v2-group-total"
-                             style={{ color: groupTotal >= 0 ? 'var(--ok)' : 'var(--bad)' }}>
-                          {fmtBRL(groupTotal)}
-                        </div>
-                        <span style={{ display: 'flex', alignItems: 'center', color: 'var(--muted)', transition: 'transform 0.18s', transform: isCollapsed ? 'rotate(-90deg)' : 'rotate(0deg)' }}>
-                          <Icon.Down size={14}/>
-                        </span>
-                      </div>
-                    </div>
-                  );
-                }
-
-                if (_curGroup !== null && collapsedGroups.has(_curGroup)) return null;
-
-                var t = item.data;
-                var c = categories[t.cat] || { label: t.cat, tint: 'var(--muted-2)', emoji: '🏷️' };
-              var acctInfo = acctNameOf(t.acct, safeAccounts, safeCards);
-              var isSelected = selectedIds.has(t._id);
-              var neg = t.val < 0;
-              var pos = t.val > 0;
-              var isTransfer = !!t.isTransfer;
-              var amtClass = 'fds-tx-v2-card-amt' + (neg ? ' neg' : pos ? ' pos' : '');
-
+            {grupos ? grupos.map(function(g, i) {
               return (
-                <div key={'tx-' + (t._id || idx)}
-                     className={'fds-tx-v2-card'
-                                + (isSelected ? ' selected' : '')
-                                + (isTransfer ? ' transfer' : '')
-                                + (t._new ? ' is-new' : '')}
-                     onClick={function(e) {
-                       if (e.target.closest('.fds-tx-v2-card-check')) return;
-                       if (e.target.closest('.fds-tx-v2-card-menu')) return;
-                       setEditingTx(Object.assign({}, t));
-                     }}>
-                  <label className="fds-tx-v2-card-check"
-                         onClick={function(e) { e.stopPropagation(); }}>
-                    <input type="checkbox" className="fds-cbx"
-                           checked={isSelected}
-                           onChange={function() { toggleSelect(t._id); }}
-                           aria-label={'Selecionar ' + (t.desc || 'transação')}/>
-                  </label>
-
-                  <div className="fds-tx-v2-card-avatar"
-                       style={{ background: 'color-mix(in oklab, ' + (c.tint || 'var(--muted-2)') + ' 18%, transparent)' }}>
-                    <CategoryAvatar cat={t.cat} size={28}/>
-                  </div>
-
-                  <div className="fds-tx-v2-card-main">
-                    <div className="fds-tx-v2-card-row1">
-                      <span className="fds-tx-v2-card-desc">{t.desc}</span>
-                      <span className={amtClass}>
-                        {pos ? '+' : neg ? '−' : '↔'} R$&nbsp;
-                        {Math.abs(t.val).toLocaleString('pt-BR', { minimumFractionDigits: 2 })}
-                      </span>
-                    </div>
-
-                    <div className="fds-tx-v2-card-row2">
-                      <span className="fds-tx-v2-card-meta">
-                        <span className="fds-tx-v2-card-dot" style={{ background: c.tint || 'var(--muted-2)' }}/>
-                        {c.label}
-                      </span>
-
-                      {acctInfo && (
-                        <span className="fds-tx-v2-card-meta">
-                          {acharBanco(acctInfo.bank, acctInfo.name)
-                            ? <BankLogo bank={acctInfo.bank} name={acctInfo.name} size={16} radius={4}/>
-                            : acctInfo.kind === 'cartao'
-                            ? <Icon.Card size={11}/>
-                            : <span className="fds-tx-v2-card-dot" style={{ background: acctInfo.color }}/>}
-                          {acctInfo.name}
-                        </span>
-                      )}
-
-                      <span className="fds-tx-v2-card-meta fds-tx-v2-card-date">{t.d}</span>
-
-                      {t.status === 'pago' && (
-                        <span className="fds-tx-v2-badge status-pago">
-                          <Icon.Check size={10}/> Pago
-                        </span>
-                      )}
-                      {t.status === 'pendente' && (
-                        <span className="fds-tx-v2-badge status-pendente">
-                          <Icon.Clock size={10}/> Pendente
-                        </span>
-                      )}
-                      {t.status === 'agendado' && (
-                        <span className="fds-tx-v2-badge status-agendado">
-                          <Icon.Calendar size={10}/> Agendado
-                        </span>
-                      )}
-                      {t.recur && (
-                        <span className="fds-tx-v2-badge recur">
-                          <Icon.Refresh size={10}/> {t.recur}
-                        </span>
-                      )}
-                      {t.sub && <span className="fds-tx-v2-badge sub">{t.sub}</span>}
-                    </div>
-                  </div>
-
-                  <button type="button" className="fds-tx-v2-card-menu"
-                          aria-label="Editar transação"
-                          onClick={function(e) {
-                            e.stopPropagation();
-                            setEditingTx(Object.assign({}, t));
-                          }}>
-                    <Icon.Dots size={15}/>
-                  </button>
-                </div>
+                <TxGrupo key={g.chave} g={g} idx={i}
+                         aberto={grupoAberto(g)}
+                         limite={limites[g.chave] || GRUPO_PASSO}
+                         nMarcados={g.txs.reduce(function(n, t) { return n + (selectedIds.has(t._id) ? 1 : 0); }, 0)}
+                         soMov={movs.so}
+                         onAlternar={function() {
+                           var novo = !grupoAberto(g);
+                           setAbertos(function(p) { return Object.assign({}, p, { [g.chave]: novo }); });
+                         }}
+                         onMais={function() {
+                           setLimites(function(p) {
+                             return Object.assign({}, p, { [g.chave]: (p[g.chave] || GRUPO_PASSO) + GRUPO_PASSO });
+                           });
+                         }}
+                         linha={linhaTx}/>
               );
-              });
-            })()}
+            }) : pagedSorted.map(linhaTx)}
           </div>
+
+          {semLancamentos.length > 0 && (
+            <div className="fds-tx-v2-sem-lanc">
+              Sem lançamentos em {rangeMode ? rangeLabel : window.FidesCalc.nomeMesLongo(selectedMonth)}: {semLancamentos.join(', ')}
+            </div>
+          )}
 
           {hasAnyFilter && filtered.length < baseList.length && (
             <div className="fds-tx-v2-list-foot">
@@ -1634,16 +1856,16 @@ function Transacoes({ variant, onAdd, onPeriodo }) {
           {totalPages > 1 && (
             <div className="fds-tx-v2-pagenav">
               <button type="button" className="fds-tx-v2-pagenav-btn"
-                      disabled={page === 0}
-                      onClick={function() { setPage(function(p) { return Math.max(0, p - 1); }); }}>
+                      disabled={pageAtual === 0}
+                      onClick={function() { setPage(Math.max(0, pageAtual - 1)); }}>
                 <Icon.Left size={14}/> Anterior
               </button>
               <span className="fds-tx-v2-pagenav-label">
-                Página {page + 1} de {totalPages}
+                Página {pageAtual + 1} de {totalPages}
               </span>
               <button type="button" className="fds-tx-v2-pagenav-btn"
-                      disabled={page >= totalPages - 1}
-                      onClick={function() { setPage(function(p) { return Math.min(totalPages - 1, p + 1); }); }}>
+                      disabled={pageAtual >= totalPages - 1}
+                      onClick={function() { setPage(Math.min(totalPages - 1, pageAtual + 1)); }}>
                 Próxima <Icon.Right size={14}/>
               </button>
             </div>
