@@ -177,44 +177,34 @@ function TransacoesStudio({ onAdd }) {
   const nAbertoCartao = R.qtdEmAbertoCartao || 0;
   const maiorCat = maior.val !== 0 ? ((categories || {})[maior.cat] || {}).label : null;
   const empty = monthTransactions.length === 0;
+  // 24-TX0: período ligado dentro de Transacoes ({ label, total } ou null).
+  // Com período, o título conta o período, mesmo com o mês do topo vazio.
+  const [periodo, setPeriodo] = React.useState(null);
+  const mesVazio = empty && !periodo;
   return (
     <div className="fds-page stu-page">
       {/* Editorial hero (compact) — via EditorialHero */}
       <EditorialHero
-        eyebrow={<><Icon.Receipt size={11}/> movimento · {lbl.long.toLowerCase()}</>}
-        headline={empty
+        eyebrow={<><Icon.Receipt size={11}/> movimento · {(periodo ? periodo.label : lbl.long).toLowerCase()}</>}
+        headline={periodo
+          ? <>{periodo.total} {periodo.total === 1 ? 'lançamento' : 'lançamentos'} no período.</>
+          : empty
           ? `Nenhum lançamento em ${lbl.long.split(' de ')[0]}.`
           : <>{monthTransactions.length} lançamentos em {lbl.long.split(' de ')[0]}.</>
         }
         headlineStyle={{ fontSize: 24, maxWidth: 820 }}
-        lede={empty
+        lede={mesVazio
           ? <>Toque em <strong>+</strong> para lançar ou troque o mês no topo.</>
           : null}
         className="stu-hero-tx"
         style={{ paddingBottom: 16 }}
       />
 
-      {/* Chapter mark + table — ou empty state se mês vazio */}
-      {empty ? (
-        <div className="fds-empty-state">
-          <div className="fds-empty-state-icon">📋</div>
-          <h2 className="fds-empty-state-title">
-            Nenhuma transação em {lbl.long}
-          </h2>
-          <p className="fds-empty-state-lede">
-            Comece registrando uma receita ou despesa.
-          </p>
-          <button className="fds-empty-state-btn" onClick={onAdd}>
-            + Adicionar lançamento
-          </button>
-        </div>
-      ) : (
-        <>
-          <div className="orc-tx-wrap">
-            <Transacoes variant="v3" onAdd={onAdd}/>
-          </div>
-        </>
-      )}
+      {/* O aviso de mês vazio fica dentro de Transacoes: assim o período
+          salvo e o Importar continuam à mão quando o mês não tem nada. */}
+      <div className="orc-tx-wrap">
+        <Transacoes variant="v3" onAdd={onAdd} onPeriodo={setPeriodo}/>
+      </div>
     </div>
   );
 }

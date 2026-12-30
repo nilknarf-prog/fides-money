@@ -1251,7 +1251,10 @@
   .stu-hero-tx { padding: 14px 16px 12px !important; }
   .stu-hero-tx .stu-hero-headline { font-size: var(--fs-20) !important; }
   /* Chips e atalhos numa faixa que rola de lado, para a lista aparecer logo. */
-  .fds-tx-v2-chips, .fds-tx-v2-atalhos { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+  /* 24-TX0: overflow-y fechado e chips de 44px. Só com overflow-x o navegador
+     liga também a rolagem vertical, e o ⓘ (44px) fazia a faixa "dançar". */
+  .fds-tx-v2-chips, .fds-tx-v2-atalhos { flex-wrap: nowrap; overflow-x: auto; overflow-y: hidden; overscroll-behavior-x: contain; scrollbar-width: none; }
+  .fds-tx-v2-chips .fds-chip { min-height: 44px; padding-inline: 14px; }
   .fds-tx-v2-chips::-webkit-scrollbar, .fds-tx-v2-atalhos::-webkit-scrollbar { display: none; }
   .fds-tx-v2-chips > *, .fds-tx-v2-atalhos > * { flex: 0 0 auto; white-space: nowrap; }
 }
@@ -1259,3 +1262,5 @@
   /* O ⋯ fica sempre à vista na ponta da faixa de chips. */
   .fds-tx-v2-chips .fds-tx-v2-chip-mais { position: sticky; right: 0; box-shadow: -10px 0 10px -2px var(--card, var(--white)); }
 }
+/* 24-TX0: Importar no aviso de mês vazio */
+.fds-tx-v2-vazio-importar { min-height: 44px; margin-top: 10px; }
