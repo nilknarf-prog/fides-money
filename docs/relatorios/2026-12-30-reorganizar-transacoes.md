@@ -22,3 +22,8 @@ D1 bancos de A a Z · D2 grupos começam fechados · D3 total do banco sem movim
 
 ## Entrega
 Quatro partes, um PR cada, sem banco e sem `api/`: 24-TX0 mês vazio e dança · 24-TX1 bancos e totais · 24-TX2 botões no lugar · 24-TX3 lista mais curta.
+
+### 24-TX2 (execução)
+- Além do plano: "Gasto por categoria" vem recolhido acima da lista (um toque abre), e as barras viraram lista de texto, porque no celular as letras do gráfico não davam para ler. As páginas numeradas já deram lugar a "Mostrar mais 50" (previsto para a 24-TX3), porque a escolha de itens por página morava no ⋯.
+- Corrigido de passagem: em "Revisar importação", o status escolhido (Do arquivo, Pendente, Paga) não aparecia marcado.
+- Checado com dados fictícios em 360, 393, 430 e 1280 px: nada cortado nem rolando na barra, período, ordem, filtros e etiquetas, busca por "12,00", exportar, importar até a revisão, preferências corrompidas, mês vazio. Não testado em iPhone real.

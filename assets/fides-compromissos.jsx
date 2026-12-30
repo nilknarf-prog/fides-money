@@ -1260,4 +1260,4 @@ function MinhaRendaCard({ onNav, foco, onFocoFeito }) {
   );
 }
 
-Object.assign(window, { AvisosBell, CompromissosStudio, MinhaRendaCard });
+Object.assign(window, { CmpModal, AvisosBell, CompromissosStudio, MinhaRendaCard });
