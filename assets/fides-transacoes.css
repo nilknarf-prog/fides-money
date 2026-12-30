@@ -424,16 +424,6 @@
   color: var(--muted);
 }
 
-/* Nota de escopo — totais de grupo refletem so a pagina atual */
-.fds-tx-v2-scope-note {
-  padding: 8px 14px;
-  background: var(--warn-soft);
-  color: var(--warn);
-  font-size: var(--fs-xs);
-  font-weight: 600;
-  border-bottom: 1px solid var(--border);
-}
-
 .fds-tx-v2-bulk-act {
   display: inline-flex;
   align-items: center;
@@ -720,50 +710,88 @@
 }
 
 /* ═══════ Group headers sticky ═══════ */
+.fds-tx-v2-grupo-h { margin: 0; font-size: inherit; font-weight: inherit; }
 .fds-tx-v2-group {
   display: flex;
-  justify-content: space-between;
   align-items: center;
   gap: 10px;
-  padding: 10px 14px;
-  background: var(--card-soft);
-  border-top: 1px solid var(--border);
+  width: 100%;
+  min-height: 56px;
+  padding: 8px 14px;
+  background: var(--card);
+  border: 0;
   border-bottom: 1px solid var(--border);
-  border-left: 3px solid var(--accent);
-  font-size: var(--fs-sm);
-  position: sticky;
-  top: 0;
-  z-index: 5;
-}
-
-.fds-tx-v2-group:first-child { border-top: 0; }
-
-.fds-tx-v2-group-left {
-  display: flex;
-  align-items: baseline;
-  gap: 8px;
-  min-width: 0;
-}
-
-.fds-tx-v2-group-name {
-  font-weight: 700;
+  border-left: 3px solid transparent;
   color: var(--ink);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  font-family: inherit;
+  font-size: var(--fs-sm);
+  text-align: left;
+  cursor: pointer;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
 }
-
-.fds-tx-v2-group-count {
-  font-size: var(--fs-xs);
-  color: var(--muted);
+.fds-tx-v2-group:hover { background: var(--card-soft); }
+.fds-tx-v2-group.aberto { background: var(--card-soft); border-left-color: var(--accent); }
+.fds-tx-v2-group:focus-visible, .fds-tx-v2-mais:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.fds-tx-v2-group-left { display: flex; flex-direction: column; gap: 2px; flex: 1; min-width: 0; }
+.fds-tx-v2-group-name { font-size: var(--fs-ui); font-weight: 700; overflow-wrap: anywhere; }
+.fds-tx-v2-group-tag {
+  display: inline-block;
+  margin-left: 6px;
+  padding: 1px 6px;
+  border-radius: 5px;
+  background: var(--info-soft);
+  color: var(--info);
+  font-size: var(--fs-10-5);
+  font-weight: 700;
+  vertical-align: 1px;
 }
-
-.fds-tx-v2-group-total {
+.fds-tx-v2-group-count { font-size: var(--fs-xs); color: var(--muted-strong); }
+.fds-tx-v2-group-count strong { color: var(--accent); }
+.fds-tx-v2-group-total, .fds-tx-v2-group-mov {
   font-family: var(--font-mono);
   font-variant-numeric: tabular-nums;
   font-weight: 700;
   white-space: nowrap;
 }
+.fds-tx-v2-group-mov { display: flex; flex-direction: column; align-items: flex-end; font-size: var(--fs-xs); color: var(--ink-3); }
+.fds-tx-v2-group-emoji { width: 28px; flex: none; text-align: center; font-size: var(--fs-17); }
+.fds-tx-v2-group-seta { display: inline-flex; flex: none; color: var(--muted); transform: rotate(-90deg); transition: transform .18s; }
+.fds-tx-v2-group.aberto .fds-tx-v2-group-seta { transform: none; }
+.fds-tx-v2-group-nota, .fds-tx-v2-sem-lanc {
+  padding: 10px 14px;
+  border-bottom: 1px solid var(--border);
+  font-size: var(--fs-12);
+  color: var(--muted-strong);
+}
+.fds-tx-v2-mais {
+  display: block;
+  width: 100%;
+  min-height: 48px;
+  background: var(--card);
+  border: 0;
+  border-bottom: 1px solid var(--border);
+  color: var(--accent);
+  font-family: inherit;
+  font-size: var(--fs-13);
+  font-weight: 700;
+  cursor: pointer;
+}
+.fds-tx-v2-grupos-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  min-height: 44px;
+  padding: 0 14px;
+  border-bottom: 1px solid var(--border);
+  font-size: var(--fs-12);
+  color: var(--muted-strong);
+}
+.fds-tx-v2-grupos-txt { display: inline-flex; align-items: center; }
+.fds-tx-v2-grupos-bar .fds-tx-v2-clear-link { min-height: 44px; white-space: nowrap; }
+.fds-tx-v2-confirma-p { margin: 0 0 8px; }
+.fds-tx-v2-confirma-p:last-child { margin-bottom: 0; }
 
 /* ═══════ Footer da lista ═══════ */
 .fds-tx-v2-list-foot {

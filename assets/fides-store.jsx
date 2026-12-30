@@ -1325,6 +1325,25 @@ function FidesProvider({ children }) {
     }
   }
 
+  // 24-TX1: exclusão em massa. Uma por vez, na ordem recebida, com uma recarga
+  // só no fim. Quem chama avisa o resultado (aqui não há toast).
+  async function deleteTransactions(ids) {
+    const res = { ok: [], falhas: [] };
+    if (mode !== 'live') return res;
+    for (const id of ids || []) {
+      try {
+        const { error } = await window.fidesDb.rpc('delete_transaction', { p_tx_id: id });
+        if (error) throw error;
+        res.ok.push(id);
+      } catch (err) {
+        console.error('[Fides] deleteTransactions RPC error:', err);
+        res.falhas.push(id);
+      }
+    }
+    if ((ids || []).length > 0) await refreshData();
+    return res;
+  }
+
   // payCartaoFatura: new signature { cartaoId, accountId, txIds }
   // Live: atomic via RPC pay_card_invoice — server inserts payment tx, debits
   //       account, marks txs settled and reduces card.used in one transaction
@@ -2641,7 +2660,7 @@ function FidesProvider({ children }) {
     uploadGoalCover, deleteGoalCover,
     // Transactions
     transactions, addTransaction, addTransactions, payCartaoFatura, transferFunds,
-    updateTransaction, deleteTransaction,
+    updateTransaction, deleteTransaction, deleteTransactions,
     // D1b: fuso da conta
     fusoConta, salvarFuso,
     // Accounts
@@ -2707,7 +2726,7 @@ function useFides() {
     monthTransactions: TRANSACTIONS,
     prevMonthTransactions: [],
     addTransaction: () => {}, addTransactions: () => {}, payCartaoFatura: () => {}, transferFunds: () => {},
-    updateTransaction: () => {}, deleteTransaction: () => {},
+    updateTransaction: () => {}, deleteTransaction: () => {}, deleteTransactions: async () => ({ ok: [], falhas: [] }),
     accounts: ACCOUNTS, addAccount: () => {}, updateAccount: () => {}, deleteAccount: () => {},
     ...computeBalances(ACCOUNTS),
     accountsPicker: sortLivresPrimeiro(ACCOUNTS),
