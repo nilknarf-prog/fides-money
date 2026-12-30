@@ -242,6 +242,7 @@
 .fds-tx-v2-list {
   padding: 0;
   overflow: hidden;
+  overflow: clip; /* recorta os cantos sem impedir o cabeçalho preso */
 }
 
 .fds-tx-v2-list-head {
@@ -1178,4 +1179,35 @@
   .fds-tx-v2-analytics-title { font-size: var(--fs-16); }
   .fds-tx-v2-analytics .fds-muted { font-size: var(--fs-13); }
   .fds-tx-v2-analytics-total { font-size: var(--fs-16); }
+}
+
+/* ─── 24-TX3: lista mais curta ─── */
+button.fds-tx-v2-card-desc { background: none; border: 0; padding: 0; margin: 0; font-family: inherit; text-align: left; cursor: pointer; }
+button.fds-tx-v2-card-desc:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.fds-tx-v2-card-pago { display: inline-flex; align-items: center; color: var(--ok); }
+.fds-tx-v2-grupo { scroll-margin-top: max(var(--tx-topo, 0px), env(safe-area-inset-top, 0px)); }
+.fds-tx-v2-grupo-h.preso { position: sticky; top: max(var(--tx-topo, 0px), env(safe-area-inset-top, 0px)); z-index: 3; }
+.fds-tx-selecionar, .fds-tx-todas { display: none; }
+@media (max-width: 768px) {
+  .fds-tx-selecionar { display: inline-flex; align-items: center; min-height: 44px; margin: -10px 0 -10px auto; padding-left: 12px; font-weight: 700; }
+  .fds-tx-v2-list-head-left { width: 100%; flex-wrap: nowrap; }
+  .fds-tx-v2-list-count { min-width: 0; }
+  .fds-tx-v2-list.selecionando .fds-tx-todas { display: inline; }
+  .fds-tx-v2-list:not(.selecionando) .fds-tx-v2-list-head-left > .fds-cbx,
+  .fds-tx-v2-list:not(.selecionando) .fds-tx-v2-card-check { display: none; }
+  .fds-tx-v2-card { grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 10px; padding: 8px 12px; min-height: 56px; }
+  .fds-tx-v2-list.selecionando .fds-tx-v2-card { grid-template-columns: auto auto minmax(0, 1fr); }
+  .fds-tx-v2-list .fds-tx-v2-card > * { grid-row: 1; grid-column: auto; align-self: center; }
+  .fds-tx-v2-card-check { min-width: 28px; min-height: 40px; margin: 0; }
+  .fds-tx-v2-card-avatar { width: 30px; height: 30px; background: none !important; }
+  .fds-tx-v2-card-menu { display: none; } /* tocar no lançamento já abre a edição */
+  .fds-tx-v2-card-main { gap: 2px; }
+  .fds-tx-v2-card-desc { flex: 1; line-height: 1.35; }
+  /* Texto corrido: "✓ Mercado · Nubank · 29/12" */
+  .fds-tx-v2-card-row2 { gap: 0 4px; align-items: center; }
+  .fds-tx-v2-card-row2 .fds-tx-v2-card-dot,
+  .fds-tx-v2-card-origem > :first-child { display: none !important; }
+  .fds-tx-v2-card-meta + .fds-tx-v2-card-meta::before { content: '·'; }
+  .fds-tx-v2-list.por-conta .fds-tx-v2-card-origem { display: none; }
+  .fds-tx-v2-badge { padding: 0 5px; }
 }

@@ -27,3 +27,9 @@ Quatro partes, um PR cada, sem banco e sem `api/`: 24-TX0 mês vazio e dança ·
 - Além do plano: "Gasto por categoria" vem recolhido acima da lista (um toque abre), e as barras viraram lista de texto, porque no celular as letras do gráfico não davam para ler. As páginas numeradas já deram lugar a "Mostrar mais 50" (previsto para a 24-TX3), porque a escolha de itens por página morava no ⋯.
 - Corrigido de passagem: em "Revisar importação", o status escolhido (Do arquivo, Pendente, Paga) não aparecia marcado.
 - Checado com dados fictícios em 360, 393, 430 e 1280 px: nada cortado nem rolando na barra, período, ordem, filtros e etiquetas, busca por "12,00", exportar, importar até a revisão, preferências corrompidas, mês vazio. Não testado em iPhone real.
+
+### 24-TX3 (execução)
+- No celular, cada lançamento passou de ~99 para 56 px: 50 lançamentos ocupam 2.800 px (antes ~4.950) e, sem o aviso "sem categoria", o primeiro começa em 406 px (antes 481), medido em 393 px. Pior caso (nome longo, Pendente, recorrência e subcategoria em 360 px): 78 px.
+- "Selecionar" mostra as caixas no celular, e tocar no lançamento passa a marcar. No computador as caixas continuam à vista. O ⋮ de cada linha some só no celular, porque tocar na linha já abre a edição.
+- O nome do banco fica preso no topo enquanto se rola o grupo; fechar por ali volta ao começo do grupo. A data ganha o ano quando o período cruza anos.
+- Não testado em iPhone real: cabeçalho preso, importar e exportar no app instalado.

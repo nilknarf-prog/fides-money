@@ -594,8 +594,8 @@ Plans:
 - [~] 24-TX — Reorganizar Transações (pedido de 30/12, plano 9,55, D1–D8 aprovadas; relatório `docs/relatorios/2026-12-30-reorganizar-transacoes.md`). Sem banco e sem `api/`:
   - [x] 24-TX0 — mês vazio não esconde Período nem Importar; título conta o período; faixa de botões não rola na vertical — PR #63 mergeado
   - [x] 24-TX1 — agrupar todo o filtro por id (A a Z), totais sem movimentações, seleção e exclusão em massa corretas — PR #64 mergeado
-  - [~] 24-TX2 — barra nova: período, Organizar, Filtros e Importar/Exportar com nome; "Gasto por categoria" segue o período — em PR
-  - [ ] 24-TX3 — lançamento mais baixo, "Selecionar", "Mostrar mais" no lugar das páginas
+  - [x] 24-TX2 — barra nova: período, Organizar, Filtros e Importar/Exportar com nome; "Gasto por categoria" segue o período — PR #65 mergeado
+  - [~] 24-TX3 — lançamento mais baixo, "Selecionar", "Mostrar mais" no lugar das páginas — em PR
 ### Backlog — pedidos do dono para depois
 - [ ] Tour interativo para usuários novos por todo o site e funções (pedido em 10/12/2026; fazer depois, com análise em equipe)
 
