@@ -2456,6 +2456,28 @@ function NovaTransacaoModal({ open, onClose, onSave, variant, onIrRenda }) {
     }
   }, [kind]);
 
+  const resetForm = () => {
+    setErro(null);
+    setKind('despesa');
+    setPay('debito');
+    setCat('mercado');
+    setPaid(true);
+    setRecur(false);
+    setRecurMode('fixo');
+    setParcelas(1);
+    setDesc('');
+    setVal('');
+    setDate(todayStr);
+    setToAcct('');
+  };
+
+  // Lançou e fechou: limpa só depois que a janela some, para a próxima abrir
+  // vazia. Quem fecha sem lançar não perde o que digitou.
+  const limparAoFechar = React.useRef(false);
+  React.useEffect(() => {
+    if (!rendered && limparAoFechar.current) { limparAoFechar.current = false; resetForm(); }
+  }, [rendered]);
+
   if (!rendered) return null;
   const accentByKind = kind === 'despesa' ? 'var(--bad)' : kind === 'receita' ? 'var(--ok)' : 'var(--info)';
 
@@ -2537,21 +2559,6 @@ function NovaTransacaoModal({ open, onClose, onSave, variant, onIrRenda }) {
     });
   };
 
-  const resetForm = () => {
-    setErro(null);
-    setKind('despesa');
-    setPay('debito');
-    setCat('mercado');
-    setPaid(true);
-    setRecur(false);
-    setRecurMode('fixo');
-    setParcelas(1);
-    setDesc('');
-    setVal('');
-    setDate(todayStr);
-    setToAcct('');
-  };
-
   const handleSave = async (keepOpen = false) => {
     if (saving) return; // evita lançamento duplicado por toque repetido
     const falta = oQueFalta();
@@ -2579,7 +2586,7 @@ function NovaTransacaoModal({ open, onClose, onSave, variant, onIrRenda }) {
       const ok = await transferFunds({ from: acct, to: toAcct, val: parseVal(val), date: iso, desc: desc.trim() });
       if (ok) {
         toast.success('Transferência lançada');
-        if (keepOpen) { resetForm(); } else { requestClose(); }
+        if (keepOpen) { resetForm(); } else { limparAoFechar.current = true; requestClose(); }
       }
       return;
     }
@@ -2618,7 +2625,7 @@ function NovaTransacaoModal({ open, onClose, onSave, variant, onIrRenda }) {
     } else {
       toast.success(msg, 5000);
     }
-    if (keepOpen) { resetForm(); } else { requestClose(); }
+    if (keepOpen) { resetForm(); } else { limparAoFechar.current = true; requestClose(); }
   };
 
   return (<>
