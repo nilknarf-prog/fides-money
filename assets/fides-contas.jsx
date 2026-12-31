@@ -230,6 +230,8 @@ function PagarFaturaRealModal({ modal, accounts = [], onClose }) {
   };
 
   const txs = activeFatura.txs || [];
+  const faltouRecibo = recibo && activeFatura.valorBancoSalvo > 0
+    ? Math.round((activeFatura.valorBancoSalvo - Number(recibo.paid_value)) * 100) / 100 : 0;
 
   return (
     <div className="fds-modal-backdrop" onClick={onClose} style={{ position: 'fixed', inset: 0, zIndex: 200 }}>
@@ -259,6 +261,18 @@ function PagarFaturaRealModal({ modal, accounts = [], onClose }) {
           {recibo ? (
             <div style={{ padding: '12px 16px', display: 'grid', gap: 8 }}>
               <div>Fatura já paga: <strong>{fmtBRL(Number(recibo.paid_value))}</strong> em {new Date(recibo.paid_on + 'T00:00:00').toLocaleDateString('pt-BR')}.</div>
+              {faltouRecibo > 0 && (
+                <>
+                  <div className="pfm-falta-grid">
+                    <span>Valor no app do banco</span><strong>{fmtBRL(activeFatura.valorBancoSalvo)}</strong>
+                    <span>Você pagou</span><strong>{fmtBRL(Number(recibo.paid_value))}</strong>
+                    <span>Ficou faltando</span><strong className="is-warn">{fmtBRL(faltouRecibo)}</strong>
+                  </div>
+                  <div className="ctn-falta">
+                    Pagamento abaixo do valor da fatura. O banco costuma levar o que faltou para a próxima fatura, com juros e IOF. Quando ela fechar, salve o valor do banco e pague por ele: o que passar das compras lançadas entra como "Restante do cartão".
+                  </div>
+                </>
+              )}
               {txs.length > 0 && (
                 <div style={{ fontSize: 13 }}>
                   {txs.length === 1 ? '1 compra foi lançada' : `${txs.length} compras foram lançadas`} depois do pagamento ({fmtBRL(lancado)}). Incluir na fatura paga tira esse valor do restante do cartão.
@@ -1398,6 +1412,9 @@ function ContasStudio({ onAdd }) {
           const lancadoAberto = faturaDestaque ? (faturaDestaque.totalAberto != null ? faturaDestaque.totalAberto : faturaLancada) : 0;
           const faturaValor = reciboPago != null ? reciboPago : valorBanco != null ? Math.max(0, valorBanco) : faturaLancada;
           const bancoCredito = valorBanco != null && valorBanco <= 0;
+          // Pago a menos que o valor do banco: o resto o banco cobra na próxima fatura.
+          const faltouPagar = reciboPago != null && faturaDestaque?.valorBancoSalvo > 0
+            ? Math.round((faturaDestaque.valorBancoSalvo - reciboPago) * 100) / 100 : 0;
           // 18/12 (P5): outras faturas em 2 blocos, sempre olhando para HOJE.
           // "A pagar" = vencidas ou fechadas e sem recibo; "Próximas" = ainda não
           // fecharam (parcelas). Fatura com recibo (já paga) não entra em nenhum.
@@ -1538,6 +1555,11 @@ function ContasStudio({ onAdd }) {
                                 {(faturaDestaque.txsAbertas || []).length > 0 ? 'incluir compras novas' : 'detalhes'}
                               </button></>
                           : 'Fatura paga.'}
+                      </div>
+                    )}
+                    {faltouPagar > 0 && (
+                      <div className="ctn-falta">
+                        <strong>Faltou {fmtBRL(faltouPagar)}</strong> do valor do banco ({fmtBRL(faturaDestaque.valorBancoSalvo)}). O banco deve cobrar esse valor, com juros, na próxima fatura.
                       </div>
                     )}
                     {(faturaDestaque?.status === 'fechada' || faturaDestaque?.status === 'vencida') && (

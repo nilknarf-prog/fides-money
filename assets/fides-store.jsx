@@ -2566,7 +2566,9 @@ function FidesProvider({ children }) {
       const vb = bankValues[`${cardId}|${fat.mesFatura}`];
       const valorBanco = !recibo && vb != null ? vb : null;
       // Banco mostra crédito (≤ 0) e não há recibo: nada a pagar, mas não é "paga".
+      // valorBancoSalvo: o valor do banco mesmo depois de paga (aviso de pago a menos).
       return { ...fat, dtFechamento, dtVencimento, status, paga, recibo, valorBanco,
+        valorBancoSalvo: vb != null ? vb : null,
         valorAPagar: valorBanco != null ? Math.max(0, valorBanco) : fat.totalAberto };
     });
 

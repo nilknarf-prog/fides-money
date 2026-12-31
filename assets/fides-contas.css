@@ -679,3 +679,9 @@
 .ctn-bv-check { display: flex; align-items: center; gap: 8px; font-size: var(--fs-13); min-height: 36px; cursor: pointer; }
 .ctn-bv-check input { width: 18px; height: 18px; }
 .ctn-bv-acoes { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+
+/* 27/12: fatura paga abaixo do valor do banco */
+.ctn-falta { margin-top: 8px; padding: 10px 12px; border-radius: 10px; background: var(--warn-soft, #FEF3E2); color: var(--warn, #92400E); font-size: var(--fs-13, 13px); line-height: 1.4; }
+.pfm-falta-grid { display: grid; grid-template-columns: 1fr auto; gap: 4px 16px; }
+.pfm-falta-grid strong { text-align: right; }
+.pfm-falta-grid .is-warn { color: var(--warn, #B45309); }
