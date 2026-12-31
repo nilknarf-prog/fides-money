@@ -157,64 +157,13 @@ function FidesStudioShell({ initialPage = 'dashboard' }) {
   );
 }
 
-// ─── Transacoes wrapped with editorial insight banner + chapter ────
+// ─── Transações: título, barra e lista ficam em fides-transacoes.jsx ───
 function TransacoesStudio({ onAdd }) {
-  const { monthTransactions, prevMonthTransactions, selectedMonth, monthLabel, prevMonth, resumoMes, categories } = useFides();
-  const lbl = monthLabel(selectedMonth);
-  const prevLbl = monthLabel(prevMonth(selectedMonth));
-  // Aggregations excluem movimentações (is_transfer): pagamento de fatura não conta como receita/despesa.
-  const flow     = monthTransactions.filter(t => !t.isTransfer);
-  const flowPrev = prevMonthTransactions.filter(t => !t.isTransfer);
-  const rec = flow.filter(t => t.val > 0).length;
-  const des = flow.filter(t => t.val < 0).length;
-  const delta = flow.length - flowPrev.length;
-  const maior = flow
-    .filter(t => t.val < 0)
-    .reduce((m, t) => Math.abs(t.val) > Math.abs(m.val) ? t : m, { val: 0, desc: '—' });
-  // 19-01b: "Em aberto" do glossário (só despesas, pendente + agendado), via resumoMes.
-  const R = resumoMes || {};
-  const nAberto = R.qtdEmAberto || 0;
-  const nAbertoCartao = R.qtdEmAbertoCartao || 0;
-  const maiorCat = maior.val !== 0 ? ((categories || {})[maior.cat] || {}).label : null;
-  const empty = monthTransactions.length === 0;
   return (
     <div className="fds-page stu-page">
-      {/* Editorial hero (compact) — via EditorialHero */}
-      <EditorialHero
-        eyebrow={<><Icon.Receipt size={11}/> movimento · {lbl.long.toLowerCase()}</>}
-        headline={empty
-          ? `Nenhum lançamento em ${lbl.long.split(' de ')[0]}.`
-          : <>{monthTransactions.length} lançamentos em {lbl.long.split(' de ')[0]}.</>
-        }
-        headlineStyle={{ fontSize: 24, maxWidth: 820 }}
-        lede={empty
-          ? <>Toque em <strong>+</strong> para lançar ou troque o mês no topo.</>
-          : null}
-        className="stu-hero-tx"
-        style={{ paddingBottom: 16 }}
-      />
-
-      {/* Chapter mark + table — ou empty state se mês vazio */}
-      {empty ? (
-        <div className="fds-empty-state">
-          <div className="fds-empty-state-icon">📋</div>
-          <h2 className="fds-empty-state-title">
-            Nenhuma transação em {lbl.long}
-          </h2>
-          <p className="fds-empty-state-lede">
-            Comece registrando uma receita ou despesa.
-          </p>
-          <button className="fds-empty-state-btn" onClick={onAdd}>
-            + Adicionar lançamento
-          </button>
-        </div>
-      ) : (
-        <>
-          <div className="orc-tx-wrap">
-            <Transacoes variant="v3" onAdd={onAdd}/>
-          </div>
-        </>
-      )}
+      <div className="orc-tx-wrap">
+        <Transacoes variant="v3" onAdd={onAdd}/>
+      </div>
     </div>
   );
 }
