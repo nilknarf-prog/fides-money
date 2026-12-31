@@ -591,11 +591,13 @@ Plans:
 
 - [x] 24-FIX1812a — correções de 18/12 sem banco: explicações dentro do cartão, "Outras" abre, vazamentos só do que se repete (por mês), faturas A pagar × Próximas, ritmo do sininho sem multiplicar compra de uma vez, "por dia" em passos, gráfico da conta no tablet (relatório `docs/relatorios/2026-12-18-correcoes-1812.md`)
 - [x] 24-FIX1812b — "Valor no app do banco" por fatura: tabela `card_invoice_bank_values` (`supabase/card-invoice-bank-values.sql`, o dono aplica) + card do cartão, Compromissos, limite comprometido, pagamento pré-preenchido e assistente; sem a tabela o campo não aparece
-- [~] 24-TX — Reorganizar Transações (pedido de 30/12, plano 9,55, D1–D8 aprovadas; relatório `docs/relatorios/2026-12-30-reorganizar-transacoes.md`). Sem banco e sem `api/`:
+- [x] 24-TX — Reorganizar Transações (pedido de 30/12, plano 9,55, D1–D8 aprovadas; relatório `docs/relatorios/2026-12-30-reorganizar-transacoes.md`). Sem banco e sem `api/`:
   - [x] 24-TX0 — mês vazio não esconde Período nem Importar; título conta o período; faixa de botões não rola na vertical — PR #63 mergeado
   - [x] 24-TX1 — agrupar todo o filtro por id (A a Z), totais sem movimentações, seleção e exclusão em massa corretas — PR #64 mergeado
   - [x] 24-TX2 — barra nova: período, Organizar, Filtros e Importar/Exportar com nome; "Gasto por categoria" segue o período — PR #65 mergeado
-  - [~] 24-TX3 — lançamento mais baixo, "Selecionar", "Mostrar mais" no lugar das páginas — em PR
+  - [x] 24-TX3 — lançamento mais baixo, "Selecionar", "Mostrar mais" no lugar das páginas — PR #66 mergeado
+- [x] 24-ASS-TXT — assistente diz o que não consegue fazer e nunca pede ID ao usuário — PR #60 mergeado (21/12)
+- [x] 24-ASS-EXC — assistente exclui 1 lançamento (despesa, receita, compra no cartão ou transferência inteira) sem ID: o app procura, card com Excluir/lista para escolher, fatura bloqueada, sem lote nem desfazer, só premium; extrato com tipo transferência, data com ano e mais novo primeiro (plano 9,50, D1–D8 aprovadas em 30/12; relatório `docs/relatorios/2026-12-30-assistente-excluir.md`). Sem SQL; security-reviewer aprovado
 ### Backlog — pedidos do dono para depois
 - [ ] Tour interativo para usuários novos por todo o site e funções (pedido em 10/12/2026; fazer depois, com análise em equipe)
 

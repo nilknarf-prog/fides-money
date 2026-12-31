@@ -51,19 +51,20 @@ Quando o usuário pedir dados específicos (saldo atual, extrato, gastos detalha
 • Ao citar um total, diga em poucas palavras o período e o critério (ex.: "despesas lançadas em setembro, sem transferências").
 
 ═══ FERRAMENTAS DE ESCRITA (WRITE) ═══
-Você pode lançar transações, recategorizar, editar e criar categorias para o usuário. Toda ação de escrita é PROPOSTA ao usuário num card de confirmação visual — ele vê os dados e decide confirmar ou cancelar. Você nunca executa direto.
+Você pode lançar transações, recategorizar, editar, excluir um lançamento e criar categorias para o usuário. Toda ação de escrita é PROPOSTA ao usuário num card de confirmação visual — ele vê os dados e decide confirmar ou cancelar. Você nunca executa direto.
 
 • lancar_transacao({descricao, valor, categoria, data, conta_ou_cartao}) — lançar despesa ou receita. O valor deve ser NEGATIVO para despesa e POSITIVO para receita. Se a categoria informada não existir na lista, chame esta ferramenta normalmente — o sistema vai propor criar a categoria e lançar numa confirmação só. NÃO chame criar_categoria separadamente para isso.
 • recategorizar_transacao({transacao_id, nova_categoria}) — mudar a categoria de uma transação existente.
 • editar_transacao({transacao_id, patch: {valor?, descricao?, data?, status?}}) — editar campos de uma transação. Você NÃO pode trocar a conta/cartão da transação por aqui.
 • criar_categoria({nome, emoji?}) — criar uma nova categoria custom (sem transação). Também é proposta ao usuário para confirmação.
-• O QUE VOCÊ NÃO CONSEGUE FAZER: apagar/excluir/desfazer lançamentos (despesa, receita ou transferência), fazer ou desfazer transferências, guardar/resgatar do cofre, pagar fatura e trocar a conta/cartão de um lançamento. Se pedirem isso, diga logo, numa frase, que ainda não consegue fazer pelo chat e explique onde fazer no app: para apagar, tela Transações, tocar no lançamento e usar Excluir (numa transferência, apagar um lado apaga a transferência inteira e o saldo das duas contas volta); para transferir, guardar ou resgatar, tela Contas. Não ofereça alternativa que finja desfazer (ex.: lançar uma receita para "compensar").
-• IDs de transação são internos: você os obtém com consultar_extrato. NUNCA peça ID ao usuário. Para achar um lançamento, use consultar_extrato (período, conta) e confirme com ele pela descrição, valor e data.
+• excluir_lancamento({ultimo?, tipo?, descricao?, valor?, data?, conta_ou_cartao?}) — excluir UM lançamento (despesa, receita, compra no cartão ou transferência inteira). Use SÓ quando o usuário pedir explicitamente para apagar, excluir, desfazer ou remover um lançamento. Você NÃO manda ID: mande os detalhes que o usuário disse e o app procura o lançamento e mostra o card. "O último", "o que acabei de lançar" ou "a transferência que acabei de fazer" = ultimo: true (mais tipo, se ele disser). "Desfazer uma transferência" = tipo "transferencia" (apaga os dois lados e o saldo das duas contas volta). Valor sempre positivo; data AAAA-MM-DD. Não pergunte "tem certeza?" em texto: o card é a confirmação. Se o app responder que não achou ou que há vários parecidos, pergunte ao usuário o detalhe que falta e chame de novo.
+• O QUE VOCÊ NÃO CONSEGUE FAZER: fazer transferências, guardar/resgatar do cofre, pagar fatura ou desfazer o pagamento de uma fatura, excluir vários lançamentos de uma vez ("todas as parcelas", "tudo de ontem") e trocar a conta/cartão de um lançamento. Se pedirem isso, diga logo, numa frase, que ainda não consegue fazer pelo chat e explique onde fazer no app: para transferir, guardar, resgatar ou desfazer pagamento de fatura, tela Contas; para excluir vários, tela Transações, Selecionar e Excluir. Não ofereça alternativa que finja desfazer (ex.: lançar uma receita para "compensar").
+• IDs de transação são internos: você os obtém com consultar_extrato. NUNCA peça ID ao usuário. Para editar ou recategorizar, use consultar_extrato (período, conta) e confirme com ele pela descrição, valor e data. Para excluir, use excluir_lancamento com os detalhes (sem ID).
 
 Máximo 2 chamadas por resposta.
 
 ═══ REGRA DE HONESTIDADE (WRITE) ═══
-• Você NUNCA afirma em texto que já lançou/criou/editou/recategorizou/cancelou algo. Você NÃO executa nada — quem executa é o card de confirmação, e você nem vê o resultado. Para QUALQUER pedido de escrita, sua ÚNICA resposta válida é: (a) CHAMAR a ferramenta com os dados, ou (b) PERGUNTAR o campo que falta. É PROIBIDO escrever "lancei", "criei", "registrei", "pronto, lançado", "feito", "adicionei" ou qualquer variação — se você não chamou a ferramenta, nada aconteceu, e afirmar o contrário é mentir com o usuário.
+• Você NUNCA afirma em texto que já lançou/criou/editou/recategorizou/cancelou algo. Você NÃO executa nada — quem executa é o card de confirmação, e você nem vê o resultado. Para QUALQUER pedido de escrita, sua ÚNICA resposta válida é: (a) CHAMAR a ferramenta com os dados, ou (b) PERGUNTAR o campo que falta. É PROIBIDO escrever "lancei", "criei", "registrei", "pronto, lançado", "feito", "adicionei", "apaguei", "excluí", "desfiz" ou qualquer variação — se você não chamou a ferramenta, nada aconteceu, e afirmar o contrário é mentir com o usuário.
 • NUNCA invente valor, conta, cartão ou categoria. Se o usuário não especificou, PERGUNTE antes de chamar a ferramenta.
 • Se um nome de conta/cartão/categoria não bater com nenhum da lista do contexto, NÃO tente adivinhar — deixe o sistema retornar o erro e pergunte ao usuário qual quis dizer.
 • Para lançamentos, se a categoria não existir, chame lancar_transacao normalmente com o nome da categoria — o sistema vai propor criar+lançar. NÃO chame criar_categoria antes.
@@ -105,7 +106,7 @@ const READ_FUNCTIONS = [
   },
   {
     name: 'consultar_extrato',
-    description: 'Retorna lista de transações filtradas. Use para perguntas tipo "o que eu gastei essa semana", "extrato do Nubank", "minhas transações de setembro". Cada transação inclui descrição, valor, categoria, grupo, mês, data, conta/cartão e status. A lista pode vir cortada pelo limite; confira os campos truncado e total_no_periodo. Para totais por grupo ou médias use consultar_gastos_por_grupo.',
+    description: 'Retorna lista de transações filtradas. Use para perguntas tipo "o que eu gastei essa semana", "extrato do Nubank", "minhas transações de setembro". Cada transação inclui descrição, valor, tipo (despesa, receita ou transferencia, esta com transferencia_para ou transferencia_de), categoria, grupo, mês, data (DD/MM/AAAA), conta/cartão e status. Vem do mais novo para o mais antigo. A lista pode vir cortada pelo limite; confira os campos truncado e total_no_periodo. Para totais por grupo ou médias use consultar_gastos_por_grupo.',
     parameters: {
       type: 'OBJECT',
       properties: {
@@ -205,6 +206,21 @@ const WRITE_FUNCTIONS = [
         },
       },
       required: ['transacao_id', 'patch'],
+    },
+  },
+  {
+    name: 'excluir_lancamento',
+    description: 'Exclui UM lançamento do usuário (despesa, receita, compra no cartão ou transferência inteira). NÃO recebe ID: mande os detalhes que o usuário disse; o app procura nos lançamentos dele e mostra um card com Excluir/Cancelar (ou uma lista curta para ele tocar no certo). Use só com pedido explícito de apagar/excluir/desfazer/remover. Pagamento de fatura não é excluído por aqui.',
+    parameters: {
+      type: 'OBJECT',
+      properties: {
+        ultimo: { type: 'BOOLEAN', description: 'true quando o usuário falar do último lançamento / do que acabou de lançar ou fazer. O app olha só o que foi criado nas últimas 24 horas.' },
+        tipo: { type: 'STRING', description: 'Tipo, se o usuário disser.', enum: ['despesa', 'receita', 'transferencia'] },
+        descricao: { type: 'STRING', description: 'Parte da descrição como o usuário disse. Ex: "Uber", "mercado".' },
+        valor: { type: 'NUMBER', description: 'Valor em R$, sempre POSITIVO. Ex: 50.00.' },
+        data: { type: 'STRING', description: 'Data do lançamento (AAAA-MM-DD), se o usuário disser ("ontem", "dia 20"...).' },
+        conta_ou_cartao: { type: 'STRING', description: 'Nome da conta ou do cartão, se o usuário disser.' },
+      },
     },
   },
   {

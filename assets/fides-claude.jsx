@@ -1,7 +1,7 @@
 // fides-claude.jsx — Assistente Fides com Gemini 2.5 Flash-Lite
 // Lote A2.2: tools WRITE com card de confirmação + limpeza de histórico após 2h.
-// - 8 tools: 4 READ (consultar_saldo, consultar_extrato, consultar_gastos_por_grupo, consultar_onde_foi) + 4 WRITE
-// - WRITE: lancar, recategorizar, editar, criar_categoria (com card de confirmação)
+// - 9 tools: 4 READ (consultar_saldo, consultar_extrato, consultar_gastos_por_grupo, consultar_onde_foi) + 5 WRITE
+// - WRITE: lancar, recategorizar, editar, criar_categoria, excluir_lancamento (com card de confirmação)
 // - Limpeza automática do chat após 2h de inatividade
 
 const MAX_TOOL_ITERATIONS = 2;
@@ -30,7 +30,17 @@ const WRITE_OUTCOME_SUCCESS_PREFIX = 'Pronto! ';
 const WRITE_OUTCOME_SUCCESS_NO_PARTS = 'Pronto, feito! ✓';
 
 // Tools que requerem confirmação visual antes de executar
-const TOOLS_REQUIRING_CONFIRMATION = ['lancar_transacao', 'recategorizar_transacao', 'editar_transacao', 'criar_categoria'];
+const TOOLS_REQUIRING_CONFIRMATION = ['lancar_transacao', 'recategorizar_transacao', 'editar_transacao', 'criar_categoria', 'excluir_lancamento'];
+
+// Excluir pelo assistente (analises/assistente-excluir, aprovado em 30/12/2026).
+// O modelo nunca manda ID: manda critérios e o app procura nos lançamentos do
+// próprio usuário. "O último" olha só o que foi criado nas últimas 24 h.
+const EXCLUIR_JANELA_MS = 24 * 60 * 60 * 1000;
+const EXCLUIR_MAX_OPCOES = 5;
+// Sem acento e em minúsculas, para comparar descrições e nomes.
+function cla_norm(x) {
+  return String(x == null ? '' : x).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
+}
 
 // C5 (Phase 24): "Desfazer" por 1 hora depois do "Pronto!". O registro fica
 // só na memória desta aba (não vai para o sessionStorage nem para a IA): só
@@ -386,26 +396,42 @@ function FidesAssistant() {
 
       if (filtroCartaoQ) {
         pool = pool.filter(t => {
-          const card = cards.find(c => c.id === t.card_id);
+          const card = cards.find(c => c.id === t.card_id || c.id === t.acct);
           if (!card) return false;
           return card.name.toLowerCase().includes(filtroCartaoQ);
         });
       }
 
+      // Mais novo primeiro: data e, no mesmo dia, hora de criação.
+      pool = pool.slice().sort((a, b) =>
+        String(cla_isoDaTx(b) || '').localeCompare(String(cla_isoDaTx(a) || ''))
+        || String(b.createdAtDb || '').localeCompare(String(a.createdAtDb || '')));
+      const nomeConta = (t) => {
+        const a = accounts.find(x => x.id === t.acct || x.id === t.account_id);
+        if (a) return a.name;
+        const c = cards.find(x => x.id === t.acct || x.id === t.card_id);
+        return c ? c.name : null;
+      };
       const items = pool.slice(0, limite).map(t => {
         const cat = categories[t.cat] || {};
         const accObj = accounts.find(a => a.id === t.acct || a.id === t.account_id);
-        const cardObj = cards.find(c => c.id === t.card_id);
+        const cardObj = cards.find(c => c.id === t.card_id || c.id === t.acct);
+        // Transferência: os dois lados vêm marcados e dizem de onde/para onde.
+        const outro = t.isTransfer && t.transferGroup
+          ? transactions.find(x => x.transferGroup === t.transferGroup && x !== t && (x._id || x.id) !== (t._id || t.id))
+          : null;
+        const iso = cla_isoDaTx(t);
         return {
           id: t._id || t.id,
           descricao: limpa(t.desc, 80),
           valor: Number(t.val) || 0,
-          tipo: (Number(t.val) || 0) >= 0 ? 'receita' : 'despesa',
+          tipo: t.isTransfer && t.transferGroup ? 'transferencia' : ((Number(t.val) || 0) >= 0 ? 'receita' : 'despesa'),
+          ...(outro ? ((Number(t.val) || 0) < 0 ? { transferencia_para: nomeConta(outro) } : { transferencia_de: nomeConta(outro) }) : {}),
           categoria: limpa(cat.label || t.cat || '—', 40),
           categoria_id: t.cat,
           grupo: cat.group || null,
           mes: txMonth(t),
-          data: t.d || '',
+          data: iso ? dataBR(iso) : (t.d || ''),
           conta: accObj ? accObj.name : null,
           cartao: cardObj ? cardObj.name : null,
           status: t.status || 'pago',
@@ -671,10 +697,119 @@ function FidesAssistant() {
     return { error: `Tool ${name} não suportada.` };
   };
 
+  // ── Excluir pelo assistente: achar o lançamento sem ID ─────────────────
+  // Linhas automáticas da fatura (pagamento com recibo e "Restante do cartão")
+  // e pagamentos antigos (movimentação sem transfer_group) não se apagam pelo chat.
+  const idsAutomaticos = () => {
+    const ids = new Set();
+    Object.values(fs.cardInvoices || {}).forEach(r => {
+      if (r && r.payment_tx_id) ids.add(r.payment_tx_id);
+      if (r && r.gap_tx_id) ids.add(r.gap_tx_id);
+    });
+    return ids;
+  };
+  const ehAutomatica = (t, autos) => autos.has(t._id || t.id) || (!!t.isTransfer && !t.transferGroup);
+  const nomeOrigem = (t) => {
+    const c = (cards || []).find(x => x.id === t.acct || x.id === t.card_id);
+    if (c) return { tipo: 'cartao', nome: c.name, obj: c };
+    const a = (accounts || []).find(x => x.id === t.acct || x.id === t.account_id);
+    return a ? { tipo: 'conta', nome: a.name, obj: a } : { tipo: 'conta', nome: '—', obj: null };
+  };
+  // Junta os dois lados de uma transferência num candidato só.
+  const montarCandidatos = (lista) => {
+    const grupos = {}, out = [];
+    for (const t of lista) {
+      if (t.isTransfer && t.transferGroup) {
+        if (!grupos[t.transferGroup]) { grupos[t.transferGroup] = { tipo: 'transferencia', linhas: [] }; out.push(grupos[t.transferGroup]); }
+        grupos[t.transferGroup].linhas.push(t);
+      } else {
+        out.push({ tipo: (Number(t.val) || 0) >= 0 ? 'receita' : 'despesa', linhas: [t] });
+      }
+    }
+    return out.map(c => {
+      if (c.tipo !== 'transferencia') return { ...c, principal: c.linhas[0] };
+      const saida = c.linhas.find(t => Number(t.val) < 0) || c.linhas[0];
+      const entrada = c.linhas.find(t => t !== saida) || null;
+      return { ...c, principal: saida, saida, entrada };
+    });
+  };
+  const criadoEm = (c) => c.linhas.reduce((m, t) => (t.createdAtDb && t.createdAtDb > m ? t.createdAtDb : m), '');
+  const resolverExclusao = async (args) => {
+    const r = fs.refreshData ? await fs.refreshData() : null;
+    const lista = (r && r.ok && Array.isArray(r.transactions)) ? r.transactions : (transactions || []);
+    const desatualizado = !!(r && !r.ok && r.motivo === 'erro');
+    const autos = idsAutomaticos();
+    let cands = montarCandidatos(lista);
+
+    const tipo = ['despesa', 'receita', 'transferencia'].includes(args.tipo) ? args.tipo : null;
+    const desc = cla_norm(args.descricao);
+    const valor = args.valor != null && args.valor !== '' ? Math.abs(Number(args.valor)) : null;
+    const data = /^\d{4}-\d{2}-\d{2}$/.test(String(args.data || '')) ? String(args.data) : null;
+    const ref = cla_norm(args.conta_ou_cartao);
+    const ultimo = args.ultimo === true || args.ultimo === 'true';
+    if (!ultimo && !tipo && !desc && valor == null && !data && !ref) {
+      return { error: 'Preciso de pelo menos um detalhe do lançamento (descrição, valor, data ou conta). Pergunte ao usuário qual é.' };
+    }
+    if (tipo) cands = cands.filter(c => c.tipo === tipo);
+    if (desc) cands = cands.filter(c => c.linhas.some(t => { const d = cla_norm(t.desc); return d && (d.includes(desc) || (d.length >= 3 && desc.includes(d))); }));
+    if (valor != null && Number.isFinite(valor)) cands = cands.filter(c => c.linhas.some(t => Math.abs(Math.abs(Number(t.val) || 0) - valor) < 0.005));
+    if (data) cands = cands.filter(c => c.linhas.some(t => cla_isoDaTx(t) === data));
+    if (ref) cands = cands.filter(c => c.linhas.some(t => { const n = cla_norm(nomeOrigem(t).nome); return n && (n.includes(ref) || (n.length >= 3 && ref.includes(n))); }));
+
+    const naoAuto = cands.filter(c => !c.linhas.some(t => ehAutomatica(t, autos)));
+    if (ultimo) {
+      // 1º: o que o assistente lançou nesta aba (registro do "Desfazer").
+      const regs = Object.values(CLA_DESFAZER).filter(g => g && Date.now() < g.ate).sort((a, b) => b.ate - a.ate);
+      for (const g of regs) {
+        const a = (g.acoes || []).find(x => x.tipo === 'apagar');
+        const c = a && naoAuto.find(k => k.linhas.some(t => (t._id || t.id) === a.txId));
+        if (c) return { resolved: { candidatos: [c], escolhido: 0, desatualizado } };
+      }
+      // 2º: o que foi criado nas últimas 24 h, mais novo primeiro.
+      const limite = new Date(Date.now() - EXCLUIR_JANELA_MS).toISOString();
+      const recentes = naoAuto.filter(c => { const m = criadoEm(c); return m && m >= limite; })
+        .sort((a, b) => criadoEm(b).localeCompare(criadoEm(a)));
+      if (!recentes.length) return { error: 'Não achei nada lançado nas últimas 24 horas com esses dados. Pergunte ao usuário a descrição, o valor ou a data do lançamento.' };
+      // Empate (parcelas ou recorrências criadas juntas): a pessoa escolhe.
+      const topo = Date.parse(criadoEm(recentes[0]));
+      const empate = recentes.filter(c => Math.abs(Date.parse(criadoEm(c)) - topo) < 2000);
+      if (empate.length > EXCLUIR_MAX_OPCOES) return { error: 'Vários lançamentos foram criados juntos agora há pouco. Pergunte ao usuário qual deles (descrição, valor ou data).' };
+      return { resolved: { candidatos: empate, escolhido: empate.length === 1 ? 0 : null, desatualizado } };
+    }
+    if (!naoAuto.length) {
+      if (cands.length) return { resolved: { candidatos: [cands[0]], escolhido: 0, bloqueado: true, desatualizado } };
+      return { error: 'Não achei nenhum lançamento com esses dados. Pergunte ao usuário outro detalhe (descrição como aparece no app, valor, data ou conta).' };
+    }
+    if (naoAuto.length > EXCLUIR_MAX_OPCOES) {
+      return { error: `Achei ${naoAuto.length} lançamentos parecidos. Pergunte ao usuário mais um detalhe (valor, data ou conta) para achar o certo.` };
+    }
+    return { resolved: { candidatos: naoAuto, escolhido: naoAuto.length === 1 ? 0 : null, desatualizado } };
+  };
+  // Fatura do cartão já paga (há recibo do mês)?
+  const faturaPaga = (t, o) => !!(o.tipo === 'cartao' && o.obj && (fs.cardInvoices || {})[`${o.obj.id}|${t.mes}`]);
+  const executarExclusao = async (resolved) => {
+    const c = resolved.candidatos[resolved.escolhido];
+    if (!c) return { cancelled: true, message: 'Nenhum lançamento escolhido.' };
+    const t = c.principal;
+    const ok = await deleteTransaction(t._id || t.id);
+    if (ok !== true) {
+      // A loja já mostra o aviso do erro (toast); no modo demonstração ela não grava.
+      return { error: 'EXECUTION_ERROR', localTerminal: true,
+        message: fs.mode && fs.mode !== 'live' ? 'No modo demonstração não dá para excluir.' : 'Não excluí: nada mudou. Tente de novo em Transações.' };
+    }
+    const v = fmtBRL(Math.abs(Number(t.val) || 0));
+    if (c.tipo === 'transferencia') {
+      const de = nomeOrigem(c.saida).nome, para = c.entrada ? nomeOrigem(c.entrada).nome : '—';
+      return { success: true, message: `Excluí a transferência de ${v} de ${de} para ${para}. O saldo das duas contas voltou.` };
+    }
+    return { success: true, message: `Excluí "${limpa(t.desc, 60)}" (${v}).` };
+  };
+
   // Executar tool WRITE após confirmação do usuário
   const executeWriteTool = async (toolCall, resolved) => {
     const { name } = toolCall;
     try {
+      if (name === 'excluir_lancamento') return await executarExclusao(resolved);
       if (name === 'lancar_transacao') {
         const r = resolved;
         if (r.createCategory) {
@@ -760,8 +895,21 @@ function FidesAssistant() {
   // Executar tools (loop principal)
   const executeTools = async (toolCalls) => {
     const results = [];
+    // Excluir vem sozinho: nunca junto de outra escrita, e só 1 por resposta.
+    const nomes = (toolCalls || []).map(tc => tc && tc.name);
+    const temOutraEscrita = nomes.some(n => n !== 'excluir_lancamento' && TOOLS_REQUIRING_CONFIRMATION.includes(n));
+    let exclusoes = 0;
     for (const tc of toolCalls) {
       try {
+        if (tc.name === 'excluir_lancamento') {
+          exclusoes++;
+          if (temOutraEscrita || exclusoes > 1) {
+            results.push({ name: tc.name, args: tc.args, id: tc.id, result: { error: 'EXCLUSAO_SOZINHA', message: temOutraEscrita
+              ? 'A exclusão precisa vir sozinha, sem outra ação junto. Faça uma coisa de cada vez: termine a outra ação e peça a exclusão depois.'
+              : 'Só dá para excluir 1 lançamento por vez. Exclua o primeiro e peça o próximo depois.' } });
+            continue;
+          }
+        }
         // CR-01 (13-05, defesa em profundidade / D-01): guarda redundante do
         // lado cliente — mesmo que o servidor já revalide (api/assistant.js),
         // conta free nunca abre o card de confirmação de uma WRITE tool.
@@ -772,8 +920,8 @@ function FidesAssistant() {
           continue;
         }
         if (TOOLS_REQUIRING_CONFIRMATION.includes(tc.name)) {
-          // Resolver args (resolver UUIDs)
-          const resolution = resolveWriteToolArgs(tc);
+          // Resolver args (resolver UUIDs). Excluir procura o lançamento (async: relê do banco).
+          const resolution = tc.name === 'excluir_lancamento' ? await resolverExclusao(tc.args || {}) : resolveWriteToolArgs(tc);
           if (resolution.error) {
             results.push({ name: tc.name, args: tc.args, id: tc.id, result: { error: 'RESOLUTION_ERROR', message: resolution.error } });
             continue;
@@ -788,7 +936,10 @@ function FidesAssistant() {
           });
           setPendingConfirmation(null);
           if (confirmed === 'cancel') {
-            results.push({ name: tc.name, args: tc.args, id: tc.id, result: { cancelled: true, message: 'Usuário cancelou a operação.' } });
+            const bloq = tc.name === 'excluir_lancamento' && resolution.resolved && resolution.resolved.bloqueado;
+            results.push({ name: tc.name, args: tc.args, id: tc.id, result: bloq
+              ? { cancelled: true, bloqueado: true, message: 'Lançamento automático da fatura: não se exclui pelo chat.' }
+              : { cancelled: true, message: 'Usuário cancelou a operação.' } });
             continue;
           }
           // Executar
@@ -882,7 +1033,9 @@ function FidesAssistant() {
       const res = r && r.result;
       if (!res) continue;
       if (res.success) { anySuccess = true; if (res.message) parts.push(res.message); }
+      else if (res.bloqueado) { return 'Tudo bem, esse lançamento continua como está.'; }
       else if (res.cancelled) { anyCancel = true; }
+      else if (res.localTerminal) { return res.message || 'Nada mudou.'; }
     }
     if (anySuccess) return parts.length ? `${WRITE_OUTCOME_SUCCESS_PREFIX}${parts.join(' ')}` : WRITE_OUTCOME_SUCCESS_NO_PARTS;
     if (anyCancel) return WRITE_OUTCOME_CANCEL;
@@ -917,7 +1070,7 @@ function FidesAssistant() {
   const claimsWriteCompletion = (text) => {
     const t = String(text || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
     if (!t.trim()) return false;
-    return /\b(lancei|lancado|lancada|lancados|lancadas|criei|criada|criado|criados|criadas|cancelei|cancelada|cancelado|editei|editada|editado|registrei|registrada|registrado|adicionei|adicionada|adicionado|recategorizei)\b/.test(t);
+    return /\b(lancei|lancado|lancada|lancados|lancadas|criei|criada|criado|criados|criadas|cancelei|cancelada|cancelado|editei|editada|editado|registrei|registrada|registrado|adicionei|adicionada|adicionado|recategorizei|apaguei|apagado|apagada|exclui|excluido|excluida|desfiz|desfeito|desfeita|removi|removido|removida)\b/.test(t);
   };
 
   // C5: guarda o que dá para desfazer deste lote (só sucesso) por 1 hora.
@@ -1059,7 +1212,7 @@ function FidesAssistant() {
           // precisa interpretar os dados / ajudar a recuperar.
           const allWrite = data.tool_calls.every(tc => TOOLS_REQUIRING_CONFIRMATION.includes(tc.name));
           const allTerminal = Array.isArray(toolResults) && toolResults.length > 0
-            && toolResults.every(r => r && r.result && (r.result.success || r.result.cancelled));
+            && toolResults.every(r => r && r.result && (r.result.success || r.result.cancelled || r.result.localTerminal));
           if (allWrite && allTerminal) {
             setMessages(prev => [...prev, { role: 'assistant', content: synthesizeWriteReply(toolResults), ts: Date.now(), writeOutcome: true, undoKey: registrarDesfazer(toolResults) }]);
             setCooldown(COOLDOWN_NORMAL_SEC);
@@ -1149,9 +1302,104 @@ function FidesAssistant() {
   const sendDisabled = !input.trim() || thinking || cooldown > 0 || !!pendingConfirmation;
 
   // Render card de confirmação inline
+  // Card do excluir: montado só com as linhas lidas do banco, nunca com texto do modelo.
+  const renderExclusaoCard = (resolved, onDecide) => {
+    const { candidatos, escolhido, bloqueado, desatualizado } = resolved;
+    const escolher = (i) => { resolved.escolhido = i; setPendingConfirmation(p => (p ? { ...p } : p)); };
+    const fmtCriado = (iso) => {
+      const d = iso ? new Date(iso) : null;
+      if (!d || isNaN(d)) return null;
+      return `${String(d.getDate()).padStart(2, '0')}/${String(d.getMonth() + 1).padStart(2, '0')} às ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+    };
+    const linha = (label, value, k) => (
+      <div key={k || label} className="cla-confirm-row">
+        <span className="cla-confirm-label">{label}</span>
+        <strong className="cla-confirm-value">{value}</strong>
+      </div>
+    );
+    const nomeMes = (mes) => { const [y, m] = String(mes || '').split('-').map(Number); return y && m ? monthLabel(mes) : ''; };
+    const btnStyle = { touchAction: 'manipulation', WebkitTapHighlightColor: 'transparent' };
+
+    // 2 a 5 parecidos: a pessoa toca no certo.
+    if (escolhido == null) {
+      return (
+        <div className="cla-confirm-card cla-excluir">
+          <div className="cla-confirm-title">🗑️ Qual lançamento excluir?</div>
+          <div className="cla-excluir-lista" role="radiogroup" aria-label="Escolha o lançamento">
+            {candidatos.map((c, i) => {
+              const t = c.principal, o = nomeOrigem(t);
+              const outroMes = t.mes && t.mes !== selectedMonth ? ` · ${nomeMes(t.mes)}` : '';
+              return (
+                <button key={i} type="button" role="radio" aria-checked="false" className="cla-excluir-opcao" style={btnStyle} onClick={() => escolher(i)}>
+                  <span className="cla-excluir-opcao-desc">{c.tipo === 'transferencia' ? `Transferência ${nomeOrigem(c.saida).nome} → ${c.entrada ? nomeOrigem(c.entrada).nome : '—'}` : (t.desc || '—')}</span>
+                  <span className="cla-excluir-opcao-meta">{fmtBRL(Math.abs(Number(t.val) || 0))} · {dataBR(cla_isoDaTx(t))} · {o.nome}{outroMes}</span>
+                </button>
+              );
+            })}
+          </div>
+          <div className="cla-confirm-actions">
+            <button className="cla-confirm-cancel" style={btnStyle} onClick={() => onDecide('cancel')}>Cancelar</button>
+          </div>
+        </div>
+      );
+    }
+
+    const c = candidatos[escolhido], t = c.principal, o = nomeOrigem(t);
+    const v = fmtBRL(Math.abs(Number(t.val) || 0));
+    const criado = fmtCriado(criadoEm(c));
+    const rows = [];
+    const avisos = [];
+    if (bloqueado) {
+      rows.push(linha('Lançamento', t.desc || '—'), linha('Valor', v), linha('Data', dataBR(cla_isoDaTx(t))), linha(o.tipo === 'cartao' ? 'Cartão' : 'Conta', o.nome));
+      return (
+        <div className="cla-confirm-card cla-excluir is-bloqueado">
+          <div className="cla-confirm-title">⚠️ Esse eu não excluo por aqui</div>
+          <div className="cla-confirm-details">{rows}</div>
+          <p className="cla-excluir-aviso">Ele faz parte do pagamento de uma fatura. Excluir pelo chat deixaria a fatura errada. Para desfazer, vá em Contas › cartão › Desfazer pagamento.</p>
+          <div className="cla-confirm-actions">
+            <button className="cla-confirm-ok" style={btnStyle} onClick={() => onDecide('cancel')}>Entendi</button>
+          </div>
+        </div>
+      );
+    }
+    let titulo;
+    if (c.tipo === 'transferencia') {
+      const de = nomeOrigem(c.saida).nome, para = c.entrada ? nomeOrigem(c.entrada).nome : '—';
+      titulo = '🗑️ Excluir transferência?';
+      rows.push(linha('De → Para', `${de} → ${para}`), linha('Valor', v), linha('Data', dataBR(cla_isoDaTx(t))));
+      avisos.push(`O saldo de ${de} volta a ter ${v} a mais, e o de ${para}, ${v} a menos. Os dois lados somem juntos.`);
+    } else {
+      titulo = c.tipo === 'receita' ? '🗑️ Excluir receita?' : '🗑️ Excluir despesa?';
+      rows.push(linha('Descrição', t.desc || '—'), linha('Valor', v), linha('Data', dataBR(cla_isoDaTx(t))), linha(o.tipo === 'cartao' ? 'Cartão' : 'Conta', o.nome));
+      if (o.tipo === 'cartao') {
+        if (faturaPaga(t, o)) avisos.push(`A fatura de ${nomeMes(t.mes) || 'este mês'} já foi paga: o valor passa para o "Restante" do cartão e o saldo da conta não muda.`);
+        else avisos.push(`O limite usado do cartão diminui ${v}. O saldo das contas não muda.`);
+      } else if (t.status === 'pago' || t.status === 'cleared') {
+        avisos.push(c.tipo === 'receita' ? `O saldo de ${o.nome} fica ${v} menor.` : `O saldo de ${o.nome} fica ${v} maior.`);
+      }
+      if (/\b\d{1,2}\s*\/\s*\d{1,2}\b/.test(String(t.desc || ''))) avisos.push('Apaga só esta parcela. As outras continuam.');
+      if (t.recur || t.commitmentId) avisos.push(`Apaga só este mês${t.mes ? ` (${nomeMes(t.mes)})` : ''}. Os próximos continuam.`);
+    }
+    if (criado) rows.push(linha('Lançado em', criado));
+    if (desatualizado) avisos.push('Não consegui reler seus dados agora: pode faltar o que foi lançado em outro aparelho há pouco.');
+    avisos.push('Não dá para desfazer pelo chat.');
+    return (
+      <div className="cla-confirm-card cla-excluir">
+        <div className="cla-confirm-title">{titulo}</div>
+        <div className="cla-confirm-details">{rows}</div>
+        {avisos.map((a, i) => <p key={i} className="cla-excluir-aviso">{a}</p>)}
+        <div className="cla-confirm-actions">
+          <button className="cla-confirm-cancel" style={btnStyle} onClick={() => onDecide('cancel')}>Cancelar</button>
+          <button className="cla-confirm-ok cla-confirm-danger" style={btnStyle} onClick={() => onDecide('confirm')}>Excluir</button>
+        </div>
+      </div>
+    );
+  };
+
   const renderConfirmationCard = () => {
     if (!pendingConfirmation) return null;
     const { toolCall, resolved, onDecide } = pendingConfirmation;
+    if (toolCall.name === 'excluir_lancamento') return renderExclusaoCard(resolved, onDecide);
     let title = '';
     let details = [];
 

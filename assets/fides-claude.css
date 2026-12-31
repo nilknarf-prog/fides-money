@@ -388,6 +388,43 @@
   opacity: 0.8;
 }
 
+/* ─── Excluir pelo assistente (card de exclusão) ─── */
+.cla-excluir .cla-confirm-title { color: var(--bad, #9B2C2C); }
+.cla-excluir.is-bloqueado .cla-confirm-title { color: var(--warn, #B45309); }
+.cla-confirm-ok.cla-confirm-danger { background: var(--bad, #9B2C2C); }
+.cla-excluir-aviso {
+  margin: 0;
+  font-size: var(--fs-13);
+  line-height: 1.4;
+  color: var(--ink-2, #555);
+}
+.cla-excluir.is-bloqueado .cla-excluir-aviso {
+  background: var(--warn-soft, #FEF0D6);
+  color: var(--ink, #1a1a1a);
+  padding: 8px 10px;
+  border-radius: 8px;
+}
+.cla-excluir-lista { display: flex; flex-direction: column; gap: 6px; }
+.cla-excluir-opcao {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  width: 100%;
+  min-height: 48px;
+  padding: 8px 12px;
+  text-align: left;
+  background: var(--bg, #fff);
+  border: 1px solid var(--border, #ddd);
+  border-radius: 8px;
+  cursor: pointer;
+  font: inherit;
+  color: var(--ink, #1a1a1a);
+}
+.cla-excluir-opcao:active { opacity: 0.7; }
+.cla-excluir-opcao-desc { font-weight: 600; font-size: var(--fs-14); word-break: break-word; }
+.cla-excluir-opcao-meta { font-size: var(--fs-13); color: var(--ink-2, #555); }
+
 /* ─── A2.2: Toast (criar_categoria) ─── */
 .cla-toast {
   position: absolute;
