@@ -112,6 +112,20 @@
     );
   }
 
+  // O diálogo some no soltar do dedo, e o clique que o navegador manda logo
+  // depois cairia no que está embaixo (abria outro lançamento, um seletor...).
+  // Engole só esse clique.
+  function engolirClique() {
+    function para(e) { e.stopPropagation(); e.preventDefault(); if (e.type === 'click') solta(); }
+    function solta() {
+      document.removeEventListener('mousedown', para, true);
+      document.removeEventListener('click', para, true);
+    }
+    document.addEventListener('mousedown', para, true);
+    document.addEventListener('click', para, true);
+    setTimeout(solta, 300);
+  }
+
   // ===== Componente ConfirmDialog (controlado) =====
   // Props:
   //   open: bool
@@ -148,7 +162,7 @@
         'aria-modal': 'true',
         'aria-labelledby': 'fui-dialog-title',
         onPointerUp: function (e) {
-          if (e.target === e.currentTarget && props.onCancel) props.onCancel();
+          if (e.target === e.currentTarget && props.onCancel) { engolirClique(); props.onCancel(); }
         }
       },
       React.createElement(
@@ -170,7 +184,7 @@
             {
               className: 'fui-btn fui-btn-ghost',
               type: 'button',
-              onPointerUp: function () { if (props.onCancel) props.onCancel(); }
+              onPointerUp: function () { engolirClique(); if (props.onCancel) props.onCancel(); }
             },
             cancelLabel
           ),
@@ -180,7 +194,7 @@
               className: 'fui-btn ' + (destructive ? 'fui-btn-danger' : 'fui-btn-primary'),
               type: 'button',
               autoFocus: true,
-              onPointerUp: function () { if (props.onConfirm) props.onConfirm(); }
+              onPointerUp: function () { engolirClique(); if (props.onConfirm) props.onConfirm(); }
             },
             confirmLabel
           )

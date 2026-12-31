@@ -2201,6 +2201,28 @@ function TxKpi({ label, value, accent, delta, spark, kind, variant, pendingCount
 }
 
 // ─── Modal: Editar Transação ──────────────────────────────────
+// Salvar nunca fica mudo: o que falta aparece no campo, e descrição em branco
+// vira pergunta. Usado em Lançar e em Editar.
+var SEM_DESCRICAO = 'Sem descrição';
+function perguntarSemDescricao(confirmar, botao) {
+  return confirmar({
+    title: 'Salvar sem descrição?',
+    message: 'O lançamento vai aparecer como "' + SEM_DESCRICAO + '". Depois você pode tocar nele e escrever o nome.',
+    confirmLabel: botao,
+    cancelLabel: 'Escrever',
+  });
+}
+// Leva a pessoa até o campo que falta.
+function irParaCampo(ref) {
+  var el = ref.current;
+  if (!el) return;
+  el.focus({ preventScroll: true });
+  el.scrollIntoView({ block: 'center' });
+}
+function ErroCampo({ children }) {
+  return <span className="fds-tx-campo-erro" role="alert">{children}</span>;
+}
+
 function EditTxModal({ tx, onClose }) {
   const { categories, updateTransaction, deleteTransaction, accountsPicker: accounts, cards } = useFides();
   const { confirm: confirmDelete, ConfirmHost } = window.FidesUI.useConfirm();
@@ -2228,8 +2250,13 @@ function EditTxModal({ tx, onClose }) {
     if (isCard) setStatus('pendente');
   }, [isCard]);
 
-  const handleSave = () => {
+  const [erroValor, setErroValor] = React.useState(false);
+  const refDesc = React.useRef(null), refValor = React.useRef(null);
+
+  const handleSave = async () => {
     const numVal = parseVal(val);
+    if (!(numVal > 0)) { setErroValor(true); irParaCampo(refValor); return; }
+    if (!desc.trim() && !(await perguntarSemDescricao(confirmDelete, 'Salvar assim'))) { irParaCampo(refDesc); return; }
     // FIX-EDIT-MES: recalcular mes de fatura se for cartao de credito
     let mesFinal;
     if (pay === 'credito' && acct && date) {
@@ -2241,7 +2268,7 @@ function EditTxModal({ tx, onClose }) {
       }
     }
     updateTransaction(tx._id, {
-      desc,
+      desc: desc.trim() ? desc : SEM_DESCRICAO,
       val:    kind === 'despesa' ? -numVal : numVal,
       cat,
       acct,
@@ -2261,9 +2288,8 @@ function EditTxModal({ tx, onClose }) {
   };
 
   const catEntries = Object.entries(categories);
-  const canSave = desc.trim().length > 0 && parseVal(val) > 0;
 
-  return (
+  return (<>
     <div className="fds-modal-backdrop" onClick={onClose}>
       <div className="fds-modal" onClick={(e) => e.stopPropagation()}>
         <header className="fds-modal-head">
@@ -2299,7 +2325,7 @@ function EditTxModal({ tx, onClose }) {
           {/* Descrição */}
           <div className="fds-field">
             <label className="fds-label">Descrição</label>
-            <input className="fds-input" value={desc}
+            <input className="fds-input" ref={refDesc} value={desc}
                    onChange={(e) => setDesc(e.target.value)}
                    placeholder="Ex: Supermercado"/>
           </div>
@@ -2307,9 +2333,10 @@ function EditTxModal({ tx, onClose }) {
           {/* Valor */}
           <div className="fds-field">
             <label className="fds-label">Valor (R$)</label>
-            <input className="fds-input" value={val}
-                   onChange={(e) => setVal(e.target.value)}
+            <input className="fds-input" ref={refValor} value={val} aria-invalid={erroValor}
+                   onChange={(e) => { setVal(e.target.value); setErroValor(false); }}
                    placeholder="0,00" inputMode="decimal"/>
+            {erroValor && <ErroCampo>Digite um valor maior que zero.</ErroCampo>}
           </div>
 
           {/* Data */}
@@ -2365,21 +2392,25 @@ function EditTxModal({ tx, onClose }) {
           </button>
           <div className="fds-modal-foot-actions">
             <button className="fds-btn-ghost" onClick={onClose}>Cancelar</button>
-            <button className="fds-btn-primary" onClick={handleSave} disabled={!canSave}>
+            <button className="fds-btn-primary" onClick={handleSave}>
               <Icon.Check size={14}/> Salvar alterações
             </button>
           </div>
         </footer>
       </div>
-      <ConfirmHost />
     </div>
-  );
+    {/* Fora do fundo: tocar na pergunta não pode fechar a janela. */}
+    <ConfirmHost />
+  </>);
 }
 
 // ─── Modal: Nova Transação ────────────────────────────────────
 function NovaTransacaoModal({ open, onClose, onSave, variant, onIrRenda }) {
   const { categories, openCategoryModal, accountsPicker: accounts, cards, transferFunds, addTransaction, addTransactions, categoryUsage, temRendaPrevista, commitmentsReady } = useFides();
   const toast = window.FidesUI.useToast();
+  const { confirm: perguntar, ConfirmHost } = window.FidesUI.useConfirm();
+  const [erro, setErro] = React.useState(null); // 'valor' | 'origem' | 'destino' | null
+  const refDesc = React.useRef(null), refValor = React.useRef(null), refOrigem = React.useRef(null), refDestino = React.useRef(null);
   const { rendered, closing, requestClose } = window.FidesUI.useModalClose(open, onClose);
   const today = new Date();
   const todayStr = `${String(today.getDate()).padStart(2,'0')}/${String(today.getMonth()+1).padStart(2,'0')}/${today.getFullYear()}`;
@@ -2425,6 +2456,28 @@ function NovaTransacaoModal({ open, onClose, onSave, variant, onIrRenda }) {
     }
   }, [kind]);
 
+  const resetForm = () => {
+    setErro(null);
+    setKind('despesa');
+    setPay('debito');
+    setCat('mercado');
+    setPaid(true);
+    setRecur(false);
+    setRecurMode('fixo');
+    setParcelas(1);
+    setDesc('');
+    setVal('');
+    setDate(todayStr);
+    setToAcct('');
+  };
+
+  // Lançou e fechou: limpa só depois que a janela some, para a próxima abrir
+  // vazia. Quem fecha sem lançar não perde o que digitou.
+  const limparAoFechar = React.useRef(false);
+  React.useEffect(() => {
+    if (!rendered && limparAoFechar.current) { limparAoFechar.current = false; resetForm(); }
+  }, [rendered]);
+
   if (!rendered) return null;
   const accentByKind = kind === 'despesa' ? 'var(--bad)' : kind === 'receita' ? 'var(--ok)' : 'var(--info)';
 
@@ -2454,9 +2507,13 @@ function NovaTransacaoModal({ open, onClose, onSave, variant, onIrRenda }) {
     : (projectedPct != null && projectedPct >= 80) ? 'warn'
     : 'ok';
 
-  const canSave = kind === 'transferencia'
-    ? (acct && toAcct && acct !== toAcct && parseVal(val) > 0)
-    : (desc.trim() && parseVal(val) > 0 && (pay !== 'debito' || accounts.length > 0));
+  // O que falta para lançar, na ordem da tela.
+  const oQueFalta = () => {
+    if (!(parseVal(val) > 0)) return ['valor', refValor];
+    if (kind === 'transferencia' && !acct) return ['origem', refOrigem];
+    if (kind === 'transferencia' && (!toAcct || toAcct === acct)) return ['destino', refDestino];
+    return null;
+  };
 
   // Build a list of transactions — one per parcela (crédito) ou por mês de recorrência (débito), ou apenas 1
   const buildTxs = () => {
@@ -2489,7 +2546,7 @@ function NovaTransacaoModal({ open, onClose, onSave, variant, onIrRenda }) {
       return {
         d: dStr,
         mes: mesStr,
-        desc: desc.trim(),
+        desc: desc.trim() || SEM_DESCRICAO,
         cat,
         acct: acctId,
         val: signed,
@@ -2502,22 +2559,16 @@ function NovaTransacaoModal({ open, onClose, onSave, variant, onIrRenda }) {
     });
   };
 
-  const resetForm = () => {
-    setKind('despesa');
-    setPay('debito');
-    setCat('mercado');
-    setPaid(true);
-    setRecur(false);
-    setRecurMode('fixo');
-    setParcelas(1);
-    setDesc('');
-    setVal('');
-    setDate(todayStr);
-    setToAcct('');
-  };
-
   const handleSave = async (keepOpen = false) => {
-    if (!canSave) return;
+    if (saving) return; // evita lançamento duplicado por toque repetido
+    const falta = oQueFalta();
+    if (falta) { setErro(falta[0]); irParaCampo(falta[1]); return; }
+    if (kind !== 'transferencia' && pay === 'debito' && accounts.length === 0) {
+      toast.error('Adicione uma conta antes de lançar.');
+      return;
+    }
+    if (kind !== 'transferencia' && !desc.trim()
+        && !(await perguntarSemDescricao(perguntar, 'Lançar assim'))) { irParaCampo(refDesc); return; }
     if (kind === 'transferencia') {
       const originAcct = accounts.find(a => a.id === acct);
       if (originAcct && originAcct.balance <= 0) {
@@ -2535,11 +2586,10 @@ function NovaTransacaoModal({ open, onClose, onSave, variant, onIrRenda }) {
       const ok = await transferFunds({ from: acct, to: toAcct, val: parseVal(val), date: iso, desc: desc.trim() });
       if (ok) {
         toast.success('Transferência lançada');
-        if (keepOpen) { resetForm(); } else { requestClose(); }
+        if (keepOpen) { resetForm(); } else { limparAoFechar.current = true; requestClose(); }
       }
       return;
     }
-    if (saving) return; // evita lançamento duplicado por toque repetido
     const txs = buildTxs();
     setSaving(true);
     let ok = false;
@@ -2575,10 +2625,10 @@ function NovaTransacaoModal({ open, onClose, onSave, variant, onIrRenda }) {
     } else {
       toast.success(msg, 5000);
     }
-    if (keepOpen) { resetForm(); } else { requestClose(); }
+    if (keepOpen) { resetForm(); } else { limparAoFechar.current = true; requestClose(); }
   };
 
-  return (
+  return (<>
     <div className={"fds-modal-backdrop" + (closing ? " is-closing" : "")} onClick={requestClose}>
       <div className={"fds-modal" + (closing ? " is-closing" : "")} onClick={(e) => e.stopPropagation()}>
         <header className="fds-modal-head">
@@ -2596,7 +2646,7 @@ function NovaTransacaoModal({ open, onClose, onSave, variant, onIrRenda }) {
             ['receita','Receita', Icon.TrendUp],
             ['transferencia','Transferência', Icon.Arrow],
           ].map(([k,l,Ic]) => (
-            <button key={k} className={`${kind===k?'on':''}`} onClick={() => { setKind(k); if (k !== 'despesa') setPay('debito'); }}>
+            <button key={k} className={`${kind===k?'on':''}`} onClick={() => { setKind(k); setErro(null); if (k !== 'despesa') setPay('debito'); }}>
               <Ic size={14}/> {l}
             </button>
           ))}
@@ -2606,17 +2656,18 @@ function NovaTransacaoModal({ open, onClose, onSave, variant, onIrRenda }) {
           <div className="fds-modal-row two">
             <label className="fds-field">
               <span>{kind === 'transferencia' ? 'Descrição (opcional)' : 'Descrição'}</span>
-              <input className="fds-input" placeholder="ex: Mercado Atacadão"
+              <input className="fds-input" ref={refDesc} placeholder="ex: Mercado Atacadão"
                      value={desc} onChange={(e) => setDesc(e.target.value)}/>
             </label>
             <label className="fds-field">
               <span>Valor</span>
               <div className="fds-input-money">
                 <span className="prefix">R$</span>
-                <input className="fds-input" placeholder="0,00"
-                       value={val} onChange={(e) => setVal(e.target.value)}
+                <input className="fds-input" ref={refValor} placeholder="0,00" aria-invalid={erro === 'valor'}
+                       value={val} onChange={(e) => { setVal(e.target.value); setErro(null); }}
                        style={{ color: kind === 'despesa' ? 'var(--bad)' : kind === 'receita' ? 'var(--ok)' : 'var(--ink)' }}/>
               </div>
+              {erro === 'valor' && <ErroCampo>Digite um valor maior que zero.</ErroCampo>}
             </label>
           </div>
 
@@ -2711,20 +2762,22 @@ function NovaTransacaoModal({ open, onClose, onSave, variant, onIrRenda }) {
               <label className="fds-field">
                 <span>Conta de origem</span>
                 <div className="fds-input-select">
-                  <select className="fds-select" value={acct} onChange={(e) => setAcct(e.target.value)} style={{ minHeight: 44, touchAction: 'manipulation' }}>
+                  <select className="fds-select" ref={refOrigem} aria-invalid={erro === 'origem'} value={acct} onChange={(e) => { setAcct(e.target.value); setErro(null); }} style={{ minHeight: 44, touchAction: 'manipulation' }}>
                     <option value="">Selecione</option>
                     {accounts.map(a => <option key={a.id} value={a.id}>{a.name}{isReserva(a) ? ' (reserva)' : ''} ·· {a.tag}</option>)}
                   </select>
                 </div>
+                {erro === 'origem' && <ErroCampo>Escolha de onde sai o dinheiro.</ErroCampo>}
               </label>
               <label className="fds-field">
                 <span>Conta de destino</span>
                 <div className="fds-input-select">
-                  <select className="fds-select" value={toAcct} onChange={(e) => setToAcct(e.target.value)} style={{ minHeight: 44, touchAction: 'manipulation' }}>
+                  <select className="fds-select" ref={refDestino} aria-invalid={erro === 'destino'} value={toAcct} onChange={(e) => { setToAcct(e.target.value); setErro(null); }} style={{ minHeight: 44, touchAction: 'manipulation' }}>
                     <option value="">Selecione</option>
                     {accounts.filter(a => a.id !== acct).map(a => <option key={a.id} value={a.id}>{a.name}{isReserva(a) ? ' (reserva)' : ''} ·· {a.tag}</option>)}
                   </select>
                 </div>
+                {erro === 'destino' && <ErroCampo>Escolha para onde vai o dinheiro.</ErroCampo>}
               </label>
             </>
           )}
@@ -2959,15 +3012,16 @@ function NovaTransacaoModal({ open, onClose, onSave, variant, onIrRenda }) {
         <footer className="fds-modal-foot">
           <button className="fds-btn-ghost" onClick={requestClose}>Cancelar</button>
           <div className="fds-modal-foot-actions">
-            <button className="fds-btn-secondary" onClick={() => handleSave(true)} disabled={!canSave || saving}>Salvar e novo</button>
-            <button className="fds-btn-primary" onClick={() => handleSave(false)} disabled={!canSave || saving}>
+            <button className="fds-btn-secondary" onClick={() => handleSave(true)} disabled={saving}>Salvar e novo</button>
+            <button className="fds-btn-primary" onClick={() => handleSave(false)} disabled={saving}>
               <Icon.Check size={14}/> Lançar transação
             </button>
           </div>
         </footer>
       </div>
     </div>
-  );
+    <ConfirmHost />
+  </>);
 }
 
 Object.assign(window, { Transacoes, EditTxModal, NovaTransacaoModal });

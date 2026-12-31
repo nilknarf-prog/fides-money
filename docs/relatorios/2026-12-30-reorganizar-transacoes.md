@@ -33,3 +33,7 @@ Quatro partes, um PR cada, sem banco e sem `api/`: 24-TX0 mês vazio e dança ·
 - "Selecionar" mostra as caixas no celular, e tocar no lançamento passa a marcar. No computador as caixas continuam à vista. O ⋮ de cada linha some só no celular, porque tocar na linha já abre a edição.
 - O nome do banco fica preso no topo enquanto se rola o grupo; fechar por ali volta ao começo do grupo. A data ganha o ano quando o período cruza anos.
 - Não testado em iPhone real: cabeçalho preso, importar e exportar no app instalado.
+
+### 24-TX4 (aviso ao lançar sem descrição)
+Pedido do dono depois de conferir a página. Ele escolheu publicar direto, sem a rodada da equipe. Causa: o botão ficava desligado sem dizer por quê quando faltava descrição, valor ou conta. Agora o botão responde sempre: o que falta aparece no campo, e descrição em branco vira a pergunta "Salvar sem descrição?". Vale para Lançar e Editar. Junto: o toque que fecha uma pergunta não passa mais para a tela de baixo.
+Também a pedido dele: depois de lançar, a janela abre limpa na próxima vez. Quem cancela ou fecha sem lançar continua encontrando o que tinha digitado.
