@@ -2798,7 +2798,7 @@ function NovaTransacaoModal({ open, onClose, onSave, variant, onIrRenda }) {
           )}
 
           {kind !== 'transferencia' && (
-          <div className="fds-modal-row two">
+          <div className="fds-modal-row">
             <label className="fds-field">
               <span>{pay === 'debito' ? 'Conta' : 'Cartão'}</span>
               <div className="fds-input-select">
@@ -2824,13 +2824,6 @@ function NovaTransacaoModal({ open, onClose, onSave, variant, onIrRenda }) {
                   </>
                 )}
                 <Icon.Down size={13} style={{ opacity: 0.5 }}/>
-              </div>
-            </label>
-            <label className="fds-field">
-              <span>Etiqueta</span>
-              <div className="fds-input-icon">
-                <Icon.Tag size={14} style={{ opacity: 0.5 }}/>
-                <input className="fds-input" placeholder="Opcional"/>
               </div>
             </label>
           </div>
