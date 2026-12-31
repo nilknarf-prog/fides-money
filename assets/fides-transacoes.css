@@ -1211,3 +1211,9 @@ button.fds-tx-v2-card-desc:focus-visible { outline: 2px solid var(--accent); out
   .fds-tx-v2-list.por-conta .fds-tx-v2-card-origem { display: none; }
   .fds-tx-v2-badge { padding: 0 5px; }
 }
+
+/* O que falta para lançar, escrito no campo */
+.fds-tx-campo-erro { display: block; margin-top: 4px; font-size: var(--fs-13); font-weight: 600; color: var(--bad); }
+.fds-modal .fds-input-money:has([aria-invalid="true"]),
+.fds-modal .fds-input-select:has([aria-invalid="true"]),
+.fds-modal .fds-field > .fds-input[aria-invalid="true"] { border-color: var(--bad); box-shadow: 0 0 0 1px var(--bad); }

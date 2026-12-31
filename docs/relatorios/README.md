@@ -9,4 +9,4 @@ Um arquivo por pedido do dono, no formato `AAAA-MM-DD-<tema>.md`, seguindo o [pa
 | 2026-12-10 | [Layout no celular](2026-12-10-layout-celular.md) | Decidido pelo dono; 19-03a mergeada (PR #26) |
 | 2026-12-10 | [Renda prevista](2026-12-10-renda-prevista.md) | Decidido pelo dono; F2-a (18-04a) em PR |
 | 2026-12-11 | [Resultado de Transações × Dashboard](2026-12-11-resultado-transacoes.md) | Decidido pelo dono; 19-05 em PR |
-| 2026-12-30 | [Reorganizar Transações](2026-12-30-reorganizar-transacoes.md) | Decidido pelo dono (D1–D8); 24-TX0 a 24-TX2 mergeadas (PRs #63, #64 e #65), 24-TX3 em PR |
+| 2026-12-30 | [Reorganizar Transações](2026-12-30-reorganizar-transacoes.md) | Decidido pelo dono (D1–D8); 24-TX0 a 24-TX3 mergeadas (PRs #63 a #66); 24-TX4 aviso ao lançar sem descrição |
