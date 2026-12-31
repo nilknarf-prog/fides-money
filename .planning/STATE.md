@@ -5,7 +5,7 @@ milestone_name: Épico IA/WhatsApp (Phases 11–14) — milestone formal pendent
 current_phase: 14
 current_phase_name: ia-4-bot-whatsapp-via-meta-cloud-api
 status: executing
-stopped_at: "14-05 concluído (Waves 1 e 2 completas). Próximo: 14-06 (Wave 3: parser NL->JSON + proposta D-1)."
+stopped_at: "14-05 concluído (Waves 1 e 2 completas). 14-06/14-07 substituídos pelas fatias de docs/relatorios/2026-12-30-whatsapp-lancamentos.md."
 last_updated: "2026-11-29T12:00:00.000Z"
 last_activity: 2026-11-29
 last_activity_desc: "Quick 20261129-virada-ano-faturas: P0 faturas na virada de ano + Metas isTransfer (E1+E2) entregues; E3/E4 até 01/01/2027"
@@ -25,7 +25,7 @@ progress:
 
 Phase: 14 (ia-4-bot-whatsapp-via-meta-cloud-api) — EXECUTING
 Plan: 5 of 7
-Status: Ready to execute 14-06
+Status: retomada em 30/12; fatia 2 (leitor sem IA) em PR, fatia 0 (prova com a Meta) com o dono
 Last activity: 2026-09-04 — Phase 14 Wave 2 reconciliada e documentada
 
 ## Project Reference
