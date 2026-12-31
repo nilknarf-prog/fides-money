@@ -470,6 +470,8 @@ Plans:
 
 **Wave 3** *(depende de 14-05 — mesmo arquivo)*
 
+> Retomada de 30/12/2026: 14-06 e 14-07 NÃO devem ser executados como estão. Valem as fatias de `docs/relatorios/2026-12-30-whatsapp-lancamentos.md` (0 prova · 1 banco · 2 leitor sem IA, em PR · 3 conectar · 4 lançar · 5 frase livre e áudio · 6 número definitivo).
+
 - [ ] 14-06-PLAN.md — Webhook: consumo do opt-in + parser NL→JSON (structured output + guarda de valor) + card de confirmação numerado + wa_pending (D-1, nunca auto-insert) (WA-OPTIN-01/PARSE-01/CONFIRM-01)
 
 **Wave 4** *(depende de 14-06 — mesmo arquivo)*
@@ -522,7 +524,7 @@ Plans:
 | 11 - IA-1 Hardening Gemini | 4/4 | Complete    | 2026-07-07 |
 | 12 - IA-2 WRITE in-app (B8) | 7/7 | Complete    | 2026-07-14 |
 | 13 - IA-3 Gating premium | 5/5 | Complete   | 2026-07-16 |
-| 14 - IA-4 Bot WhatsApp | 5/7 | Pausado a pedido do dono (29/11) |  |
+| 14 - IA-4 Bot WhatsApp | 5/7 | Retomado pelo dono (30/12); fatias 0 a 6 substituem 14-06 e 14-07 |  |
 | 15 - UI Polish (Favicon) | 0/? | Not started | - |
 | 16 - Painel admin/backoffice | 4/4 | Complete    | 2026-07-17 |
 | 18 - Compromissos e lembretes | 1/3 | In Progress (18-02 em PR) |  |
