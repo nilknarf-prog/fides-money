@@ -60,6 +60,8 @@ function normalizeTx(row) {
     commitmentId: row.commitment_id || null,
     commitmentMonth: row.commitment_month || null,
     createdAt: row.created_at || new Date().toISOString(),
+    // Excluir pelo assistente: só a data real do banco ("Lançado em" some sem ela).
+    createdAtDb: row.created_at || null,
   };
 }
 
@@ -926,7 +928,10 @@ function FidesProvider({ children }) {
 
   const refreshData = React.useCallback(async (uidOverride) => {
     const uid = uidOverride != null ? uidOverride : userId;
-    if (!uid || !isSupabaseReady()) return;
+    // Devolve { ok, transactions } para quem precisa da lista recém-lida
+    // (excluir pelo assistente); os outros chamadores ignoram o retorno.
+    if (!uid || !isSupabaseReady()) return { ok: false, motivo: 'sem_banco', transactions: null };
+    let lidas = null;
     try {
       const [txRes, acctRes, cardRes, goalRes, catRes, limitsRes] = await Promise.all([
         buscarTodasTransacoes(uid),
@@ -936,7 +941,7 @@ function FidesProvider({ children }) {
         window.fidesDb.from('user_categories').select('*').eq('user_id', uid).order('created_at'),
         window.fidesDb.from('category_limits').select('cat_key, month, monthly_limit').eq('user_id', uid),
       ]);
-      if (!txRes.error)   setTransactions((txRes.data   || []).map(normalizeTx));
+      if (!txRes.error)   { lidas = (txRes.data || []).map(normalizeTx); setTransactions(lidas); }
       if (!acctRes.error) setAccounts((acctRes.data     || []).map(normalizeAccount));
       if (!cardRes.error) setCards((cardRes.data         || []).map(normalizeCard));
       if (!goalRes.error) setGoals((goalRes.data         || []).map(normalizeGoal));
@@ -1058,7 +1063,9 @@ function FidesProvider({ children }) {
       }
     } catch (err) {
       console.error('[Fides] Erro refreshData:', err.message);
+      return { ok: false, motivo: 'erro', transactions: lidas };
     }
+    return lidas ? { ok: true, transactions: lidas } : { ok: false, motivo: 'erro', transactions: null };
   }, [userId]);
 
   // ─── Auth bootstrap ───────────────────────────────────────────
