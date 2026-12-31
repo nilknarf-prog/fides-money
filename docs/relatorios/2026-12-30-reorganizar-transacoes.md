@@ -37,3 +37,4 @@ Quatro partes, um PR cada, sem banco e sem `api/`: 24-TX0 mês vazio e dança ·
 ### 24-TX4 (aviso ao lançar sem descrição)
 Pedido do dono depois de conferir a página. Ele escolheu publicar direto, sem a rodada da equipe. Causa: o botão ficava desligado sem dizer por quê quando faltava descrição, valor ou conta. Agora o botão responde sempre: o que falta aparece no campo, e descrição em branco vira a pergunta "Salvar sem descrição?". Vale para Lançar e Editar. Junto: o toque que fecha uma pergunta não passa mais para a tela de baixo.
 Também a pedido dele: depois de lançar, a janela abre limpa na próxima vez. Quem cancela ou fecha sem lançar continua encontrando o que tinha digitado.
+Também saiu o campo "Etiqueta" da janela de lançar, com o ok dele: o que se escrevia ali nunca era salvo.
